@@ -86,6 +86,16 @@ export interface BirthdayWish {
   createdAt: string;
 }
 
+export interface StoryItem {
+  id: string;
+  authorId: string;
+  mediaUrl: string;
+  mediaType: "image" | "video";
+  caption: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
 export interface AppNotification {
   id: string;
   type: "birthday" | "comment" | "reaction" | "chat" | "system";

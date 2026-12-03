@@ -59,7 +59,7 @@ export function MiniChatPopup() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-[#4DC0C4]/40 overflow-hidden flex flex-col">
+    <div className="fixed bottom-20 lg:bottom-4 right-4 lg:right-22 z-40 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-[#4DC0C4]/40 overflow-hidden flex flex-col">
       {/* Header */}
       <div className="bg-gradient-to-r from-[#102848] to-[#235D74] text-white px-4 py-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">

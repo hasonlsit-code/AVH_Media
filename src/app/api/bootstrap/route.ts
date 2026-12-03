@@ -43,6 +43,7 @@ export async function GET() {
       commentRows,
       allMessageRows,
       wishRows,
+      storyRows,
       notifRows,
     ] = await Promise.all([
       dbAll<Record<string, unknown>>(
@@ -93,6 +94,10 @@ export async function GET() {
       ),
       dbAll<Record<string, unknown>>(
         "SELECT id, target_user_id, author_id, year, message, created_at FROM birthday_wishes ORDER BY created_at DESC"
+      ),
+      dbAll<Record<string, unknown>>(
+        "SELECT id, author_id, media_url, media_type, caption, created_at, expires_at FROM stories WHERE expires_at > ? ORDER BY created_at DESC LIMIT 30",
+        [new Date().toISOString()]
       ),
       dbAll<Record<string, unknown>>(
         "SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 40",
@@ -195,6 +200,16 @@ export async function GET() {
       createdAt: String(w.created_at),
     }));
 
+    const stories = storyRows.map((s) => ({
+      id: String(s.id),
+      authorId: String(s.author_id),
+      mediaUrl: String(s.media_url),
+      mediaType: s.media_type === "video" ? "video" : "image",
+      caption: String(s.caption || ""),
+      createdAt: String(s.created_at),
+      expiresAt: String(s.expires_at),
+    }));
+
     const notifications = notifRows.map((n) => ({
       id: String(n.id),
       type: String(n.type),
@@ -220,6 +235,7 @@ export async function GET() {
       posts,
       messages,
       wishes,
+      stories,
       notifications,
     });
   } catch (err) {

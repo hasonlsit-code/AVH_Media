@@ -17,6 +17,7 @@ import {
   PostTag,
   PrivateChatGroup,
   ReactionType,
+  StoryItem,
   UserProfile,
 } from "@/types";
 import { uploadMediaFile } from "@/lib/upload";
@@ -62,6 +63,7 @@ interface AppContextValue {
   posts: Post[];
   messages: ChatMessage[];
   wishes: BirthdayWish[];
+  stories: StoryItem[];
   notifications: AppNotification[];
   activeTab: NavTab;
   setActiveTab: (tab: NavTab) => void;
@@ -119,6 +121,10 @@ interface AppContextValue {
     groupId: string,
     userId?: string
   ) => Promise<void>;
+  contactAdmin: (category: string, message: string) => Promise<string | null>;
+  // Stories / Reels
+  createStory: (file: File, caption: string) => Promise<void>;
+  deleteStory: (id: string) => Promise<void>;
   // Birthdays
   addBirthdayWish: (targetUserId: string, message: string) => Promise<void>;
   publishBirthdayVideoPost: (
@@ -148,6 +154,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [posts, setPosts] = useState<Post[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [wishes, setWishes] = useState<BirthdayWish[]>([]);
+  const [stories, setStories] = useState<StoryItem[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   const [activeTab, setActiveTab] = useState<NavTab>("feed");
@@ -183,6 +190,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setPosts([]);
         setMessages([]);
         setWishes([]);
+        setStories([]);
         setNotifications([]);
         return;
       }
@@ -194,6 +202,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setPosts(data.posts || []);
       setMessages(data.messages || []);
       setWishes(data.wishes || []);
+      setStories(data.stories || []);
       setNotifications(data.notifications || []);
     } finally {
       setIsReady(true);
@@ -628,6 +637,66 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [refreshAll]
   );
 
+  const contactAdmin = useCallback(
+    async (category: string, message: string): Promise<string | null> => {
+      const res = await fetch("/api/contact-admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category, message }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Không thể gửi tin nhắn tới Quản trị viên.");
+      }
+      if (data.message) {
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === data.message.id)) return prev;
+          return [...prev, data.message];
+        });
+      }
+      return data.roomKey || null;
+    },
+    []
+  );
+
+  const createStory = useCallback(
+    async (file: File, caption: string) => {
+      const isVideo = file.type.startsWith("video/");
+      const mediaUrl = await uploadMediaFile(file, {
+        kind: isVideo ? "video" : "post",
+      });
+      const res = await fetch("/api/stories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaUrl,
+          mediaType: isVideo ? "video" : "image",
+          caption,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Không thể đăng tin.");
+      }
+      await refreshAll();
+    },
+    [refreshAll]
+  );
+
+  const deleteStory = useCallback(
+    async (id: string) => {
+      const res = await fetch(`/api/stories?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        throw new Error(d.error || "Không thể xóa tin.");
+      }
+      await refreshAll();
+    },
+    [refreshAll]
+  );
+
   const markAllNotificationsRead = useCallback(async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     await fetch("/api/notifications", {
@@ -661,6 +730,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         posts,
         messages,
         wishes,
+        stories,
         notifications,
         activeTab,
         setActiveTab,
@@ -690,6 +760,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         createPrivateGroup,
         addGroupMembers,
         leaveOrRemoveGroupMember,
+        contactAdmin,
+        createStory,
+        deleteStory,
         addBirthdayWish,
         publishBirthdayVideoPost,
         markAllNotificationsRead,

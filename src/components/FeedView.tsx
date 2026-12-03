@@ -4,6 +4,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { errorMessage, useUi } from "@/components/ui/Dialogs";
 import { formatRelativeTime, getSortedBirthdays } from "@/lib/birthdays";
+import { StoriesReelStrip } from "@/components/StoriesReelStrip";
 import {
   ADMIN_POST_TYPES,
   collectDynamicHashtags,
@@ -467,6 +468,9 @@ export function FeedView() {
           </div>
         </div>
       </form>
+
+      {/* Dải Story / Reels ngang kiểu Facebook */}
+      <StoriesReelStrip />
 
       {/* Bộ lọc động — chỉ hiện các loại thông báo & #hashtag thực sự đã được đăng */}
       {showFilterBar && (
