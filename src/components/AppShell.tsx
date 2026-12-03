@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
+import { useMusic } from "@/context/MusicContext";
 import { formatRelativeTime, getSortedBirthdays } from "@/lib/birthdays";
 import { makeDmRoomKey, NavTab } from "@/types";
 import { AuthScreen } from "@/components/AuthScreen";
@@ -17,6 +18,7 @@ import { MiniChatPopup } from "@/components/MiniChatPopup";
 import { ProfileSettingsModal } from "@/components/ProfileSettingsModal";
 import { QuickChatLauncher } from "@/components/QuickChatLauncher";
 import { ContactAdminModal } from "@/components/ContactAdminModal";
+import { MusicPlaylistWidget } from "@/components/MusicPlaylistWidget";
 import {
   Bell,
   Cake,
@@ -27,9 +29,13 @@ import {
   KeyRound,
   LogOut,
   MessageCircle,
+  Music2,
+  Pause,
   Pin,
+  Play,
   Search,
   Shield,
+  SkipForward,
   Sparkles,
   User,
   UserCog,
@@ -87,7 +93,15 @@ export function AppShell() {
     return BASE_NAV_ITEMS;
   }, [currentUser?.role]);
 
+  const {
+    currentTrack,
+    isPlaying: musicIsPlaying,
+    togglePlay: toggleMusicPlay,
+    nextTrack: nextMusicTrack,
+  } = useMusic();
+
   const [showNotifs, setShowNotifs] = useState(false);
+  const [showMusicPopover, setShowMusicPopover] = useState(false);
   const [showQuickChat, setShowQuickChat] = useState(false);
   const [showContactAdmin, setShowContactAdmin] = useState(false);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
@@ -97,6 +111,7 @@ export function AppShell() {
   }>({ open: false, section: "profile" });
 
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const musicPopoverRef = useRef<HTMLDivElement | null>(null);
   const hoverCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -107,10 +122,17 @@ export function AppShell() {
       ) {
         setShowAccountMenu(false);
       }
+      if (
+        musicPopoverRef.current &&
+        !musicPopoverRef.current.contains(e.target as Node)
+      ) {
+        setShowMusicPopover(false);
+      }
     }
     function handleEsc(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setShowAccountMenu(false);
+        setShowMusicPopover(false);
         setShowNotifs(false);
         setShowQuickChat(false);
       }
@@ -254,13 +276,53 @@ export function AppShell() {
             </button>
           </nav>
 
-          {/* Góc Phải: Nút Messenger/Nhóm + Thông báo + Avatar Dropdown */}
+          {/* Góc Phải: Nút Nhạc Playlist + Messenger/Nhóm + Thông báo + Avatar Dropdown */}
           <div className="col-span-6 lg:col-span-3 flex items-center justify-end gap-2 shrink-0">
+            {/* Nút Playlist Nhạc góc phải (mọi màn hình & mọi tab, kể cả Admin) */}
+            <div ref={musicPopoverRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNotifs(false);
+                  setShowQuickChat(false);
+                  setShowAccountMenu(false);
+                  setShowMusicPopover((v) => !v);
+                }}
+                title={
+                  currentTrack
+                    ? `Nhạc: ${currentTrack.title}`
+                    : "Playlist nhạc chung"
+                }
+                className={`relative w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${
+                  showMusicPopover || musicIsPlaying
+                    ? "bg-[#4DC0C4] text-white shadow-sm"
+                    : "bg-[#EFF7F8] hover:bg-[#E1F3F4] text-[#102848]"
+                }`}
+              >
+                <Music2
+                  className={`w-5 h-5 ${musicIsPlaying ? "animate-pulse" : ""}`}
+                />
+                {musicIsPlaying && (
+                  <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#F4D03F] ring-2 ring-white" />
+                )}
+              </button>
+
+              {showMusicPopover && (
+                <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-auto sm:mt-2 w-[calc(100vw-1.5rem)] sm:w-80 max-w-sm z-50 drop-shadow-2xl">
+                  <MusicPlaylistWidget
+                    compact
+                    onClose={() => setShowMusicPopover(false)}
+                  />
+                </div>
+              )}
+            </div>
+
             {/* Nút Messenger góc phải -> Mobile mở danh sách tin nhắn toàn màn hình, Desktop mở QuickChatLauncher */}
             <button
               type="button"
               onClick={() => {
                 setShowNotifs(false);
+                setShowMusicPopover(false);
                 setShowAccountMenu(false);
                 if (typeof window !== "undefined" && window.innerWidth < 768) {
                   setShowQuickChat(false);
@@ -667,6 +729,56 @@ export function AppShell() {
         {/* Cột Giữa: Nội dung chính */}
         <main className="flex-1 min-w-0">
           <div className={isFeedOrProfile ? "max-w-[680px] mx-auto" : ""}>
+            {/* Mini Music Bar gọn đẹp cho Mobile/Tablet ngay ngoài Bảng tin */}
+            {activeTab === "feed" && currentTrack && (
+              <div className="xl:hidden mb-3 bg-gradient-to-r from-[#102848] via-[#17465D] to-[#297E8B] text-white rounded-2xl px-3 py-2.5 shadow-sm flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowMusicPopover(true)}
+                  className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                >
+                  <div className="relative w-10 h-10 rounded-xl overflow-hidden shrink-0 ring-2 ring-white/25">
+                    <img
+                      src={currentTrack.coverUrl}
+                      alt={currentTrack.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-extrabold truncate">
+                      {currentTrack.title}
+                    </div>
+                    <div className="text-[10px] text-white/75 truncate">
+                      {currentTrack.artist} • Bấm mở Playlist
+                    </div>
+                  </div>
+                </button>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={toggleMusicPlay}
+                    title={musicIsPlaying ? "Tạm dừng" : "Phát nhạc"}
+                    className="w-9 h-9 rounded-full bg-white text-[#102848] flex items-center justify-center shadow-sm cursor-pointer"
+                  >
+                    {musicIsPlaying ? (
+                      <Pause className="w-4 h-4 fill-current" />
+                    ) : (
+                      <Play className="w-4 h-4 fill-current ml-0.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={nextMusicTrack}
+                    title="Bài tiếp theo"
+                    className="w-8 h-8 rounded-full hover:bg-white/15 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <SkipForward className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
             {activeTab === "feed" && <FeedView />}
             {activeTab === "ai" && <AiCompanionView />}
             {activeTab === "gallery" && <GalleryView />}
@@ -678,9 +790,11 @@ export function AppShell() {
           </div>
         </main>
 
-        {/* Cột Phải: Đã ghim, Sinh nhật sắp tới, Người liên hệ & Hỗ trợ */}
+        {/* Cột Phải: Playlist Nhạc, Đã ghim, Sinh nhật sắp tới, Người liên hệ & Hỗ trợ */}
         {showRightSidebar && (
-          <aside className="hidden xl:flex flex-col gap-4 w-72 shrink-0 sticky top-[76px]">
+          <aside className="hidden xl:flex flex-col gap-4 w-76 shrink-0 sticky top-[76px] max-h-[calc(100vh-92px)] overflow-y-auto pr-0.5 pb-4">
+            {/* Playlist Nhạc Chill ngay ngoài giao diện social chung */}
+            <MusicPlaylistWidget />
             {/* Thông báo đã ghim */}
             {pinnedPosts.length > 0 && (
               <div className="bg-white rounded-2xl border border-[#DFF0F1] p-4 shadow-xs">

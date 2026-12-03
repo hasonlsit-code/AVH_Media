@@ -229,6 +229,17 @@ const SCHEMA_STATEMENTS = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_ai_chat_user ON ai_chat_messages(user_id, created_at ASC)`,
+  `CREATE TABLE IF NOT EXISTS music_tracks (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    artist TEXT NOT NULL DEFAULT 'An Viet Media',
+    audio_url TEXT NOT NULL,
+    cover_url TEXT NOT NULL,
+    duration_sec INTEGER NOT NULL DEFAULT 0,
+    uploaded_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_music_tracks_created ON music_tracks(created_at ASC)`,
   `CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -356,6 +367,48 @@ async function runInitialization(): Promise<void> {
          VALUES (?, ?, ?, ?, 'admin-root', ?)
          ON CONFLICT (slug) DO NOTHING`,
         [ch.id, ch.slug, ch.name, ch.description, now]
+      );
+    }
+  }
+
+  // Khởi tạo 2 bài nhạc mặc định cho Playlist chung nếu chưa có bài nào
+  const musicRows = await rawQuery("SELECT COUNT(*) as c FROM music_tracks");
+  const musicCount = Number(musicRows[0]?.c || 0);
+  if (musicCount === 0) {
+    const defaultTracks = [
+      {
+        id: "track-dao-quanh-cn",
+        title: "Dạo Quanh (2 Giờ Sáng)",
+        artist: "An Viet Chill • Bản Hoa",
+        audioUrl: "/music/dao-quanh-cn.mp3",
+        coverUrl: "/music/cover-dao-quanh.svg",
+        durationSec: 130,
+        createdAt: "2026-01-01T00:00:01.000Z",
+      },
+      {
+        id: "track-tung-la-ca-the-gioi-vn",
+        title: "Từng Là Cả Thế Giới (2 Giờ Sáng)",
+        artist: "An Viet Chill • Bản Việt",
+        audioUrl: "/music/tung-la-ca-the-gioi-vn.mp3",
+        coverUrl: "/music/cover-2am-vn.svg",
+        durationSec: 148,
+        createdAt: "2026-01-01T00:00:02.000Z",
+      },
+    ];
+    for (const t of defaultTracks) {
+      await rawRun(
+        `INSERT INTO music_tracks (id, title, artist, audio_url, cover_url, duration_sec, uploaded_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, NULL, ?)
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          t.id,
+          t.title,
+          t.artist,
+          t.audioUrl,
+          t.coverUrl,
+          t.durationSec,
+          t.createdAt,
+        ]
       );
     }
   }

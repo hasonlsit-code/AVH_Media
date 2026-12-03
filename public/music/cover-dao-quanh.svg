@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="bg1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0D223D"/>
+      <stop offset="55%" stop-color="#174D61"/>
+      <stop offset="100%" stop-color="#4DC0C4"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="72%" cy="28%" r="42%">
+      <stop offset="0%" stop-color="#F4D03F" stop-opacity="0.92"/>
+      <stop offset="45%" stop-color="#F4D03F" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#F4D03F" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wave1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4DC0C4" stop-opacity="0.25"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#F4D03F" stop-opacity="0.2"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg1)"/>
+  <circle cx="288" cy="112" r="150" fill="url(#moonGlow)"/>
+  <circle cx="288" cy="112" r="36" fill="#FFF7D1"/>
+  <circle cx="302" cy="102" r="31" fill="#133852"/>
+  <g fill="#FFFFFF" opacity="0.7">
+    <circle cx="78" cy="74" r="2.2"/>
+    <circle cx="132" cy="52" r="1.6"/>
+    <circle cx="188" cy="94" r="2"/>
+    <circle cx="96" cy="148" r="1.5"/>
+    <circle cx="348" cy="186" r="1.8"/>
+    <circle cx="220" cy="48" r="1.4"/>
+  </g>
+  <path d="M0 280 Q100 232 200 268 T400 250 L400 400 L0 400 Z" fill="#0B1E36" opacity="0.75"/>
+  <path d="M0 310 Q120 272 240 302 T400 288 L400 400 L0 400 Z" fill="url(#wave1)"/>
+  <g transform="translate(200 205)">
+    <circle r="54" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2"/>
+    <circle r="38" fill="none" stroke="#4DC0C4" stroke-opacity="0.6" stroke-width="2.5"/>
+    <rect x="-20" y="-12" width="5" height="24" rx="2.5" fill="#FFFFFF" opacity="0.9"/>
+    <rect x="-10" y="-22" width="5" height="44" rx="2.5" fill="#4DC0C4"/>
+    <rect x="0" y="-16" width="5" height="32" rx="2.5" fill="#F4D03F"/>
+    <rect x="10" y="-26" width="5" height="52" rx="2.5" fill="#FFFFFF"/>
+    <rect x="20" y="-10" width="5" height="20" rx="2.5" fill="#4DC0C4"/>
+  </g>
+</svg>

@@ -14,6 +14,15 @@ const MIME_TO_EXT: Record<string, string> = {
   "image/gif": ".gif",
   "video/webm": ".webm",
   "video/mp4": ".mp4",
+  "audio/mpeg": ".mp3",
+  "audio/mp3": ".mp3",
+  "audio/mp4": ".m4a",
+  "audio/x-m4a": ".m4a",
+  "audio/m4a": ".m4a",
+  "audio/wav": ".wav",
+  "audio/ogg": ".ogg",
+  "audio/webm": ".weba",
+  "audio/aac": ".aac",
 };
 
 // Cho trình duyệt biết nên tải file lên đâu:
@@ -54,7 +63,10 @@ export async function POST(req: Request) {
     const ext = MIME_TO_EXT[file.type];
     if (!ext) {
       return NextResponse.json(
-        { error: "Chỉ hỗ trợ ảnh (JPG, PNG, WebP, GIF) hoặc video (WebM, MP4)." },
+        {
+          error:
+            "Chỉ hỗ trợ ảnh (JPG, PNG, WebP, GIF), nhạc (MP3, M4A, WAV, OGG) hoặc video (WebM, MP4).",
+        },
         { status: 400 }
       );
     }

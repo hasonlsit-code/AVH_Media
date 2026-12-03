@@ -11,6 +11,15 @@ const ALLOWED_TYPES = [
   "image/gif",
   "video/webm",
   "video/mp4",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/m4a",
+  "audio/wav",
+  "audio/ogg",
+  "audio/webm",
+  "audio/aac",
 ];
 const MAX_BYTES = 100 * 1024 * 1024;
 

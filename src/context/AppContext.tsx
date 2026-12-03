@@ -249,6 +249,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
+        if (event.type === "music_updated") {
+          window.dispatchEvent(new Event("avm:music_updated"));
+          return;
+        }
+
         if (
           event.type === "posts_updated" ||
           event.type === "wishes_updated" ||

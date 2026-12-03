@@ -8,7 +8,8 @@ export interface RealtimeEvent {
     | "notifications_updated"
     | "users_updated"
     | "channels_updated"
-    | "presence_updated";
+    | "presence_updated"
+    | "music_updated";
   payload?: unknown;
   timestamp: string;
 }

@@ -96,6 +96,19 @@ export interface StoryItem {
   expiresAt: string;
 }
 
+export type MusicPlayMode = "sequential" | "repeat_one" | "stop_after_one";
+
+export interface MusicTrack {
+  id: string;
+  title: string;
+  artist: string;
+  audioUrl: string;
+  coverUrl: string;
+  durationSec: number;
+  uploadedBy: string | null;
+  createdAt: string;
+}
+
 export interface AppNotification {
   id: string;
   type: "birthday" | "comment" | "reaction" | "chat" | "system";

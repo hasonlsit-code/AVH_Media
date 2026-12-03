@@ -2,15 +2,27 @@
 
 import { upload } from "@vercel/blob/client";
 
-export type UploadKind = "post" | "avatar" | "chat" | "video";
+export type UploadKind = "post" | "avatar" | "chat" | "video" | "audio";
 
 type UploadMode = "blob" | "cloudinary" | "local" | "none";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const VIDEO_TYPES = ["video/webm", "video/mp4"];
+const AUDIO_TYPES = [
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/m4a",
+  "audio/wav",
+  "audio/ogg",
+  "audio/webm",
+  "audio/aac",
+];
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 
 // Kích thước cạnh dài tối đa sau khi nén, theo loại ảnh
 const MAX_DIMENSION: Record<UploadKind, number> = {
@@ -18,6 +30,7 @@ const MAX_DIMENSION: Record<UploadKind, number> = {
   chat: 1600,
   avatar: 512,
   video: 0,
+  audio: 0,
 };
 
 let modePromise: Promise<UploadMode> | null = null;
@@ -138,9 +151,12 @@ export async function uploadMediaFile(
 ): Promise<string> {
   const isImage = IMAGE_TYPES.includes(input.type);
   const isVideo = VIDEO_TYPES.includes(input.type);
-  if (!isImage && !isVideo) {
+  const isAudio =
+    AUDIO_TYPES.includes(input.type) ||
+    (kind === "audio" && /\.(mp3|m4a|wav|ogg|aac|mp4)$/i.test(input.name));
+  if (!isImage && !isVideo && !isAudio) {
     throw new Error(
-      "Chỉ hỗ trợ ảnh JPG, PNG, WebP, GIF hoặc video MP4, WebM."
+      "Chỉ hỗ trợ ảnh JPG, PNG, WebP, GIF, nhạc MP3/M4A/WAV hoặc video MP4, WebM."
     );
   }
 
@@ -154,6 +170,9 @@ export async function uploadMediaFile(
   }
   if (isVideo && file.size > MAX_VIDEO_BYTES) {
     throw new Error("Video quá lớn (tối đa 100MB).");
+  }
+  if (isAudio && file.size > MAX_AUDIO_BYTES) {
+    throw new Error("File nhạc quá lớn (tối đa 25MB).");
   }
 
   const mode = await getUploadMode();
