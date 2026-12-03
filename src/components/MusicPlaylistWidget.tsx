@@ -102,6 +102,8 @@ export function MusicPlaylistWidget({
   const audioInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
 
+  const isAdmin = currentUser?.role === "admin";
+
   const totalDuration =
     duration > 0 ? duration : currentTrack?.durationSec || 0;
   const progressPct =
@@ -216,18 +218,20 @@ export function MusicPlaylistWidget({
               <span>Nhạc Chill An Viet</span>
             </div>
             <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  resetAddForm();
-                  setShowAddModal(true);
-                }}
-                title="Thêm bài hát vào Playlist chung"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/15 hover:bg-[#4DC0C4] text-white text-[10px] font-bold transition cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                Thêm nhạc
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetAddForm();
+                    setShowAddModal(true);
+                  }}
+                  title="Thêm bài hát vào Playlist chung"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/15 hover:bg-[#4DC0C4] text-white text-[10px] font-bold transition cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  Thêm nhạc
+                </button>
+              )}
               {onClose && (
                 <button
                   type="button"
@@ -249,13 +253,15 @@ export function MusicPlaylistWidget({
               <p className="text-xs text-white/80">
                 Chưa có bài hát nào trong Playlist chung.
               </p>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(true)}
-                className="px-3 py-1.5 rounded-xl bg-[#4DC0C4] text-white text-xs font-bold cursor-pointer"
-              >
-                + Thêm bài đầu tiên
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(true)}
+                  className="px-3 py-1.5 rounded-xl bg-[#4DC0C4] text-white text-xs font-bold cursor-pointer"
+                >
+                  + Thêm bài đầu tiên
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -423,9 +429,7 @@ export function MusicPlaylistWidget({
           >
             {tracks.map((track) => {
               const active = currentTrack?.id === track.id;
-              const canDelete =
-                currentUser?.role === "admin" ||
-                (track.uploadedBy && track.uploadedBy === currentUser?.id);
+              const canDelete = isAdmin;
 
               return (
                 <div
@@ -497,8 +501,8 @@ export function MusicPlaylistWidget({
         )}
       </div>
 
-      {/* Modal thêm bài hát mới vào Playlist chung */}
-      {showAddModal && (
+      {/* Modal thêm bài hát mới vào Playlist chung (chỉ dành cho Admin) */}
+      {isAdmin && showAddModal && (
         <div
           className="fixed inset-0 z-50 bg-[#102848]/55 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => !uploading && setShowAddModal(false)}

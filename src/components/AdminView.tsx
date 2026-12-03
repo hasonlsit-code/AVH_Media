@@ -3,16 +3,19 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { useUi } from "@/components/ui/Dialogs";
+import { AdminSupportInbox } from "@/components/AdminSupportInbox";
 import { UserProfile } from "@/types";
 import {
   Bot,
   Cake,
   CheckCircle2,
   Hash,
+  Headphones,
   KeyRound,
   Mail,
   Plus,
   Send,
+  Settings,
   Shield,
   Sparkles,
   Trash2,
@@ -81,6 +84,11 @@ export function AdminView() {
   });
   const [aiApiKeyInput, setAiApiKeyInput] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
+
+  const [adminSection, setAdminSection] = useState<"support" | "system">(
+    "support"
+  );
+  const [openTicketCount, setOpenTicketCount] = useState(0);
 
   const [newChannelName, setNewChannelName] = useState("");
   const [newChannelDesc, setNewChannelDesc] = useState("");
@@ -405,6 +413,44 @@ export function AdminView() {
         </div>
       )}
 
+      {/* Thanh chọn phân khu Quản trị: Hộp thư Hỗ trợ | Cấu hình & Hệ thống */}
+      <div className="bg-white rounded-2xl border border-[#DFF0F1] p-1.5 shadow-2xs grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          onClick={() => setAdminSection("support")}
+          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+            adminSection === "support"
+              ? "bg-[#102848] text-white shadow-sm"
+              : "text-[#102848]/70 hover:bg-[#F4FAFA]"
+          }`}
+        >
+          <Headphones className="w-4 h-4 text-[#4DC0C4]" />
+          <span>Hộp thư hỗ trợ & Đề xuất</span>
+          {openTicketCount > 0 && (
+            <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center">
+              {openTicketCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAdminSection("system")}
+          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+            adminSection === "system"
+              ? "bg-[#4DC0C4] text-white shadow-sm"
+              : "text-[#102848]/70 hover:bg-[#F4FAFA]"
+          }`}
+        >
+          <Settings className="w-4 h-4" />
+          <span>Cấu hình AI, Email & Thành viên</span>
+        </button>
+      </div>
+
+      {adminSection === "support" ? (
+        <AdminSupportInbox onOpenCountChange={setOpenTicketCount} />
+      ) : (
+        <div className="space-y-5">
       {/* 1. Cấu hình gửi Email kích hoạt tài khoản thật (Gmail SMTP / Resend) */}
       <form
         onSubmit={saveSettings}
@@ -882,6 +928,8 @@ export function AdminView() {
           ))}
         </div>
       </div>
+        </div>
+      )}
     </div>
   );
 }

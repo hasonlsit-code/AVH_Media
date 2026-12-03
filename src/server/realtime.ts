@@ -9,7 +9,8 @@ export interface RealtimeEvent {
     | "users_updated"
     | "channels_updated"
     | "presence_updated"
-    | "music_updated";
+    | "music_updated"
+    | "support_updated";
   payload?: unknown;
   timestamp: string;
 }

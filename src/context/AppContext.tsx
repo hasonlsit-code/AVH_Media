@@ -254,6 +254,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
+        if (event.type === "support_updated") {
+          window.dispatchEvent(new Event("avm:support_updated"));
+          return;
+        }
+
         if (
           event.type === "posts_updated" ||
           event.type === "wishes_updated" ||

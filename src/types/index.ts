@@ -109,6 +109,25 @@ export interface MusicTrack {
   createdAt: string;
 }
 
+export type SupportTicketStatus = "open" | "in_progress" | "resolved";
+
+export interface SupportTicket {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderAvatar: string;
+  senderJobTitle: string;
+  senderEmail: string;
+  category: string;
+  message: string;
+  status: SupportTicketStatus;
+  adminReply: string;
+  repliedBy: string | null;
+  repliedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AppNotification {
   id: string;
   type: "birthday" | "comment" | "reaction" | "chat" | "system";

@@ -37,6 +37,12 @@ export async function POST(req: Request) {
     if (!user) {
       return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
     }
+    if (user.role !== "admin") {
+      return NextResponse.json(
+        { error: "Chỉ Quản trị viên mới có thể thêm nhạc vào Playlist." },
+        { status: 403 }
+      );
+    }
 
     const body = await req.json();
     const title = String(body.title || "").trim();
@@ -97,6 +103,12 @@ export async function DELETE(req: Request) {
   if (!user) {
     return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
   }
+  if (user.role !== "admin") {
+    return NextResponse.json(
+      { error: "Chỉ Quản trị viên mới có thể xóa nhạc khỏi Playlist." },
+      { status: 403 }
+    );
+  }
 
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
@@ -104,21 +116,14 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "Thiếu mã bài hát." }, { status: 400 });
   }
 
-  const row = await dbGet<{ id: string; uploaded_by: string | null }>(
-    "SELECT id, uploaded_by FROM music_tracks WHERE id = ?",
+  const row = await dbGet<{ id: string }>(
+    "SELECT id FROM music_tracks WHERE id = ?",
     [id]
   );
   if (!row) {
     return NextResponse.json(
       { error: "Bài hát không tồn tại." },
       { status: 404 }
-    );
-  }
-
-  if (user.role !== "admin" && row.uploaded_by !== user.id) {
-    return NextResponse.json(
-      { error: "Bạn chỉ có thể xóa bài hát do mình thêm." },
-      { status: 403 }
     );
   }
 
