@@ -2,13 +2,12 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
-import { AuthWaterScene3D } from "@/components/AuthWaterScene3D";
+import { AuthAutumnScene3D } from "@/components/AuthAutumnScene3D";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Droplets,
   ExternalLink,
   Eye,
   EyeOff,
@@ -21,6 +20,7 @@ import {
   RefreshCw,
   Sparkles,
   UserPlus,
+  Wind,
 } from "lucide-react";
 
 type AuthMode = "login" | "register" | "verify";
@@ -62,7 +62,14 @@ export function AuthScreen() {
   );
 
   const [pendingEmail, setPendingEmail] = useState("");
-  const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", "", "", ""]);
+  const [otpDigits, setOtpDigits] = useState<string[]>([
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ]);
   const [sentToRealEmail, setSentToRealEmail] = useState(true);
   const [outboxPreviewUrl, setOutboxPreviewUrl] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -72,9 +79,15 @@ export function AuthScreen() {
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Hiệu ứng 3D Tilt + ánh sáng khúc xạ mặt kính theo vị trí con trỏ chuột
+  // Hiệu ứng 3D Tilt + ánh nắng chiều thu khúc xạ trên mặt kính
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 25, active: false });
+  const [tilt, setTilt] = useState({
+    rx: 0,
+    ry: 0,
+    gx: 50,
+    gy: 25,
+    active: false,
+  });
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -90,8 +103,8 @@ export function AuthScreen() {
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
     setTilt({
-      rx: (0.5 - py) * 6.5,
-      ry: (px - 0.5) * 7.5,
+      rx: (0.5 - py) * 6.0,
+      ry: (px - 0.5) * 7.0,
       gx: Math.round(px * 100),
       gy: Math.round(py * 100),
       active: true,
@@ -333,8 +346,8 @@ export function AuthScreen() {
     const hasErr = Boolean(fieldErrors[key]);
     return `${extra} w-full py-3 rounded-2xl border text-sm transition-all duration-200 focus:outline-none [color-scheme:dark] ${
       hasErr
-        ? "border-rose-400/90 bg-rose-950/35 text-white placeholder:text-rose-200/60 focus:border-rose-300 focus:ring-2 focus:ring-rose-400/30"
-        : "border-white/18 bg-[#05162B]/45 text-white placeholder:text-white/45 hover:border-white/30 focus:border-[#5DE2E7] focus:bg-[#061C36]/65 focus:ring-2 focus:ring-[#4DC0C4]/30"
+        ? "border-rose-400/90 bg-rose-950/40 text-white placeholder:text-rose-200/60 focus:border-rose-300 focus:ring-2 focus:ring-rose-400/30"
+        : "border-amber-100/20 bg-[#140A08]/55 text-[#FFFDF9] placeholder:text-amber-100/40 hover:border-amber-200/35 focus:border-[#F6B93B] focus:bg-[#1B0D0A]/75 focus:ring-2 focus:ring-[#F2994A]/30"
     }`;
   }
 
@@ -349,22 +362,22 @@ export function AuthScreen() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(ellipse_at_top,#123759_0%,#081C34_50%,#040E1D_100%)] text-white flex items-center justify-center px-4 py-8 sm:p-8">
-      {/* Nền Three.js 3D Đại Dương, Sóng Nước Caustics & Giọt Pha Lê Lỏng */}
-      <AuthWaterScene3D />
+    <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(ellipse_at_22%_28%,#8E4224_0%,#4B201A_42%,#241116_78%,#140A0E_100%)] text-white flex items-center justify-center px-4 py-8 sm:p-8">
+      {/* Nền Three.js 3D Rừng Thu Bên Trái Đung Đưa Theo Gió & Lá Bay Qua Phải */}
+      <AuthAutumnScene3D />
 
-      {/* Lớp ánh sáng không khí & vignette nhẹ để chữ cực kỳ rõ nét */}
+      {/* Tia nắng chiều thu xuyên qua tán cây trái & lớp sương chiều tôn chữ rõ nét */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(circle_at_18%_22%,rgba(77,192,196,0.18),transparent_42%),radial-gradient(circle_at_85%_78%,rgba(244,208,63,0.12),transparent_40%),linear-gradient(180deg,rgba(4,14,29,0.22)_0%,rgba(4,14,29,0.52)_100%)]"
+        className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(circle_at_16%_18%,rgba(255,204,112,0.30),transparent_44%),linear-gradient(112deg,rgba(255,196,96,0.14)_0%,rgba(224,99,60,0.06)_38%,rgba(16,8,10,0.48)_100%)]"
       />
 
-      {/* Nội dung chính nổi 3D trên mặt nước */}
+      {/* Nội dung chính nổi trên không gian rừng thu 3D */}
       <div className="relative z-10 w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-        {/* Cột Trái — Thương hiệu & Không gian An Viet Media */}
+        {/* Cột Trái — Thương hiệu An Viet Media dưới tán cây thu */}
         <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[11px] font-bold tracking-widest uppercase text-[#A4F3F6] shadow-sm">
-            <Sparkles className="w-3.5 h-3.5 text-[#F4D03F]" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1F100C]/55 backdrop-blur-md border border-amber-200/25 text-[11px] font-bold tracking-widest uppercase text-[#FFE0A3] shadow-sm">
+            <Sparkles className="w-3.5 h-3.5 text-[#F6B93B]" />
             <span>An Viet Media • Internal Social</span>
           </div>
 
@@ -372,54 +385,54 @@ export function AuthScreen() {
             <img
               src="/logo-white.png"
               alt="An Viet Media"
-              className="h-20 sm:h-24 w-auto object-contain drop-shadow-[0_10px_28px_rgba(77,192,196,0.4)] animate-float-slow"
+              className="h-20 sm:h-24 w-auto object-contain drop-shadow-[0_10px_28px_rgba(246,185,59,0.38)] animate-float-slow"
             />
-            <h1 className="text-3xl sm:text-5xl font-extrabold leading-[1.15] tracking-tight">
+            <h1 className="text-3xl sm:text-5xl font-extrabold leading-[1.15] tracking-tight drop-shadow-[0_4px_20px_rgba(16,7,5,0.65)]">
               Không gian kết nối
               <br />
-              <span className="bg-gradient-to-r from-[#FFFFFF] via-[#9EF4F7] to-[#4DC0C4] bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#FFFDF9] via-[#FFE2A8] to-[#F4A261] bg-clip-text text-transparent">
                 An Viet Media
               </span>
             </h1>
           </div>
 
-          {/* 3 Thẻ Liquid-Glass tinh gọn */}
+          {/* 3 Thẻ Kính Thu Ấm Áp */}
           <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5 max-w-md mx-auto lg:mx-0">
-            <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-white/[0.08] backdrop-blur-xl border border-white/15 shadow-lg shadow-black/15">
-              <span className="w-9 h-9 rounded-xl bg-[#4DC0C4]/20 border border-[#4DC0C4]/40 flex items-center justify-center shrink-0">
-                <MessageCircle className="w-4 h-4 text-[#7CF0F4]" />
+            <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-[#1C0E0B]/52 backdrop-blur-xl border border-amber-100/20 shadow-lg shadow-black/25">
+              <span className="w-9 h-9 rounded-xl bg-[#F2994A]/20 border border-[#F2994A]/40 flex items-center justify-center shrink-0">
+                <MessageCircle className="w-4 h-4 text-[#FFD180]" />
               </span>
-              <span className="text-xs sm:text-sm font-semibold text-white/90 text-left">
+              <span className="text-xs sm:text-sm font-semibold text-amber-50/95 text-left">
                 Bảng tin, Reels 24h & Chat Realtime
               </span>
             </div>
 
-            <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-white/[0.08] backdrop-blur-xl border border-white/15 shadow-lg shadow-black/15">
-              <span className="w-9 h-9 rounded-xl bg-[#F4D03F]/20 border border-[#F4D03F]/40 flex items-center justify-center shrink-0">
-                <Music2 className="w-4 h-4 text-[#F4D03F]" />
+            <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-[#1C0E0B]/52 backdrop-blur-xl border border-amber-100/20 shadow-lg shadow-black/25">
+              <span className="w-9 h-9 rounded-xl bg-[#E76F51]/25 border border-[#E76F51]/45 flex items-center justify-center shrink-0">
+                <Music2 className="w-4 h-4 text-[#FFB088]" />
               </span>
-              <span className="text-xs sm:text-sm font-semibold text-white/90 text-left">
+              <span className="text-xs sm:text-sm font-semibold text-amber-50/95 text-left">
                 Nhạc Chill nội bộ & Trợ lý AI đồng hành
               </span>
             </div>
 
-            <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-white/[0.08] backdrop-blur-xl border border-white/15 shadow-lg shadow-black/15">
-              <span className="w-9 h-9 rounded-xl bg-[#4DC0C4]/20 border border-[#4DC0C4]/40 flex items-center justify-center shrink-0">
-                <Gamepad2 className="w-4 h-4 text-[#7CF0F4]" />
+            <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-[#1C0E0B]/52 backdrop-blur-xl border border-amber-100/20 shadow-lg shadow-black/25">
+              <span className="w-9 h-9 rounded-xl bg-[#F6B93B]/20 border border-[#F6B93B]/40 flex items-center justify-center shrink-0">
+                <Gamepad2 className="w-4 h-4 text-[#FFE082]" />
               </span>
-              <span className="text-xs sm:text-sm font-semibold text-white/90 text-left">
+              <span className="text-xs sm:text-sm font-semibold text-amber-50/95 text-left">
                 Sinh nhật Video & Góc Game đua Top
               </span>
             </div>
           </div>
 
-          <div className="hidden lg:inline-flex items-center gap-2 text-xs text-white/55 pt-1">
-            <Droplets className="w-3.5 h-3.5 text-[#5DE2E7]" />
-            <span>Di chuột hoặc chạm vào mặt nước để tạo gợn sóng 3D</span>
+          <div className="hidden lg:inline-flex items-center gap-2 text-xs text-amber-100/65 pt-1 drop-shadow">
+            <Wind className="w-3.5 h-3.5 text-[#F6B93B]" />
+            <span>Di chuột hoặc chạm vào không gian để gọi làn gió thu</span>
           </div>
         </div>
 
-        {/* Cột Phải — Thẻ Form Liquid-Glass 3D nghiêng tương tác */}
+        {/* Cột Phải — Thẻ Form Frosted Amber-Glass 3D đón lá thu bay qua */}
         <div
           className="lg:col-span-6 flex justify-center lg:justify-end"
           style={{ perspective: "1200px" }}
@@ -434,30 +447,30 @@ export function AuthScreen() {
                 ? "transform 110ms ease-out"
                 : "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
-            className="relative w-full max-w-[490px] rounded-[30px] bg-white/[0.11] backdrop-blur-2xl border border-white/25 shadow-[0_28px_80px_rgba(2,12,27,0.62)] overflow-hidden"
+            className="relative w-full max-w-[490px] rounded-[30px] bg-[#1B0F0D]/58 backdrop-blur-2xl border border-amber-100/24 shadow-[0_28px_80px_rgba(12,5,4,0.68)] overflow-hidden"
           >
-            {/* Vệt sáng khúc xạ mặt kính chạy theo chuột */}
+            {/* Vệt nắng vàng chiều thu chạy trên mặt kính theo chuột */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 transition-opacity duration-300"
               style={{
                 opacity: tilt.active ? 1 : 0.45,
-                background: `radial-gradient(420px circle at ${tilt.gx}% ${tilt.gy}%, rgba(124,240,244,0.22), transparent 62%)`,
+                background: `radial-gradient(420px circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,198,112,0.20), transparent 62%)`,
               }}
             />
 
-            {/* Đường sáng viền trên mặt kính */}
+            {/* Đường viền ánh nắng trên đỉnh mặt kính */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#9EF4F7]/80 to-transparent"
+              className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#FFD89B]/80 to-transparent"
             />
 
             <div className="relative z-10 p-6 sm:p-9">
               {mode !== "verify" ? (
                 <>
-                  {/* Thanh chuyển chế độ Đăng nhập / Đăng ký dạng kính lỏng */}
+                  {/* Thanh chuyển chế độ Đăng nhập / Đăng ký */}
                   <div className="mb-6 flex items-center justify-between gap-3">
-                    <div className="grid grid-cols-2 w-full rounded-2xl bg-[#05162B]/45 p-1 border border-white/15">
+                    <div className="grid grid-cols-2 w-full rounded-2xl bg-[#110807]/55 p-1 border border-amber-100/15">
                       <button
                         type="button"
                         onClick={() => {
@@ -468,8 +481,8 @@ export function AuthScreen() {
                         }}
                         className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                           mode === "login"
-                            ? "bg-gradient-to-r from-[#4DC0C4] to-[#2FA0A7] text-white shadow-md shadow-[#4DC0C4]/30"
-                            : "text-white/65 hover:text-white"
+                            ? "bg-gradient-to-r from-[#DF5E36] to-[#F0933E] text-white shadow-md shadow-[#DF5E36]/30"
+                            : "text-amber-100/65 hover:text-white"
                         }`}
                       >
                         Đăng nhập
@@ -484,8 +497,8 @@ export function AuthScreen() {
                         }}
                         className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                           mode === "register"
-                            ? "bg-gradient-to-r from-[#4DC0C4] to-[#2FA0A7] text-white shadow-md shadow-[#4DC0C4]/30"
-                            : "text-white/65 hover:text-white"
+                            ? "bg-gradient-to-r from-[#DF5E36] to-[#F0933E] text-white shadow-md shadow-[#DF5E36]/30"
+                            : "text-amber-100/65 hover:text-white"
                         }`}
                       >
                         Đăng ký tài khoản
@@ -510,13 +523,13 @@ export function AuthScreen() {
                         <h2 className="text-xl font-extrabold text-white">
                           Chào mừng trở lại
                         </h2>
-                        <p className="text-xs text-white/65 mt-0.5">
+                        <p className="text-xs text-amber-100/65 mt-0.5">
                           Đăng nhập bằng tài khoản An Viet Media của bạn
                         </p>
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-white/85 mb-1.5">
+                        <label className="block text-xs font-bold text-amber-50/90 mb-1.5">
                           Email *
                         </label>
                         <div className="relative">
@@ -524,7 +537,7 @@ export function AuthScreen() {
                             className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
                               fieldErrors.email
                                 ? "text-rose-300"
-                                : "text-[#6CE8EC]"
+                                : "text-[#F6B93B]"
                             }`}
                           />
                           <input
@@ -546,7 +559,7 @@ export function AuthScreen() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-white/85 mb-1.5">
+                        <label className="block text-xs font-bold text-amber-50/90 mb-1.5">
                           Mật khẩu *
                         </label>
                         <div className="relative">
@@ -554,7 +567,7 @@ export function AuthScreen() {
                             className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
                               fieldErrors.password
                                 ? "text-rose-300"
-                                : "text-[#6CE8EC]"
+                                : "text-[#F6B93B]"
                             }`}
                           />
                           <input
@@ -574,7 +587,7 @@ export function AuthScreen() {
                           <button
                             type="button"
                             onClick={() => setShowPassword((v) => !v)}
-                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-white/55 hover:text-white transition cursor-pointer"
+                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-amber-100/55 hover:text-white transition cursor-pointer"
                             tabIndex={-1}
                           >
                             {showPassword ? (
@@ -590,7 +603,7 @@ export function AuthScreen() {
                       <button
                         type="submit"
                         disabled={loading}
-                        className="btn-water-shimmer mt-2 w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#4DC0C4] via-[#34B1B7] to-[#238E9A] hover:brightness-110 text-white font-extrabold text-sm shadow-lg shadow-[#4DC0C4]/30 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                        className="btn-water-shimmer mt-2 w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D95338] via-[#E87A38] to-[#F2A341] hover:brightness-110 text-white font-extrabold text-sm shadow-lg shadow-[#D95338]/35 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
                       >
                         <span>
                           {loading ? "Đang đăng nhập..." : "Đăng nhập ngay"}
@@ -608,14 +621,14 @@ export function AuthScreen() {
                         <h2 className="text-xl font-extrabold text-white">
                           Tạo tài khoản mới
                         </h2>
-                        <p className="text-xs text-white/65 mt-0.5">
+                        <p className="text-xs text-amber-100/65 mt-0.5">
                           Tham gia mạng xã hội nội bộ An Viet Media
                         </p>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-bold text-white/85 mb-1">
+                          <label className="block text-xs font-bold text-amber-50/90 mb-1">
                             Họ và tên *
                           </label>
                           <input
@@ -635,7 +648,7 @@ export function AuthScreen() {
                           {renderFieldError("fullName")}
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-white/85 mb-1">
+                          <label className="block text-xs font-bold text-amber-50/90 mb-1">
                             Ngày sinh *
                           </label>
                           <input
@@ -657,7 +670,7 @@ export function AuthScreen() {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-bold text-white/85 mb-1">
+                          <label className="block text-xs font-bold text-amber-50/90 mb-1">
                             Email *
                           </label>
                           <input
@@ -677,7 +690,7 @@ export function AuthScreen() {
                           {renderFieldError("email")}
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-white/85 mb-1">
+                          <label className="block text-xs font-bold text-amber-50/90 mb-1">
                             Mật khẩu *
                           </label>
                           <div className="relative">
@@ -701,7 +714,7 @@ export function AuthScreen() {
                             <button
                               type="button"
                               onClick={() => setShowPassword((v) => !v)}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 text-white/55 hover:text-white cursor-pointer"
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-amber-100/55 hover:text-white cursor-pointer"
                               tabIndex={-1}
                             >
                               {showPassword ? (
@@ -716,7 +729,7 @@ export function AuthScreen() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-white/85 mb-1">
+                        <label className="block text-xs font-bold text-amber-50/90 mb-1">
                           Vai trò *
                         </label>
                         <input
@@ -738,7 +751,7 @@ export function AuthScreen() {
 
                       {requireInviteCode && (
                         <div>
-                          <label className="block text-xs font-bold text-white/85 mb-1">
+                          <label className="block text-xs font-bold text-amber-50/90 mb-1">
                             Mã mời nội bộ *
                           </label>
                           <input
@@ -765,7 +778,7 @@ export function AuthScreen() {
                       <button
                         type="submit"
                         disabled={loading}
-                        className="btn-water-shimmer mt-1 w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#4DC0C4] via-[#34B1B7] to-[#238E9A] hover:brightness-110 text-white font-extrabold text-sm shadow-lg shadow-[#4DC0C4]/30 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                        className="btn-water-shimmer mt-1 w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D95338] via-[#E87A38] to-[#F2A341] hover:brightness-110 text-white font-extrabold text-sm shadow-lg shadow-[#D95338]/35 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
                       >
                         <UserPlus className="w-4 h-4" />
                         <span>
@@ -787,33 +800,33 @@ export function AuthScreen() {
                       setInfo(null);
                       setFieldErrors({});
                     }}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-white/70 hover:text-white cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-100/70 hover:text-white cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" /> Quay lại đăng nhập
                   </button>
 
                   <div>
-                    <div className="w-12 h-12 rounded-2xl bg-[#4DC0C4]/25 border border-[#6CE8EC]/40 flex items-center justify-center mb-3">
-                      <KeyRound className="w-6 h-6 text-[#8AF3F7]" />
+                    <div className="w-12 h-12 rounded-2xl bg-[#F2994A]/25 border border-[#FFD180]/40 flex items-center justify-center mb-3">
+                      <KeyRound className="w-6 h-6 text-[#FFE082]" />
                     </div>
                     <h2 className="text-xl font-extrabold text-white">
                       Nhập mã kích hoạt
                     </h2>
-                    <p className="text-xs sm:text-sm text-white/75 mt-1">
+                    <p className="text-xs sm:text-sm text-amber-100/75 mt-1">
                       Nhập mã 6 chữ số đã gửi về{" "}
-                      <b className="text-[#8AF3F7]">{pendingEmail}</b>
+                      <b className="text-[#FFE082]">{pendingEmail}</b>
                     </p>
                   </div>
 
                   {info && (
-                    <div className="rounded-2xl bg-[#4DC0C4]/20 border border-[#6CE8EC]/40 px-4 py-3 text-xs sm:text-sm text-white space-y-2">
+                    <div className="rounded-2xl bg-[#F2994A]/20 border border-[#FFD180]/40 px-4 py-3 text-xs sm:text-sm text-white space-y-2">
                       <div>{info}</div>
                       {!sentToRealEmail && outboxPreviewUrl && (
                         <a
                           href={outboxPreviewUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#102848] bg-[#F4D03F] px-3 py-1.5 rounded-xl hover:bg-[#fae06b] transition"
+                          className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1E0F0B] bg-[#F6B93B] px-3 py-1.5 rounded-xl hover:bg-[#ffd066] transition"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           Mở thư kích hoạt
@@ -850,7 +863,7 @@ export function AuthScreen() {
                           className={`w-12 h-14 text-center text-2xl font-extrabold text-white rounded-2xl border-2 transition focus:outline-none ${
                             error && !digit
                               ? "border-rose-400 bg-rose-950/40 focus:border-rose-300"
-                              : "border-white/20 bg-[#05162B]/55 focus:border-[#5DE2E7] focus:bg-[#061E3B]/80 focus:ring-2 focus:ring-[#4DC0C4]/35"
+                              : "border-amber-100/20 bg-[#140A08]/60 focus:border-[#F6B93B] focus:bg-[#1E0E0A]/85 focus:ring-2 focus:ring-[#F2994A]/35"
                           }`}
                         />
                       ))}
@@ -859,7 +872,7 @@ export function AuthScreen() {
                     <button
                       type="submit"
                       disabled={loading}
-                      className="btn-water-shimmer w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#4DC0C4] via-[#34B1B7] to-[#238E9A] hover:brightness-110 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#4DC0C4]/30 transition cursor-pointer disabled:opacity-50"
+                      className="btn-water-shimmer w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D95338] via-[#E87A38] to-[#F2A341] hover:brightness-110 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#D95338]/35 transition cursor-pointer disabled:opacity-50"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>
@@ -868,13 +881,13 @@ export function AuthScreen() {
                     </button>
                   </form>
 
-                  <div className="flex items-center justify-between text-xs text-white/70 pt-3 border-t border-white/15">
+                  <div className="flex items-center justify-between text-xs text-amber-100/70 pt-3 border-t border-amber-100/15">
                     <span>Chưa nhận được mã?</span>
                     <button
                       type="button"
                       disabled={resendCooldown > 0 || loading}
                       onClick={handleResend}
-                      className="inline-flex items-center gap-1.5 font-bold text-[#7CF0F4] hover:underline disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 font-bold text-[#FFE082] hover:underline disabled:opacity-50 cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       {resendCooldown > 0
