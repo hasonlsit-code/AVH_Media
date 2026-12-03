@@ -88,3 +88,83 @@ body {
     transform: translateY(0) scale(1);
   }
 }
+
+.animate-fade-in {
+  animation: fadeIn 160ms ease-out;
+}
+
+/* Chuyển động bước chân & nhún nhẹ của Gà Đồng Hành */
+@keyframes chickenBob {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2.6px) rotate(-2deg);
+  }
+}
+
+@keyframes chickenLegA {
+  0%, 100% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(16deg);
+  }
+}
+
+@keyframes chickenLegB {
+  0%, 100% {
+    transform: rotate(16deg);
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+
+@keyframes chickenWing {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-12deg);
+  }
+}
+
+@keyframes chickenDangle {
+  0%, 100% {
+    transform: rotate(-10deg);
+  }
+  50% {
+    transform: rotate(10deg);
+  }
+}
+
+.chicken-body-bob {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: chickenBob 0.44s ease-in-out infinite;
+}
+
+.chicken-leg-a {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: chickenLegA 0.44s ease-in-out infinite;
+}
+
+.chicken-leg-b {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: chickenLegB 0.44s ease-in-out infinite;
+}
+
+.chicken-wing-flap {
+  transform-box: fill-box;
+  transform-origin: 35% 35%;
+  animation: chickenWing 0.44s ease-in-out infinite;
+}
+
+.chicken-dangle {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: chickenDangle 0.35s ease-in-out infinite;
+}

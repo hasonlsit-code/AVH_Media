@@ -71,8 +71,7 @@ export async function POST(req: Request) {
 
     const systemInstruction = buildCompanionSystemInstruction({
       assistantName: cfg.assistantName,
-      userName: user.fullName,
-      userRole: user.jobTitle,
+      isAdmin: user.role === "admin",
       extraPrompt: cfg.extraPrompt,
     });
 
@@ -100,7 +99,7 @@ export async function POST(req: Request) {
         system_instruction: systemInstruction,
         input: message,
         generation_config: {
-          max_output_tokens: 350,
+          max_output_tokens: 480,
           temperature: 0.7,
         },
         ...(lastInteractionId
@@ -118,18 +117,18 @@ export async function POST(req: Request) {
             .slice(-4)
             .map(
               (h) =>
-                `${h.role === "user" ? user.fullName : cfg.assistantName}: ${h.content}`
+                `${h.role === "user" ? "Người dùng" : cfg.assistantName}: ${h.content}`
             )
             .join("\n");
           const fallbackInput = contextTranscript
-            ? `Ngữ cảnh gần đây:\n${contextTranscript}\n\n${user.fullName}: ${message}`
+            ? `Ngữ cảnh gần đây:\n${contextTranscript}\n\nNgười dùng: ${message}`
             : message;
           const retry = await ai.interactions.create({
             model: cfg.model,
             system_instruction: systemInstruction,
             input: fallbackInput,
             generation_config: {
-              max_output_tokens: 350,
+              max_output_tokens: 480,
               temperature: 0.7,
             },
           });
@@ -155,7 +154,7 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           model: cfg.model,
           messages: messagesPayload,
-          max_tokens: 350,
+          max_tokens: 480,
           temperature: 0.7,
         }),
       });

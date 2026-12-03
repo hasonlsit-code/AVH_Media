@@ -8,7 +8,6 @@ import {
   Check,
   Headphones,
   MessageSquare,
-  MessageSquarePlus,
   Search,
   Users,
   X,
@@ -16,7 +15,6 @@ import {
 
 interface QuickChatLauncherProps {
   open: boolean;
-  hideFabOnMobile?: boolean;
   onToggle: () => void;
   onClose: () => void;
   onOpenContactAdmin: () => void;
@@ -24,8 +22,6 @@ interface QuickChatLauncherProps {
 
 export function QuickChatLauncher({
   open,
-  hideFabOnMobile = false,
-  onToggle,
   onClose,
   onOpenContactAdmin,
 }: QuickChatLauncherProps) {
@@ -113,25 +109,9 @@ export function QuickChatLauncher({
 
   return (
     <>
-      {/* Nút tròn cố định góc dưới phải (giống nút soạn tin nhắn Facebook) */}
-      <button
-        type="button"
-        onClick={onToggle}
-        title="Nhắn riêng hoặc tạo nhóm chat"
-        className={`${
-          hideFabOnMobile ? "hidden lg:flex" : "flex"
-        } fixed bottom-20 lg:bottom-5 right-5 z-40 w-13 h-13 rounded-full bg-[#102848] hover:bg-[#4DC0C4] text-white shadow-xl shadow-[#102848]/25 items-center justify-center transition transform hover:scale-105 cursor-pointer`}
-      >
-        {open ? (
-          <X className="w-5 h-5" />
-        ) : (
-          <MessageSquarePlus className="w-5 h-5" />
-        )}
-      </button>
-
-      {/* Popover Danh sách thành viên để chọn Chat riêng hoặc Tạo nhóm */}
+      {/* Popover Danh sách thành viên để chọn Chat riêng hoặc Tạo nhóm (mở từ nút Messenger trên Header) */}
       {open && (
-        <div className="fixed bottom-36 lg:bottom-20 right-4 sm:right-5 z-40 w-[calc(100vw-2rem)] sm:w-96 bg-white rounded-3xl shadow-2xl border border-[#DFF0F1] overflow-hidden flex flex-col">
+        <div className="fixed top-16 right-4 sm:right-5 z-40 w-[calc(100vw-2rem)] sm:w-96 bg-white rounded-3xl shadow-2xl border border-[#DFF0F1] overflow-hidden flex flex-col">
           {/* Header */}
           <div className="px-4 py-3.5 bg-gradient-to-r from-[#102848] to-[#1E5670] text-white flex items-center justify-between">
             <div className="font-extrabold text-sm flex items-center gap-2">

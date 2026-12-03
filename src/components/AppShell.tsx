@@ -19,6 +19,7 @@ import { ProfileSettingsModal } from "@/components/ProfileSettingsModal";
 import { QuickChatLauncher } from "@/components/QuickChatLauncher";
 import { ContactAdminModal } from "@/components/ContactAdminModal";
 import { MusicPlaylistWidget } from "@/components/MusicPlaylistWidget";
+import { ChickenBotMascot } from "@/components/ChickenBotMascot";
 import {
   Bell,
   Cake,
@@ -980,14 +981,16 @@ export function AppShell() {
         })}
       </nav>
 
-      {/* Nút tròn góc phải mở View thành viên chọn Tạo nhóm / Chat riêng */}
+      {/* Popover chọn thành viên Tạo nhóm / Chat riêng (mở từ nút Messenger góc trên phải) */}
       <QuickChatLauncher
         open={showQuickChat}
-        hideFabOnMobile={activeTab === "chat" || activeTab === "ai"}
         onToggle={() => setShowQuickChat((v) => !v)}
         onClose={() => setShowQuickChat(false)}
         onOpenContactAdmin={() => setShowContactAdmin(true)}
       />
+
+      {/* Mascot Gà Đồng Hành đi dạo, kéo thả tự do & mở Chatbox AI */}
+      <ChickenBotMascot />
 
       {/* Khung Chat Mini Nổi góc dưới phải */}
       <MiniChatPopup />
