@@ -41,8 +41,8 @@ interface AiSettings {
 }
 
 const GEMINI_MODEL_SUGGESTIONS = [
-  "gemini-4-hydrogen",
   "gemini-3.5-flash-lite",
+  "gemini-4-hydrogen",
   "gemini-4-argon",
   "gemini-4-neon",
 ];
@@ -74,7 +74,7 @@ export function AdminView() {
   const [aiSettings, setAiSettings] = useState<AiSettings>({
     provider: "gemini",
     hasApiKey: false,
-    model: "gemini-4-hydrogen",
+    model: "gemini-3.5-flash-lite",
     baseUrl: "",
     assistantName: "An Viet Companion",
     extraPrompt: "",

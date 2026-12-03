@@ -81,7 +81,7 @@ export async function POST(req: Request) {
       content: string;
       interaction_id: string | null;
     }>(
-      "SELECT role, content, interaction_id FROM ai_chat_messages WHERE user_id = ? ORDER BY created_at DESC LIMIT 12",
+      "SELECT role, content, interaction_id FROM ai_chat_messages WHERE user_id = ? ORDER BY created_at DESC LIMIT 6",
       [user.id]
     );
     const history = recentRows.reverse();
@@ -100,8 +100,8 @@ export async function POST(req: Request) {
         system_instruction: systemInstruction,
         input: message,
         generation_config: {
-          max_output_tokens: 700,
-          temperature: 0.8,
+          max_output_tokens: 350,
+          temperature: 0.7,
         },
         ...(lastInteractionId
           ? { previous_interaction_id: lastInteractionId }
@@ -115,22 +115,22 @@ export async function POST(req: Request) {
       } catch (err) {
         if (lastInteractionId) {
           const contextTranscript = history
-            .slice(-8)
+            .slice(-4)
             .map(
               (h) =>
                 `${h.role === "user" ? user.fullName : cfg.assistantName}: ${h.content}`
             )
             .join("\n");
           const fallbackInput = contextTranscript
-            ? `Bối cảnh trò chuyện gần đây:\n${contextTranscript}\n\nTin nhắn mới của ${user.fullName}: ${message}`
+            ? `Ngữ cảnh gần đây:\n${contextTranscript}\n\n${user.fullName}: ${message}`
             : message;
           const retry = await ai.interactions.create({
             model: cfg.model,
             system_instruction: systemInstruction,
             input: fallbackInput,
             generation_config: {
-              max_output_tokens: 700,
-              temperature: 0.8,
+              max_output_tokens: 350,
+              temperature: 0.7,
             },
           });
           replyText = (retry.output_text || "").trim();
@@ -155,8 +155,8 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           model: cfg.model,
           messages: messagesPayload,
-          max_tokens: 700,
-          temperature: 0.8,
+          max_tokens: 350,
+          temperature: 0.7,
         }),
       });
       const data = await res.json();
