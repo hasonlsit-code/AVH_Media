@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -68,6 +69,7 @@ interface AppContextValue {
   notifications: AppNotification[];
   activeTab: NavTab;
   setActiveTab: (tab: NavTab) => void;
+  setNavigationGuard: (guard: (() => Promise<boolean>) | null) => void;
   activeChatRoom: string;
   setActiveChatRoom: (roomKey: string) => void;
   miniChatRoom: string | null;
@@ -161,7 +163,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [stories, setStories] = useState<StoryItem[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
-  const [activeTab, setActiveTab] = useState<NavTab>("feed");
+  const [activeTab, setActiveTabState] = useState<NavTab>("feed");
+  const navGuardRef = useRef<(() => Promise<boolean>) | null>(null);
+  const activeTabRef = useRef<NavTab>("feed");
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  const setNavigationGuard = useCallback(
+    (guard: (() => Promise<boolean>) | null) => {
+      navGuardRef.current = guard;
+    },
+    []
+  );
+
+  const setActiveTab = useCallback((tab: NavTab) => {
+    if (tab === activeTabRef.current) return;
+    const guard = navGuardRef.current;
+    if (guard) {
+      void guard().then((ok) => {
+        if (ok) {
+          navGuardRef.current = null;
+          setActiveTabState(tab);
+        }
+      });
+      return;
+    }
+    setActiveTabState(tab);
+  }, []);
   const [activeChatRoom, setActiveChatRoom] = useState<string>("channel:chung");
   const [miniChatRoom, setMiniChatRoom] = useState<string | null>(null);
   const [selectedBirthdayUserId, setSelectedBirthdayUserId] = useState<
@@ -250,8 +280,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const openUserProfile = useCallback((userId: string) => {
+    const guard = navGuardRef.current;
+    if (guard && activeTabRef.current !== "profile") {
+      void guard().then((ok) => {
+        if (ok) {
+          navGuardRef.current = null;
+          setSelectedProfileUserId(userId);
+          setActiveTabState("profile");
+        }
+      });
+      return;
+    }
     setSelectedProfileUserId(userId);
-    setActiveTab("profile");
+    setActiveTabState("profile");
   }, []);
 
   const refreshAll = useCallback(async () => {
@@ -825,6 +866,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         notifications,
         activeTab,
         setActiveTab,
+        setNavigationGuard,
         activeChatRoom,
         setActiveChatRoom,
         miniChatRoom,
