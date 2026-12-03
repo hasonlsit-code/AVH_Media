@@ -10,6 +10,7 @@ import { FeedView } from "@/components/FeedView";
 import { GalleryView } from "@/components/GalleryView";
 import { ChatView } from "@/components/ChatView";
 import { AiCompanionView } from "@/components/AiCompanionView";
+import { GamesView } from "@/components/GamesView";
 import { BirthdaysView } from "@/components/BirthdaysView";
 import { MembersView } from "@/components/MembersView";
 import { ProfileView } from "@/components/ProfileView";
@@ -24,6 +25,7 @@ import {
   Bell,
   Cake,
   ChevronDown,
+  Gamepad2,
   Hash,
   Headphones,
   Home,
@@ -58,6 +60,7 @@ const BASE_NAV_ITEMS: NavItem[] = [
     mobileLabel: "Trợ lý AI",
     icon: Sparkles,
   },
+  { id: "games", label: "Trò chơi", mobileLabel: "Game", icon: Gamepad2 },
   { id: "birthdays", label: "Sinh nhật", icon: Cake },
   { id: "members", label: "Thành viên", icon: Users },
 ];
@@ -829,6 +832,7 @@ export function AppShell() {
 
             {activeTab === "feed" && <FeedView />}
             {activeTab === "ai" && <AiCompanionView />}
+            {activeTab === "games" && <GamesView />}
             {activeTab === "gallery" && <GalleryView />}
             {activeTab === "chat" && <ChatView />}
             {activeTab === "birthdays" && <BirthdaysView />}

@@ -92,12 +92,14 @@ function ChickenSvg({
   dragging,
   falling,
   justLanded,
+  complaining,
   facingRight,
 }: {
   walking: boolean;
   dragging: boolean;
   falling: boolean;
   justLanded: boolean;
+  complaining: boolean;
   facingRight: boolean;
 }) {
   const wingClass = falling
@@ -218,9 +220,22 @@ function ChickenSvg({
             strokeLinecap="round"
           />
 
-          {/* Mắt (tròn to khi rơi!) */}
-          <circle cx="29" cy="33" r={falling ? 4 : 3.4} fill="#102848" />
+          {/* Mắt (tròn to khi rơi hoặc chau mày dỗi khi vừa bị thả!) */}
+          <circle
+            cx="29"
+            cy="33"
+            r={falling || complaining ? 4 : 3.4}
+            fill="#102848"
+          />
           <circle cx="28" cy="31.8" r="1.2" fill="#FFFFFF" />
+          {complaining && (
+            <path
+              d="M24 27 L34 29.5"
+              stroke="#102848"
+              strokeWidth="2.3"
+              strokeLinecap="round"
+            />
+          )}
 
           {/* Má hồng */}
           <ellipse
@@ -248,6 +263,7 @@ export function ChickenBotMascot() {
   const [isDragging, setIsDragging] = useState(false);
   const [isFalling, setIsFalling] = useState(false);
   const [justLanded, setJustLanded] = useState(false);
+  const [isComplaining, setIsComplaining] = useState(false);
   const [dirtBursts, setDirtBursts] = useState<DirtBurst[]>([]);
   const [isOpen, setIsOpen] = useState(false);
 
@@ -270,6 +286,7 @@ export function ChickenBotMascot() {
   const landingPauseUntilRef = useRef(0);
   const openRef = useRef(false);
   const burstSeqRef = useRef(0);
+  const complainTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragMetaRef = useRef<{
     pointerId: number;
     startClientX: number;
@@ -303,10 +320,21 @@ export function ChickenBotMascot() {
     );
     setDirtBursts((prev) => [...prev, burst]);
     setJustLanded(true);
+    setIsComplaining(true);
+    if (complainTimerRef.current) clearTimeout(complainTimerRef.current);
+    complainTimerRef.current = setTimeout(() => {
+      setIsComplaining(false);
+    }, 2800);
     setTimeout(() => setJustLanded(false), 340);
     setTimeout(() => {
       setDirtBursts((prev) => prev.filter((b) => b.id !== id));
     }, 640);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (complainTimerRef.current) clearTimeout(complainTimerRef.current);
+    };
   }, []);
 
   // Khởi tạo vị trí ban đầu luôn sát mặt đất góc dưới phải + xử lý resize
@@ -358,7 +386,7 @@ export function ChickenBotMascot() {
           setPos({ x: posRef.current.x, y: nextY });
 
           if (fallHeight >= 16) {
-            landingPauseUntilRef.current = ts + 320;
+            landingPauseUntilRef.current = ts + 2800;
             triggerDirtSplash(posRef.current.x, groundY, fallHeight);
           }
         } else {
@@ -444,6 +472,8 @@ export function ChickenBotMascot() {
     fallingRef.current = false;
     velYRef.current = 0;
     setIsFalling(false);
+    setIsComplaining(false);
+    if (complainTimerRef.current) clearTimeout(complainTimerRef.current);
     dragMetaRef.current = {
       pointerId: e.pointerId,
       startClientX: e.clientX,
@@ -585,7 +615,12 @@ export function ChickenBotMascot() {
       : "left-1/2 -translate-x-1/2";
 
   const isWalking =
-    !isDragging && !isFalling && !justLanded && !isHovered && !isOpen;
+    !isDragging &&
+    !isFalling &&
+    !justLanded &&
+    !isComplaining &&
+    !isHovered &&
+    !isOpen;
 
   return (
     <>
@@ -649,14 +684,26 @@ export function ChickenBotMascot() {
           isDragging ? "cursor-grabbing scale-110" : "cursor-grab"
         }`}
       >
-        {/* Bong bóng chữ khi trỏ chuột vào */}
-        {isHovered && !isDragging && !isFalling && !isOpen && (
+        {/* Bong bóng chữ: ưu tiên câu dỗi khi vừa bị rớt, hoặc câu chào khi trỏ chuột vào */}
+        {!isDragging && !isFalling && !isOpen && isComplaining ? (
           <div
-            className={`absolute -top-11 ${tooltipAlignClass} whitespace-nowrap px-3 py-1.5 rounded-2xl bg-white border border-[#4DC0C4] text-[#102848] text-xs font-extrabold shadow-lg pointer-events-none animate-fade-in`}
+            className={`absolute -top-11 ${tooltipAlignClass} whitespace-nowrap px-3 py-1.5 rounded-2xl bg-[#FFF8DB] border border-amber-400 text-[#102848] text-xs font-extrabold shadow-lg pointer-events-none animate-fade-in`}
           >
-            Bảo gì hỏ? Nói liên tục ik
-            <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-white border-r border-b border-[#4DC0C4] rotate-45" />
+            Mắc gì thả tuiii??????
+            <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-[#FFF8DB] border-r border-b border-amber-400 rotate-45" />
           </div>
+        ) : (
+          isHovered &&
+          !isDragging &&
+          !isFalling &&
+          !isOpen && (
+            <div
+              className={`absolute -top-11 ${tooltipAlignClass} whitespace-nowrap px-3 py-1.5 rounded-2xl bg-white border border-[#4DC0C4] text-[#102848] text-xs font-extrabold shadow-lg pointer-events-none animate-fade-in`}
+            >
+              Bảo gì hỏ? Nói liên tục ik
+              <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-white border-r border-b border-[#4DC0C4] rotate-45" />
+            </div>
+          )
         )}
 
         <ChickenSvg
@@ -664,6 +711,7 @@ export function ChickenBotMascot() {
           dragging={isDragging}
           falling={isFalling}
           justLanded={justLanded}
+          complaining={isComplaining}
           facingRight={facingRight}
         />
       </div>

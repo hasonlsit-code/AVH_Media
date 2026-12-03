@@ -144,6 +144,7 @@ export type NavTab =
   | "gallery"
   | "chat"
   | "ai"
+  | "games"
   | "birthdays"
   | "members"
   | "profile"

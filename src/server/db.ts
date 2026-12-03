@@ -253,6 +253,38 @@ const SCHEMA_STATEMENTS = [
     updated_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_support_tickets_created ON support_tickets(created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS game_luck_runs (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    play_date TEXT NOT NULL,
+    current_level INTEGER NOT NULL DEFAULT 1,
+    max_level_cleared INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'won', 'lost')),
+    points INTEGER NOT NULL DEFAULT 0,
+    history_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (user_id, play_date)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_game_luck_user ON game_luck_runs(user_id, play_date DESC)`,
+  `CREATE TABLE IF NOT EXISTS game_sudoku_scores (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    difficulty TEXT NOT NULL CHECK (difficulty IN ('easy', 'medium', 'hardcore')),
+    elapsed_sec INTEGER NOT NULL DEFAULT 0,
+    mistakes INTEGER NOT NULL DEFAULT 0,
+    hints_used INTEGER NOT NULL DEFAULT 0,
+    points INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_game_sudoku_scores_user ON game_sudoku_scores(user_id, difficulty, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS game_sudoku_hints (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    play_date TEXT NOT NULL,
+    used_count INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, play_date)
+  )`,
   `CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
