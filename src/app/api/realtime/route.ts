@@ -1,3 +1,4 @@
+import { dbAll } from "@/server/db";
 import { getSessionUser } from "@/server/auth";
 import {
   getOnlineUserIds,
@@ -12,6 +13,16 @@ export async function GET(req: Request) {
   if (!user) {
     return new Response("Unauthorized", { status: 401 });
   }
+
+  // Lấy danh sách admin IDs để lọc ẩn trạng thái hoạt động của Admin đối với user thường
+  const adminRows =
+    user.role === "admin"
+      ? []
+      : await dbAll<{ id: string }>("SELECT id FROM users WHERE role = 'admin'");
+  const hiddenAdminIds = new Set(adminRows.map((a) => a.id));
+
+  const filterPresence = (ids: string[]) =>
+    user.role === "admin" ? ids : ids.filter((id) => !hiddenAdminIds.has(id));
 
   const encoder = new TextEncoder();
 
@@ -30,11 +41,27 @@ export async function GET(req: Request) {
       const unregisterOnline = registerOnlineUser(user.id);
       send({
         type: "presence_updated",
-        payload: { onlineUserIds: Array.from(getOnlineUserIds()) },
+        payload: {
+          onlineUserIds: filterPresence(Array.from(getOnlineUserIds())),
+        },
         timestamp: new Date().toISOString(),
       });
 
       const unsubscribe = subscribeRealtime((event) => {
+        if (
+          event.type === "presence_updated" &&
+          event.payload &&
+          typeof event.payload === "object" &&
+          "onlineUserIds" in event.payload
+        ) {
+          const rawIds = (event.payload as { onlineUserIds: string[] })
+            .onlineUserIds;
+          send({
+            ...event,
+            payload: { onlineUserIds: filterPresence(rawIds) },
+          });
+          return;
+        }
         send(event);
       });
 

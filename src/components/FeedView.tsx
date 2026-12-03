@@ -82,6 +82,7 @@ export function FeedView() {
     deletePost,
     setActiveTab,
     setSelectedBirthdayUserId,
+    openUserProfile,
   } = useApp();
 
   const isAdmin = currentUser?.role === "admin";
@@ -101,7 +102,13 @@ export function FeedView() {
 
   const userMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
 
-  const sortedBirthdays = useMemo(() => getSortedBirthdays(users), [users]);
+  const sortedBirthdays = useMemo(
+    () =>
+      getSortedBirthdays(
+        users.filter((u) => !u.hideBirthYear && Boolean(u.birthday))
+      ),
+    [users]
+  );
   const todayBirthdays = useMemo(
     () => sortedBirthdays.filter((b) => b.isToday),
     [sortedBirthdays]
@@ -574,6 +581,7 @@ export function FeedView() {
               onOpenImage={setLightboxImage}
               onOpenBirthdayVideo={openBirthdayVideo}
               onClickHashtag={filterByHashtag}
+              onOpenUser={openUserProfile}
             />
           ))
         )}
@@ -641,6 +649,7 @@ interface PostCardProps {
   onOpenImage: (url: string) => void;
   onOpenBirthdayVideo: (userId: string) => void;
   onClickHashtag: (tag: string) => void;
+  onOpenUser: (userId: string) => void;
 }
 
 function PostCard({
@@ -657,6 +666,7 @@ function PostCard({
   onOpenImage,
   onOpenBirthdayVideo,
   onClickHashtag,
+  onOpenUser,
 }: PostCardProps) {
   const [showComments, setShowComments] = useState(post.comments.length > 0);
   const [commentText, setCommentText] = useState("");
@@ -713,22 +723,32 @@ function PostCard({
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <img
-              src={author?.avatarUrl || "/logo-mark.png"}
-              alt={author?.fullName || "Member"}
-              className={`w-11 h-11 rounded-full object-cover shrink-0 ring-2 ${
-                isMaintenance
-                  ? "ring-amber-300"
-                  : isUpdate
-                  ? "ring-[#4DC0C4]"
-                  : "ring-[#E6F7F8]"
-              }`}
-            />
+            <button
+              type="button"
+              onClick={() => onOpenUser(post.authorId)}
+              className="shrink-0 cursor-pointer"
+            >
+              <img
+                src={author?.avatarUrl || "/logo-mark.png"}
+                alt={author?.fullName || "Member"}
+                className={`w-11 h-11 rounded-full object-cover ring-2 ${
+                  isMaintenance
+                    ? "ring-amber-300"
+                    : isUpdate
+                    ? "ring-[#4DC0C4]"
+                    : "ring-[#E6F7F8]"
+                }`}
+              />
+            </button>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-bold text-sm text-[#102848]">
+                <button
+                  type="button"
+                  onClick={() => onOpenUser(post.authorId)}
+                  className="font-bold text-sm text-[#102848] hover:text-[#36A6AA] hover:underline transition cursor-pointer"
+                >
                   {author?.fullName || "Thành viên An Viet Media"}
-                </span>
+                </button>
                 {post.isPinned && (
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#FFF8DB] text-[#9A7400]">
                     <Pin className="w-3 h-3" /> Đã ghim

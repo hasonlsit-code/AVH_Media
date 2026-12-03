@@ -59,9 +59,17 @@ export interface ChatChannel {
   description: string;
 }
 
+export interface PrivateChatGroup {
+  id: string;
+  name: string;
+  createdBy: string;
+  memberIds: string[];
+  createdAt: string;
+}
+
 export interface ChatMessage {
   id: string;
-  /** 'channel:<slug>' hoặc 'dm:<minId>:<maxId>' */
+  /** 'channel:<slug>', 'group:<id>' hoặc 'dm:<minId>:<maxId>' */
   roomKey: string;
   senderId: string;
   content: string;
@@ -95,6 +103,7 @@ export type NavTab =
   | "chat"
   | "birthdays"
   | "members"
+  | "profile"
   | "admin";
 
 export function makeDmRoomKey(userA: string, userB: string): string {

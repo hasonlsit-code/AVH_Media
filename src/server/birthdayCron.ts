@@ -28,13 +28,14 @@ export async function checkAndProcessTodayBirthdays(force = false): Promise<{
     role: string;
     job_title: string;
     birthday: string;
+    hide_birth_year: number;
   }>(
-    "SELECT id, email, full_name, role, job_title, birthday FROM users WHERE is_verified = 1"
+    "SELECT id, email, full_name, role, job_title, birthday, hide_birth_year FROM users WHERE is_verified = 1"
   );
 
   const adminUser = users.find((u) => u.role === "admin") || users[0];
   const celebrants = users.filter((u) => {
-    if (!u.birthday) return false;
+    if (!u.birthday || Number(u.hide_birth_year) === 1) return false;
     const parts = u.birthday.split("-").map(Number);
     return parts.length === 3 && parts[1] === month && parts[2] === day;
   });

@@ -75,7 +75,13 @@ export function MiniChatPopup() {
           <div className="min-w-0">
             <div className="text-xs font-bold truncate">{title}</div>
             <div className="text-[10px] text-[#A8EAED]">
-              {targetUser?.isOnline ? "● Đang trực tuyến" : "Chat nhanh"}
+              {targetUser
+                ? targetUser.role === "admin" && currentUser.role !== "admin"
+                  ? targetUser.jobTitle
+                  : targetUser.isOnline
+                  ? "● Đang trực tuyến"
+                  : targetUser.jobTitle
+                : "Chat nhanh"}
             </div>
           </div>
         </div>

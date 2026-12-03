@@ -274,7 +274,7 @@ export function ProfileSettingsModal({
                   onChange={(e) => setHideBirthYear(e.target.checked)}
                   className="accent-[#4DC0C4]"
                 />
-                Ẩn năm sinh
+                Ẩn ngày sinh với mọi người
               </label>
             </div>
 

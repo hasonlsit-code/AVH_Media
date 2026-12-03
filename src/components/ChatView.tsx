@@ -5,24 +5,52 @@ import { useApp } from "@/context/AppContext";
 import { errorMessage, useUi } from "@/components/ui/Dialogs";
 import { formatChatTime } from "@/lib/birthdays";
 import { makeDmRoomKey } from "@/types";
-import { Hash, ImagePlus, MessageSquare, Send, X } from "lucide-react";
+import {
+  Check,
+  Hash,
+  ImagePlus,
+  LogOut,
+  MessageSquare,
+  Plus,
+  Send,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 
 export function ChatView() {
   const {
     currentUser,
     users,
     channels,
+    groups,
     messages,
     activeChatRoom,
     setActiveChatRoom,
     sendMessage,
+    createPrivateGroup,
+    addGroupMembers,
+    leaveOrRemoveGroupMember,
+    openUserProfile,
   } = useApp();
 
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const { toast } = useUi();
+
+  // Modal tạo nhóm riêng
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [newGroupName, setNewGroupName] = useState("");
+  const [selectedNewMembers, setSelectedNewMembers] = useState<string[]>([]);
+  const [creatingGroup, setCreatingGroup] = useState(false);
+
+  // Modal quản lý / thêm thành viên nhóm đang mở
+  const [showGroupMembersModal, setShowGroupMembersModal] = useState(false);
+  const [selectedAddMembers, setSelectedAddMembers] = useState<string[]>([]);
+  const [updatingGroup, setUpdatingGroup] = useState(false);
+
+  const { confirm, toast } = useUi();
 
   const fileRef = useRef<HTMLInputElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -42,29 +70,52 @@ export function ChatView() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [roomMessages.length, activeChatRoom]);
 
+  const activeGroup = useMemo(() => {
+    if (!activeChatRoom.startsWith("group:")) return null;
+    const gid = activeChatRoom.replace("group:", "");
+    return groups.find((g) => g.id === gid) || null;
+  }, [activeChatRoom, groups]);
+
   const activeRoomMeta = useMemo(() => {
     if (activeChatRoom.startsWith("channel:")) {
       const slug = activeChatRoom.replace("channel:", "");
       const ch = channels.find((c) => c.slug === slug);
       return {
-        isChannel: true,
+        kind: "channel" as const,
         title: `# ${ch?.name || slug}`,
-        subtitle: ch?.description || "Kênh trò chuyện nội bộ An Viet Media",
+        subtitle: ch?.description || "Kênh chung An Viet Media",
         avatar: "/logo-mark.png",
+        targetUserId: null as string | null,
+      };
+    }
+    if (activeChatRoom.startsWith("group:")) {
+      return {
+        kind: "group" as const,
+        title: activeGroup?.name || "Nhóm riêng",
+        subtitle: `${activeGroup?.memberIds.length || 0} thành viên`,
+        avatar: "/logo-mark.png",
+        targetUserId: null as string | null,
       };
     }
     const ids = activeChatRoom.replace("dm:", "").split(":");
     const otherId = ids.find((id) => id !== currentUser?.id) || ids[0];
     const target = userMap.get(otherId);
+    const hideTargetStatus =
+      target?.role === "admin" && currentUser?.role !== "admin";
     return {
-      isChannel: false,
+      kind: "dm" as const,
       title: target?.fullName || "Đồng nghiệp",
       subtitle: target
-        ? `${target.jobTitle} • ${target.isOnline ? "Đang trực tuyến" : "Ngoại tuyến"}`
-        : "Trò chuyện 1-1",
+        ? hideTargetStatus
+          ? target.jobTitle
+          : `${target.jobTitle} • ${
+              target.isOnline ? "Đang trực tuyến" : "Ngoại tuyến"
+            }`
+        : "Tin nhắn trực tiếp",
       avatar: target?.avatarUrl || "/logo-mark.png",
+      targetUserId: target?.id || null,
     };
-  }, [activeChatRoom, channels, currentUser, userMap]);
+  }, [activeChatRoom, activeGroup, channels, currentUser, userMap]);
 
   function handleSelectImage(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -94,21 +145,107 @@ export function ChatView() {
     }
   }
 
+  function togglePick(list: string[], id: string, setter: (v: string[]) => void) {
+    setter(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  }
+
+  async function handleCreateGroup(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newGroupName.trim()) {
+      toast("Vui lòng nhập tên nhóm chat.", "error");
+      return;
+    }
+    if (selectedNewMembers.length === 0) {
+      toast("Vui lòng chọn ít nhất 1 thành viên vào nhóm.", "error");
+      return;
+    }
+    setCreatingGroup(true);
+    try {
+      const created = await createPrivateGroup(
+        newGroupName.trim(),
+        selectedNewMembers
+      );
+      setShowCreateGroup(false);
+      setNewGroupName("");
+      setSelectedNewMembers([]);
+      setActiveChatRoom(`group:${created.id}`);
+      toast(`Đã tạo nhóm "${created.name}"!`, "success");
+    } catch (err) {
+      toast(errorMessage(err, "Không thể tạo nhóm chat."), "error");
+    } finally {
+      setCreatingGroup(false);
+    }
+  }
+
+  async function handleAddMembersToGroup() {
+    if (!activeGroup || selectedAddMembers.length === 0) return;
+    setUpdatingGroup(true);
+    try {
+      await addGroupMembers(activeGroup.id, selectedAddMembers);
+      setSelectedAddMembers([]);
+      toast("Đã thêm thành viên vào nhóm!", "success");
+    } catch (err) {
+      toast(errorMessage(err, "Không thể thêm thành viên."), "error");
+    } finally {
+      setUpdatingGroup(false);
+    }
+  }
+
+  async function handleLeaveGroup() {
+    if (!activeGroup) return;
+    const ok = await confirm({
+      title: `Rời nhóm "${activeGroup.name}"?`,
+      message: "Bạn sẽ không còn nhận tin nhắn trong nhóm chat riêng này.",
+      confirmText: "Rời nhóm",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setUpdatingGroup(true);
+    try {
+      await leaveOrRemoveGroupMember(activeGroup.id);
+      setShowGroupMembersModal(false);
+      setActiveChatRoom("channel:chung");
+      toast("Đã rời khỏi nhóm chat.", "info");
+    } catch (err) {
+      toast(errorMessage(err, "Không thể rời nhóm."), "error");
+    } finally {
+      setUpdatingGroup(false);
+    }
+  }
+
+  const usersNotInActiveGroup = useMemo(() => {
+    if (!activeGroup) return [];
+    const set = new Set(activeGroup.memberIds);
+    return users.filter((u) => !set.has(u.id));
+  }, [activeGroup, users]);
+
   return (
     <div className="bg-white rounded-2xl border border-[#DFF0F1] shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12 h-[calc(100vh-140px)] min-h-[540px]">
       {/* Sidebar phòng chat */}
       <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-[#DFF0F1] flex flex-col bg-[#F9FDFD] overflow-y-auto">
-        <div className="p-4 border-b border-[#DFF0F1]">
+        <div className="p-4 border-b border-[#DFF0F1] flex items-center justify-between gap-2">
           <h2 className="font-extrabold text-base text-[#102848] flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-[#4DC0C4]" />
             Trò chuyện
           </h2>
+          <button
+            type="button"
+            onClick={() => {
+              setNewGroupName("");
+              setSelectedNewMembers([]);
+              setShowCreateGroup(true);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#E6F7F8] hover:bg-[#4DC0C4] text-[#102848] hover:text-white text-[11px] font-bold transition cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Tạo nhóm
+          </button>
         </div>
 
-        {/* Kênh nhóm */}
+        {/* Kênh chung */}
         <div className="p-3">
           <div className="text-[11px] font-bold uppercase tracking-wider text-[#102848]/45 px-2 mb-1.5">
-            Kênh nhóm
+            Kênh chung
           </div>
           <div className="space-y-1">
             {channels.map((ch) => {
@@ -151,7 +288,71 @@ export function ChatView() {
           </div>
         </div>
 
-        {/* Nhắn riêng */}
+        {/* Nhóm chat riêng do người dùng tạo */}
+        <div className="p-3 pt-1">
+          <div className="flex items-center justify-between px-2 mb-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#102848]/45">
+              Nhóm riêng ({groups.length})
+            </span>
+          </div>
+          {groups.length === 0 ? (
+            <button
+              type="button"
+              onClick={() => setShowCreateGroup(true)}
+              className="w-full px-3 py-2.5 rounded-xl border border-dashed border-[#CBE5E7] text-xs font-semibold text-[#102848]/60 hover:border-[#4DC0C4] hover:text-[#102848] transition cursor-pointer"
+            >
+              + Tạo nhóm chat riêng đầu tiên
+            </button>
+          ) : (
+            <div className="space-y-1">
+              {groups.map((grp) => {
+                const roomKey = `group:${grp.id}`;
+                const active = activeChatRoom === roomKey;
+                const lastMsg = [...messages]
+                  .reverse()
+                  .find((m) => m.roomKey === roomKey);
+                return (
+                  <button
+                    key={grp.id}
+                    type="button"
+                    onClick={() => setActiveChatRoom(roomKey)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition cursor-pointer ${
+                      active
+                        ? "bg-[#102848] text-white shadow-sm"
+                        : "hover:bg-[#E6F7F8]/70 text-[#102848]"
+                    }`}
+                  >
+                    <span
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                        active
+                          ? "bg-white/15 text-[#4DC0C4]"
+                          : "bg-[#E6F7F8] text-[#36A6AA]"
+                      }`}
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold truncate">
+                        {grp.name}
+                      </div>
+                      <div
+                        className={`text-[11px] truncate ${
+                          active ? "text-white/75" : "text-[#102848]/50"
+                        }`}
+                      >
+                        {lastMsg
+                          ? lastMsg.content || "📷 Đã gửi một ảnh"
+                          : `${grp.memberIds.length} thành viên`}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Tin nhắn trực tiếp */}
         <div className="p-3 pt-1">
           <div className="text-[11px] font-bold uppercase tracking-wider text-[#102848]/45 px-2 mb-1.5">
             Tin nhắn trực tiếp
@@ -163,6 +364,10 @@ export function ChatView() {
               const lastMsg = [...messages]
                 .reverse()
                 .find((m) => m.roomKey === roomKey);
+              const showOnlineDot =
+                u.isOnline &&
+                (u.role !== "admin" || currentUser?.role === "admin");
+
               return (
                 <button
                   key={u.id}
@@ -180,7 +385,7 @@ export function ChatView() {
                       alt={u.fullName}
                       className="w-8 h-8 rounded-full object-cover"
                     />
-                    {u.isOnline && (
+                    {showOnlineDot && (
                       <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
                     )}
                   </div>
@@ -208,24 +413,58 @@ export function ChatView() {
       {/* Khung hội thoại chính */}
       <div className="md:col-span-8 flex flex-col h-full min-h-0">
         {/* Header phòng chat */}
-        <div className="px-5 py-3.5 border-b border-[#DFF0F1] flex items-center gap-3 bg-white shrink-0">
-          <img
-            src={activeRoomMeta.avatar}
-            alt={activeRoomMeta.title}
-            className={
-              activeRoomMeta.isChannel
-                ? "w-10 h-10 object-contain shrink-0"
-                : "w-10 h-10 rounded-full object-cover ring-2 ring-[#E6F7F8] shrink-0"
-            }
-          />
-          <div className="min-w-0">
-            <h3 className="font-extrabold text-sm text-[#102848] truncate">
-              {activeRoomMeta.title}
-            </h3>
-            <p className="text-xs text-[#102848]/55 truncate">
-              {activeRoomMeta.subtitle}
-            </p>
+        <div className="px-5 py-3.5 border-b border-[#DFF0F1] flex items-center justify-between gap-3 bg-white shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            {activeRoomMeta.kind === "group" ? (
+              <div className="w-10 h-10 rounded-xl bg-[#E6F7F8] text-[#36A6AA] flex items-center justify-center shrink-0">
+                <Users className="w-5 h-5" />
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={!activeRoomMeta.targetUserId}
+                onClick={() =>
+                  activeRoomMeta.targetUserId &&
+                  openUserProfile(activeRoomMeta.targetUserId)
+                }
+                className={
+                  activeRoomMeta.targetUserId ? "cursor-pointer shrink-0" : "shrink-0"
+                }
+              >
+                <img
+                  src={activeRoomMeta.avatar}
+                  alt={activeRoomMeta.title}
+                  className={
+                    activeRoomMeta.kind === "channel"
+                      ? "w-10 h-10 object-contain"
+                      : "w-10 h-10 rounded-full object-cover ring-2 ring-[#E6F7F8]"
+                  }
+                />
+              </button>
+            )}
+            <div className="min-w-0">
+              <h3 className="font-extrabold text-sm text-[#102848] truncate">
+                {activeRoomMeta.title}
+              </h3>
+              <p className="text-xs text-[#102848]/55 truncate">
+                {activeRoomMeta.subtitle}
+              </p>
+            </div>
           </div>
+
+          {activeGroup && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedAddMembers([]);
+                setShowGroupMembersModal(true);
+              }}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F4FAFA] hover:bg-[#E6F7F8] border border-[#DFF0F1] text-xs font-bold text-[#102848] transition cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5 text-[#4DC0C4]" />
+              Thành viên ({activeGroup.memberIds.length})
+            </button>
+          )}
         </div>
 
         {/* Danh sách tin nhắn */}
@@ -237,9 +476,6 @@ export function ChatView() {
               </div>
               <p className="text-sm font-bold text-[#102848]">
                 Bắt đầu cuộc trò chuyện ngay!
-              </p>
-              <p className="text-xs text-[#102848]/55 mt-1">
-                Tin nhắn sẽ đồng bộ thời gian thực tới các thành viên khác.
               </p>
             </div>
           ) : (
@@ -254,11 +490,17 @@ export function ChatView() {
                   }`}
                 >
                   {!isMine && (
-                    <img
-                      src={sender?.avatarUrl || "/logo-mark.png"}
-                      alt={sender?.fullName || "User"}
-                      className="w-8 h-8 rounded-full object-cover shrink-0"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => openUserProfile(msg.senderId)}
+                      className="shrink-0 cursor-pointer"
+                    >
+                      <img
+                        src={sender?.avatarUrl || "/logo-mark.png"}
+                        alt={sender?.fullName || "User"}
+                        className="w-8 h-8 rounded-full object-cover"
+                      />
+                    </button>
                   )}
                   <div
                     className={`max-w-[78%] flex flex-col ${
@@ -359,6 +601,270 @@ export function ChatView() {
           </div>
         </form>
       </div>
+
+      {/* Modal Tạo nhóm chat riêng */}
+      {showCreateGroup && (
+        <div
+          className="fixed inset-0 z-50 bg-[#102848]/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowCreateGroup(false)}
+        >
+          <form
+            onSubmit={handleCreateGroup}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#DFF0F1] space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-extrabold text-[#102848]">
+                Tạo nhóm chat riêng
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowCreateGroup(false)}
+                className="p-1.5 rounded-xl hover:bg-[#F4FAFA] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1.5">
+                Tên nhóm *
+              </label>
+              <input
+                type="text"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                placeholder="Nhập tên nhóm..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFF0F1] text-sm focus:outline-none focus:border-[#4DC0C4]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1.5">
+                Thêm thành viên ({selectedNewMembers.length} đã chọn)
+              </label>
+              <div className="max-h-56 overflow-y-auto space-y-1.5 border border-[#DFF0F1] rounded-2xl p-2 bg-[#F9FDFD]">
+                {otherUsers.length === 0 ? (
+                  <p className="text-xs text-[#102848]/55 text-center py-4">
+                    Chưa có thành viên khác.
+                  </p>
+                ) : (
+                  otherUsers.map((u) => {
+                    const checked = selectedNewMembers.includes(u.id);
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() =>
+                          togglePick(
+                            selectedNewMembers,
+                            u.id,
+                            setSelectedNewMembers
+                          )
+                        }
+                        className={`w-full flex items-center gap-2.5 p-2 rounded-xl text-left transition cursor-pointer ${
+                          checked
+                            ? "bg-[#E6F7F8] ring-1 ring-[#4DC0C4]"
+                            : "hover:bg-white"
+                        }`}
+                      >
+                        <img
+                          src={u.avatarUrl}
+                          alt={u.fullName}
+                          className="w-8 h-8 rounded-full object-cover shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-[#102848] truncate">
+                            {u.fullName}
+                          </div>
+                          <div className="text-[11px] text-[#102848]/55 truncate">
+                            {u.jobTitle}
+                          </div>
+                        </div>
+                        <span
+                          className={`w-5 h-5 rounded-md flex items-center justify-center border ${
+                            checked
+                              ? "bg-[#4DC0C4] border-[#4DC0C4] text-white"
+                              : "border-[#CBE5E7] bg-white"
+                          }`}
+                        >
+                          {checked && <Check className="w-3.5 h-3.5" />}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowCreateGroup(false)}
+                className="px-4 py-2 rounded-xl border border-[#DFF0F1] text-xs font-semibold text-[#102848] cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={creatingGroup}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                <Users className="w-3.5 h-3.5" />
+                {creatingGroup ? "Đang tạo..." : "Tạo nhóm"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal Xem & Thêm thành viên nhóm đang mở */}
+      {showGroupMembersModal && activeGroup && (
+        <div
+          className="fixed inset-0 z-50 bg-[#102848]/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowGroupMembersModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#DFF0F1] space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-extrabold text-[#102848] truncate">
+                {activeGroup.name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowGroupMembersModal(false)}
+                className="p-1.5 rounded-xl hover:bg-[#F4FAFA] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Thành viên hiện tại */}
+            <div>
+              <div className="text-xs font-bold text-[#102848]/60 mb-2">
+                Thành viên trong nhóm ({activeGroup.memberIds.length})
+              </div>
+              <div className="max-h-40 overflow-y-auto space-y-1.5">
+                {activeGroup.memberIds.map((uid) => {
+                  const member = userMap.get(uid);
+                  if (!member) return null;
+                  return (
+                    <div
+                      key={uid}
+                      className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#F4FAFA]"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={member.avatarUrl}
+                          alt={member.fullName}
+                          className="w-8 h-8 rounded-full object-cover"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[#102848] truncate">
+                            {member.fullName}
+                          </div>
+                          <div className="text-[10px] text-[#102848]/55 truncate">
+                            {member.jobTitle}
+                          </div>
+                        </div>
+                      </div>
+                      {activeGroup.createdBy === currentUser?.id &&
+                        uid !== currentUser.id && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              leaveOrRemoveGroupMember(activeGroup.id, uid)
+                            }
+                            className="text-[11px] font-semibold text-red-500 hover:underline cursor-pointer"
+                          >
+                            Xóa
+                          </button>
+                        )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Thêm thành viên mới */}
+            {usersNotInActiveGroup.length > 0 && (
+              <div className="pt-3 border-t border-[#EFF8F8] space-y-2">
+                <div className="text-xs font-bold text-[#102848]/70">
+                  Thêm thành viên vào nhóm
+                </div>
+                <div className="max-h-36 overflow-y-auto space-y-1 border border-[#DFF0F1] rounded-xl p-2 bg-[#F9FDFD]">
+                  {usersNotInActiveGroup.map((u) => {
+                    const checked = selectedAddMembers.includes(u.id);
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() =>
+                          togglePick(
+                            selectedAddMembers,
+                            u.id,
+                            setSelectedAddMembers
+                          )
+                        }
+                        className={`w-full flex items-center gap-2.5 p-1.5 rounded-lg text-left cursor-pointer ${
+                          checked ? "bg-[#E6F7F8]" : "hover:bg-white"
+                        }`}
+                      >
+                        <img
+                          src={u.avatarUrl}
+                          alt={u.fullName}
+                          className="w-7 h-7 rounded-full object-cover"
+                        />
+                        <span className="text-xs font-bold text-[#102848] flex-1 truncate">
+                          {u.fullName}
+                        </span>
+                        <span
+                          className={`w-4 h-4 rounded flex items-center justify-center border ${
+                            checked
+                              ? "bg-[#4DC0C4] border-[#4DC0C4] text-white"
+                              : "border-[#CBE5E7] bg-white"
+                          }`}
+                        >
+                          {checked && <Check className="w-3 h-3" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  disabled={updatingGroup || selectedAddMembers.length === 0}
+                  onClick={handleAddMembersToGroup}
+                  className="w-full py-2 rounded-xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  Thêm ({selectedAddMembers.length}) thành viên
+                </button>
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-[#EFF8F8] flex justify-between items-center">
+              <button
+                type="button"
+                disabled={updatingGroup}
+                onClick={handleLeaveGroup}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 hover:underline cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Rời khỏi nhóm
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowGroupMembersModal(false)}
+                className="px-4 py-1.5 rounded-xl bg-[#F4FAFA] text-xs font-bold text-[#102848] cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

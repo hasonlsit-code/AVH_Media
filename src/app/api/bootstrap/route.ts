@@ -36,10 +36,12 @@ export async function GET() {
     const [
       userRows,
       channels,
+      myGroupRows,
+      allGroupMembers,
       postRows,
       reactionRows,
       commentRows,
-      messageRows,
+      allMessageRows,
       wishRows,
       notifRows,
     ] = await Promise.all([
@@ -48,6 +50,22 @@ export async function GET() {
       ),
       dbAll(
         "SELECT id, slug, name, description FROM channels ORDER BY created_at ASC"
+      ),
+      dbAll<Record<string, unknown>>(
+        `SELECT g.id, g.name, g.created_by, g.created_at
+         FROM chat_groups g
+         JOIN chat_group_members m ON m.group_id = g.id
+         WHERE m.user_id = ?
+         ORDER BY g.created_at DESC`,
+        [currentUser.id]
+      ),
+      dbAll<{ group_id: string; user_id: string }>(
+        `SELECT m2.group_id, m2.user_id
+         FROM chat_group_members m2
+         WHERE m2.group_id IN (
+           SELECT group_id FROM chat_group_members WHERE user_id = ?
+         )`,
+        [currentUser.id]
       ),
       dbAll<Record<string, unknown>>(
         "SELECT * FROM posts ORDER BY is_pinned DESC, created_at DESC"
@@ -67,7 +85,9 @@ export async function GET() {
       dbAll<Record<string, unknown>>(
         `SELECT id, room_key, sender_id, content, image_url, created_at
          FROM messages
-         WHERE room_key LIKE 'channel:%' OR room_key LIKE ?
+         WHERE room_key LIKE 'channel:%'
+            OR room_key LIKE ?
+            OR room_key LIKE 'group:%'
          ORDER BY created_at ASC`,
         [`%${currentUser.id}%`]
       ),
@@ -80,7 +100,25 @@ export async function GET() {
       ),
     ]);
 
-    const users = userRows.map((r) => mapUserRow(r, onlineSet));
+    const viewer = { id: currentUser.id, role: currentUser.role };
+    const users = userRows.map((r) => mapUserRow(r, onlineSet, viewer));
+
+    const membersByGroup = new Map<string, string[]>();
+    for (const gm of allGroupMembers) {
+      const list = membersByGroup.get(gm.group_id) || [];
+      list.push(gm.user_id);
+      membersByGroup.set(gm.group_id, list);
+    }
+
+    const groups = myGroupRows.map((g) => ({
+      id: String(g.id),
+      name: String(g.name),
+      createdBy: String(g.created_by),
+      memberIds: membersByGroup.get(String(g.id)) || [],
+      createdAt: String(g.created_at),
+    }));
+
+    const myGroupRoomKeys = new Set(groups.map((g) => `group:${g.id}`));
 
     const reactionsMap = new Map<
       string,
@@ -133,14 +171,20 @@ export async function GET() {
       createdAt: String(p.created_at),
     }));
 
-    const messages = messageRows.map((m) => ({
-      id: String(m.id),
-      roomKey: String(m.room_key),
-      senderId: String(m.sender_id),
-      content: String(m.content || ""),
-      imageUrl: m.image_url ? String(m.image_url) : undefined,
-      createdAt: String(m.created_at),
-    }));
+    const messages = allMessageRows
+      .filter((m) => {
+        const rk = String(m.room_key);
+        if (rk.startsWith("group:")) return myGroupRoomKeys.has(rk);
+        return true;
+      })
+      .map((m) => ({
+        id: String(m.id),
+        roomKey: String(m.room_key),
+        senderId: String(m.sender_id),
+        content: String(m.content || ""),
+        imageUrl: m.image_url ? String(m.image_url) : undefined,
+        createdAt: String(m.created_at),
+      }));
 
     const wishes = wishRows.map((w) => ({
       id: String(w.id),
@@ -172,6 +216,7 @@ export async function GET() {
       requireInviteCode,
       users,
       channels,
+      groups,
       posts,
       messages,
       wishes,

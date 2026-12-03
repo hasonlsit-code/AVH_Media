@@ -179,6 +179,20 @@ const SCHEMA_STATEMENTS = [
     created_by TEXT,
     created_at TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS chat_groups (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS chat_group_members (
+    group_id TEXT NOT NULL REFERENCES chat_groups(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    added_by TEXT,
+    joined_at TEXT NOT NULL,
+    PRIMARY KEY (group_id, user_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_chat_group_members_user ON chat_group_members(user_id)`,
   `CREATE TABLE IF NOT EXISTS messages (
     id TEXT PRIMARY KEY,
     room_key TEXT NOT NULL,
@@ -391,22 +405,37 @@ export function isRecentlyOnline(
 
 export function mapUserRow(
   row: Record<string, unknown>,
-  onlineSet?: Set<string>
+  onlineSet?: Set<string>,
+  viewer?: { id: string; role: "admin" | "member" }
 ) {
   const id = String(row.id);
+  const role = row.role === "admin" ? ("admin" as const) : ("member" as const);
   const lastSeenAt = String(row.last_seen_at || "");
+  const hideBirthYear = Boolean(row.hide_birth_year);
+  const isSelf = viewer ? viewer.id === id : false;
+
+  // Khi người dùng ẩn ngày sinh, người khác sẽ không xem được ngày sinh & đếm ngược
+  const birthday = hideBirthYear && viewer && !isSelf ? "" : String(row.birthday || "");
+
+  // Người dùng thường không xem được trạng thái hoạt động của Admin
+  const hideAdminOnline =
+    role === "admin" && viewer && viewer.role !== "admin";
+  const isOnline = hideAdminOnline
+    ? false
+    : isRecentlyOnline(lastSeenAt, onlineSet, id);
+
   return {
     id,
     email: String(row.email),
     fullName: String(row.full_name),
     avatarUrl: String(row.avatar_url),
-    role: row.role === "admin" ? ("admin" as const) : ("member" as const),
+    role,
     jobTitle: String(row.job_title || "Thành viên"),
-    birthday: String(row.birthday || ""),
-    hideBirthYear: Boolean(row.hide_birth_year),
+    birthday,
+    hideBirthYear,
     bio: String(row.bio || ""),
     isVerified: Boolean(row.is_verified),
-    isOnline: isRecentlyOnline(lastSeenAt, onlineSet, id),
+    isOnline,
     createdAt: String(row.created_at || ""),
   };
 }

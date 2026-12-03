@@ -15,6 +15,7 @@ import {
   NavTab,
   Post,
   PostTag,
+  PrivateChatGroup,
   ReactionType,
   UserProfile,
 } from "@/types";
@@ -57,6 +58,7 @@ interface AppContextValue {
   requireInviteCode: boolean;
   users: UserProfile[];
   channels: ChatChannel[];
+  groups: PrivateChatGroup[];
   posts: Post[];
   messages: ChatMessage[];
   wishes: BirthdayWish[];
@@ -69,6 +71,8 @@ interface AppContextValue {
   setMiniChatRoom: (roomKey: string | null) => void;
   selectedBirthdayUserId: string | null;
   setSelectedBirthdayUserId: (userId: string | null) => void;
+  selectedProfileUserId: string | null;
+  openUserProfile: (userId: string) => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   refreshAll: () => Promise<void>;
@@ -100,11 +104,20 @@ interface AppContextValue {
   addComment: (postId: string, content: string) => Promise<void>;
   togglePinPost: (postId: string) => Promise<void>;
   deletePost: (postId: string) => Promise<void>;
-  // Chat
+  // Chat & Nhóm riêng
   sendMessage: (
     roomKey: string,
     content: string,
     file?: File | null
+  ) => Promise<void>;
+  createPrivateGroup: (
+    name: string,
+    memberIds: string[]
+  ) => Promise<PrivateChatGroup>;
+  addGroupMembers: (groupId: string, memberIds: string[]) => Promise<void>;
+  leaveOrRemoveGroupMember: (
+    groupId: string,
+    userId?: string
   ) => Promise<void>;
   // Birthdays
   addBirthdayWish: (targetUserId: string, message: string) => Promise<void>;
@@ -131,6 +144,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [channels, setChannels] = useState<ChatChannel[]>([]);
+  const [groups, setGroups] = useState<PrivateChatGroup[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [wishes, setWishes] = useState<BirthdayWish[]>([]);
@@ -142,7 +156,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [selectedBirthdayUserId, setSelectedBirthdayUserId] = useState<
     string | null
   >(null);
+  const [selectedProfileUserId, setSelectedProfileUserId] = useState<
+    string | null
+  >(null);
   const [searchQuery, setSearchQuery] = useState("");
+
+  const openUserProfile = useCallback((userId: string) => {
+    setSelectedProfileUserId(userId);
+    setActiveTab("profile");
+  }, []);
 
   const refreshAll = useCallback(async () => {
     try {
@@ -157,6 +179,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCurrentUser(null);
         setUsers([]);
         setChannels([]);
+        setGroups([]);
         setPosts([]);
         setMessages([]);
         setWishes([]);
@@ -167,6 +190,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setCurrentUser(data.currentUser);
       setUsers(data.users || []);
       setChannels(data.channels || []);
+      setGroups(data.groups || []);
       setPosts(data.posts || []);
       setMessages(data.messages || []);
       setWishes(data.wishes || []);
@@ -202,10 +226,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
         if (event.type === "message_created" && event.payload) {
           const msg = event.payload as unknown as ChatMessage;
-          // Chỉ nhận tin thuộc kênh nhóm hoặc DM của chính mình
+          const myGroupIds = new Set(groups.map((g) => `group:${g.id}`));
           if (
             msg.roomKey.startsWith("channel:") ||
-            msg.roomKey.includes(currentUser.id)
+            msg.roomKey.includes(currentUser.id) ||
+            myGroupIds.has(msg.roomKey)
           ) {
             setMessages((prev) => {
               if (prev.some((m) => m.id === msg.id)) return prev;
@@ -232,7 +257,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => {
       es.close();
     };
-  }, [currentUser?.id, refreshAll]);
+  }, [currentUser?.id, groups, refreshAll]);
 
   // Đồng bộ Realtime & Online Presence an toàn trên Vercel Serverless
   useEffect(() => {
@@ -555,6 +580,54 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [users, currentUser?.role, createPost]
   );
 
+  const createPrivateGroup = useCallback(
+    async (name: string, memberIds: string[]): Promise<PrivateChatGroup> => {
+      const res = await fetch("/api/groups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, memberIds }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Không thể tạo nhóm chat.");
+      }
+      await refreshAll();
+      return data.group as PrivateChatGroup;
+    },
+    [refreshAll]
+  );
+
+  const addGroupMembers = useCallback(
+    async (groupId: string, memberIds: string[]) => {
+      const res = await fetch(`/api/groups/${groupId}/members`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memberIds }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Không thể thêm thành viên.");
+      }
+      await refreshAll();
+    },
+    [refreshAll]
+  );
+
+  const leaveOrRemoveGroupMember = useCallback(
+    async (groupId: string, userId?: string) => {
+      const query = userId ? `?userId=${encodeURIComponent(userId)}` : "";
+      const res = await fetch(`/api/groups/${groupId}/members${query}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Không thể cập nhật nhóm.");
+      }
+      await refreshAll();
+    },
+    [refreshAll]
+  );
+
   const markAllNotificationsRead = useCallback(async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     await fetch("/api/notifications", {
@@ -584,6 +657,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         requireInviteCode,
         users,
         channels,
+        groups,
         posts,
         messages,
         wishes,
@@ -596,6 +670,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setMiniChatRoom,
         selectedBirthdayUserId,
         setSelectedBirthdayUserId,
+        selectedProfileUserId,
+        openUserProfile,
         searchQuery,
         setSearchQuery,
         refreshAll,
@@ -611,6 +687,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         togglePinPost,
         deletePost,
         sendMessage,
+        createPrivateGroup,
+        addGroupMembers,
+        leaveOrRemoveGroupMember,
         addBirthdayWish,
         publishBirthdayVideoPost,
         markAllNotificationsRead,

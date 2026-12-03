@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { dbRun } from "@/server/db";
+import { dbGet, dbRun } from "@/server/db";
 import { getSessionUser, touchUserPresence } from "@/server/auth";
 import { broadcastRealtime } from "@/server/realtime";
 
@@ -28,6 +28,20 @@ export async function POST(req: Request) {
         { error: "Không có quyền truy cập phòng chat này." },
         { status: 403 }
       );
+    }
+
+    if (roomKey.startsWith("group:")) {
+      const groupId = roomKey.replace("group:", "");
+      const member = await dbGet(
+        "SELECT 1 as ok FROM chat_group_members WHERE group_id = ? AND user_id = ?",
+        [groupId, user.id]
+      );
+      if (!member) {
+        return NextResponse.json(
+          { error: "Bạn không phải thành viên của nhóm chat này." },
+          { status: 403 }
+        );
+      }
     }
 
     const id = `msg-${crypto.randomUUID()}`;

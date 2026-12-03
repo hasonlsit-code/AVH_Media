@@ -10,6 +10,7 @@ import { GalleryView } from "@/components/GalleryView";
 import { ChatView } from "@/components/ChatView";
 import { BirthdaysView } from "@/components/BirthdaysView";
 import { MembersView } from "@/components/MembersView";
+import { ProfileView } from "@/components/ProfileView";
 import { AdminView } from "@/components/AdminView";
 import { MiniChatPopup } from "@/components/MiniChatPopup";
 import { ProfileSettingsModal } from "@/components/ProfileSettingsModal";
@@ -26,6 +27,7 @@ import {
   Pin,
   Search,
   Shield,
+  User,
   UserCog,
   Users,
 } from "lucide-react";
@@ -55,6 +57,7 @@ export function AppShell() {
     setActiveChatRoom,
     setMiniChatRoom,
     setSelectedBirthdayUserId,
+    openUserProfile,
     searchQuery,
     setSearchQuery,
     markAllNotificationsRead,
@@ -124,17 +127,33 @@ export function AppShell() {
   );
 
   const upcomingBirthdays = useMemo(
-    () => getSortedBirthdays(users).slice(0, 4),
+    () =>
+      getSortedBirthdays(
+        users.filter((u) => !u.hideBirthYear && Boolean(u.birthday))
+      ).slice(0, 4),
     [users]
   );
+
+  const myBirthdaySoon = useMemo(() => {
+    if (!currentUser) return false;
+    const list = getSortedBirthdays([currentUser]);
+    return Boolean(list[0] && list[0].daysUntil <= 1);
+  }, [currentUser]);
 
   const pinnedPosts = useMemo(
     () => posts.filter((p) => p.isPinned).slice(0, 3),
     [posts]
   );
 
+  // Người dùng thường không xem được trạng thái hoạt động của Admin
   const onlineTeammates = useMemo(
-    () => users.filter((u) => u.id !== currentUser?.id && u.isOnline),
+    () =>
+      users.filter(
+        (u) =>
+          u.id !== currentUser?.id &&
+          u.isOnline &&
+          (u.role !== "admin" || currentUser?.role === "admin")
+      ),
     [users, currentUser]
   );
 
@@ -317,12 +336,12 @@ export function AppShell() {
 
               {showAccountMenu && (
                 <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-[#DFF0F1] p-2 z-50">
-                  {/* Thẻ thông tin cá nhân đầu dropdown */}
+                  {/* Thẻ thông tin cá nhân đầu dropdown -> mở Trang cá nhân */}
                   <button
                     type="button"
                     onClick={() => {
                       setShowAccountMenu(false);
-                      setSettingsModal({ open: true, section: "profile" });
+                      openUserProfile(currentUser.id);
                     }}
                     className="w-full flex items-center gap-3 p-2.5 rounded-xl bg-[#F4FAFA] hover:bg-[#E6F7F8] transition text-left cursor-pointer"
                   >
@@ -346,13 +365,27 @@ export function AppShell() {
                         {currentUser.jobTitle}
                       </div>
                       <div className="text-[10px] text-[#102848]/50 truncate">
-                        {currentUser.email}
+                        Xem trang cá nhân
                       </div>
                     </div>
                   </button>
 
                   {/* Các mục hành động theo role */}
                   <div className="mt-2 space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAccountMenu(false);
+                        openUserProfile(currentUser.id);
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-[#102848] hover:bg-[#F4FAFA] transition cursor-pointer"
+                    >
+                      <span className="w-8 h-8 rounded-full bg-[#E6F7F8] text-[#102848] flex items-center justify-center shrink-0">
+                        <User className="w-4 h-4 text-[#36A6AA]" />
+                      </span>
+                      <span>Trang cá nhân</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => {
@@ -381,20 +414,22 @@ export function AppShell() {
                       <span>Đổi mật khẩu & Bảo mật</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAccountMenu(false);
-                        setSelectedBirthdayUserId(currentUser.id);
-                        setActiveTab("birthdays");
-                      }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-[#102848] hover:bg-[#F4FAFA] transition cursor-pointer"
-                    >
-                      <span className="w-8 h-8 rounded-full bg-[#FFF8DB] text-[#9A7400] flex items-center justify-center shrink-0">
-                        <Cake className="w-4 h-4" />
-                      </span>
-                      <span>Sinh nhật & Video của tôi</span>
-                    </button>
+                    {myBirthdaySoon && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAccountMenu(false);
+                          setSelectedBirthdayUserId(currentUser.id);
+                          setActiveTab("birthdays");
+                        }}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-[#102848] hover:bg-[#F4FAFA] transition cursor-pointer"
+                      >
+                        <span className="w-8 h-8 rounded-full bg-[#FFF8DB] text-[#9A7400] flex items-center justify-center shrink-0">
+                          <Cake className="w-4 h-4" />
+                        </span>
+                        <span>Sinh nhật & Video của tôi</span>
+                      </button>
+                    )}
 
                     {currentUser.role === "admin" && (
                       <button
@@ -502,6 +537,7 @@ export function AppShell() {
           {activeTab === "chat" && <ChatView />}
           {activeTab === "birthdays" && <BirthdaysView />}
           {activeTab === "members" && <MembersView />}
+          {activeTab === "profile" && <ProfileView />}
           {activeTab === "admin" && <AdminView />}
         </main>
 
