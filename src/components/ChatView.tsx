@@ -6,7 +6,9 @@ import { errorMessage, useUi } from "@/components/ui/Dialogs";
 import { formatChatTime } from "@/lib/birthdays";
 import { makeDmRoomKey } from "@/types";
 import {
+  ArrowLeft,
   Check,
+  ChevronRight,
   Hash,
   ImagePlus,
   LogOut,
@@ -38,6 +40,17 @@ export function ChatView() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+
+  // Mobile master-detail: false = danh sách cuộc trò chuyện, true = màn hình chat chi tiết
+  const [mobileShowDetail, setMobileShowDetail] = useState(
+    () =>
+      activeChatRoom.startsWith("dm:") || activeChatRoom.startsWith("group:")
+  );
+
+  function handleSelectRoom(roomKey: string) {
+    setActiveChatRoom(roomKey);
+    setMobileShowDetail(true);
+  }
 
   // Modal tạo nhóm riêng
   const [showCreateGroup, setShowCreateGroup] = useState(false);
@@ -168,7 +181,7 @@ export function ChatView() {
       setShowCreateGroup(false);
       setNewGroupName("");
       setSelectedNewMembers([]);
-      setActiveChatRoom(`group:${created.id}`);
+      handleSelectRoom(`group:${created.id}`);
       toast(`Đã tạo nhóm "${created.name}"!`, "success");
     } catch (err) {
       toast(errorMessage(err, "Không thể tạo nhóm chat."), "error");
@@ -205,6 +218,7 @@ export function ChatView() {
       await leaveOrRemoveGroupMember(activeGroup.id);
       setShowGroupMembersModal(false);
       setActiveChatRoom("channel:chung");
+      setMobileShowDetail(false);
       toast("Đã rời khỏi nhóm chat.", "info");
     } catch (err) {
       toast(errorMessage(err, "Không thể rời nhóm."), "error");
@@ -220,10 +234,14 @@ export function ChatView() {
   }, [activeGroup, users]);
 
   return (
-    <div className="bg-white rounded-2xl border border-[#DFF0F1] shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12 h-[calc(100vh-140px)] min-h-[540px]">
-      {/* Sidebar phòng chat */}
-      <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-[#DFF0F1] flex flex-col bg-[#F9FDFD] overflow-y-auto">
-        <div className="p-4 border-b border-[#DFF0F1] flex items-center justify-between gap-2">
+    <div className="bg-white rounded-2xl border border-[#DFF0F1] shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12 h-[calc(100dvh-148px)] md:h-[calc(100vh-120px)] min-h-[480px]">
+      {/* Danh sách phòng chat (Mobile: chỉ hiện khi chưa vào chi tiết) */}
+      <div
+        className={`${
+          mobileShowDetail ? "hidden md:flex" : "flex"
+        } md:col-span-4 h-full min-h-0 md:border-r border-[#DFF0F1] flex-col bg-[#F9FDFD] overflow-y-auto`}
+      >
+        <div className="p-4 border-b border-[#DFF0F1] flex items-center justify-between gap-2 shrink-0 sticky top-0 bg-[#F9FDFD] z-10">
           <h2 className="font-extrabold text-base text-[#102848] flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-[#4DC0C4]" />
             Trò chuyện
@@ -258,7 +276,7 @@ export function ChatView() {
                 <button
                   key={ch.id}
                   type="button"
-                  onClick={() => setActiveChatRoom(roomKey)}
+                  onClick={() => handleSelectRoom(roomKey)}
                   className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition cursor-pointer ${
                     active
                       ? "bg-[#4DC0C4] text-white shadow-sm"
@@ -282,6 +300,11 @@ export function ChatView() {
                       </div>
                     )}
                   </div>
+                  <ChevronRight
+                    className={`w-4 h-4 shrink-0 md:hidden ${
+                      active ? "text-white/80" : "text-[#102848]/35"
+                    }`}
+                  />
                 </button>
               );
             })}
@@ -315,7 +338,7 @@ export function ChatView() {
                   <button
                     key={grp.id}
                     type="button"
-                    onClick={() => setActiveChatRoom(roomKey)}
+                    onClick={() => handleSelectRoom(roomKey)}
                     className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition cursor-pointer ${
                       active
                         ? "bg-[#102848] text-white shadow-sm"
@@ -345,6 +368,11 @@ export function ChatView() {
                           : `${grp.memberIds.length} thành viên`}
                       </div>
                     </div>
+                    <ChevronRight
+                      className={`w-4 h-4 shrink-0 md:hidden ${
+                        active ? "text-white/75" : "text-[#102848]/35"
+                      }`}
+                    />
                   </button>
                 );
               })}
@@ -372,8 +400,8 @@ export function ChatView() {
                 <button
                   key={u.id}
                   type="button"
-                  onClick={() => setActiveChatRoom(roomKey)}
-                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition cursor-pointer ${
+                  onClick={() => handleSelectRoom(roomKey)}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-left transition cursor-pointer ${
                     active
                       ? "bg-[#102848] text-white shadow-sm"
                       : "hover:bg-[#E6F7F8]/70 text-[#102848]"
@@ -383,7 +411,7 @@ export function ChatView() {
                     <img
                       src={u.avatarUrl}
                       alt={u.fullName}
-                      className="w-8 h-8 rounded-full object-cover"
+                      className="w-9 h-9 rounded-full object-cover"
                     />
                     {showOnlineDot && (
                       <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
@@ -403,6 +431,11 @@ export function ChatView() {
                         : u.jobTitle}
                     </div>
                   </div>
+                  <ChevronRight
+                    className={`w-4 h-4 shrink-0 md:hidden ${
+                      active ? "text-white/75" : "text-[#102848]/35"
+                    }`}
+                  />
                 </button>
               );
             })}
@@ -410,11 +443,23 @@ export function ChatView() {
         </div>
       </div>
 
-      {/* Khung hội thoại chính */}
-      <div className="md:col-span-8 flex flex-col h-full min-h-0">
+      {/* Khung hội thoại chính (Mobile: chỉ hiện khi bấm vào một cuộc trò chuyện) */}
+      <div
+        className={`${
+          mobileShowDetail ? "flex" : "hidden md:flex"
+        } md:col-span-8 flex-col h-full min-h-0`}
+      >
         {/* Header phòng chat */}
-        <div className="px-5 py-3.5 border-b border-[#DFF0F1] flex items-center justify-between gap-3 bg-white shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="px-3.5 sm:px-5 py-3 border-b border-[#DFF0F1] flex items-center justify-between gap-2.5 bg-white shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileShowDetail(false)}
+              className="md:hidden w-9 h-9 -ml-1 rounded-xl hover:bg-[#F0F7F8] active:bg-[#E6F7F8] flex items-center justify-center text-[#102848] shrink-0 cursor-pointer"
+              title="Quay lại danh sách"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
             {activeRoomMeta.kind === "group" ? (
               <div className="w-10 h-10 rounded-xl bg-[#E6F7F8] text-[#36A6AA] flex items-center justify-center shrink-0">
                 <Users className="w-5 h-5" />

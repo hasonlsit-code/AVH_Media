@@ -5,6 +5,7 @@ import { useApp } from "@/context/AppContext";
 import { useUi } from "@/components/ui/Dialogs";
 import { UserProfile } from "@/types";
 import {
+  Bot,
   Cake,
   CheckCircle2,
   Hash,
@@ -13,6 +14,7 @@ import {
   Plus,
   Send,
   Shield,
+  Sparkles,
   Trash2,
   Users,
 } from "lucide-react";
@@ -28,6 +30,22 @@ interface AdminSettings {
   requireInviteCode: boolean;
   inviteCode: string;
 }
+
+interface AiSettings {
+  provider: "gemini" | "openai_compatible";
+  hasApiKey: boolean;
+  model: string;
+  baseUrl: string;
+  assistantName: string;
+  extraPrompt: string;
+}
+
+const GEMINI_MODEL_SUGGESTIONS = [
+  "gemini-4-hydrogen",
+  "gemini-3.5-flash-lite",
+  "gemini-4-argon",
+  "gemini-4-neon",
+];
 
 export function AdminView() {
   const { currentUser, channels, refreshAll } = useApp();
@@ -53,6 +71,17 @@ export function AdminView() {
   const [resendKeyInput, setResendKeyInput] = useState("");
   const [testEmailTo, setTestEmailTo] = useState(currentUser?.email || "");
 
+  const [aiSettings, setAiSettings] = useState<AiSettings>({
+    provider: "gemini",
+    hasApiKey: false,
+    model: "gemini-4-hydrogen",
+    baseUrl: "",
+    assistantName: "An Viet Companion",
+    extraPrompt: "",
+  });
+  const [aiApiKeyInput, setAiApiKeyInput] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+
   const [newChannelName, setNewChannelName] = useState("");
   const [newChannelDesc, setNewChannelDesc] = useState("");
 
@@ -67,6 +96,7 @@ export function AdminView() {
     setAllUsers(data.users || []);
     if (data.mailStatus) setMailStatus(data.mailStatus);
     if (data.settings) setSettings(data.settings);
+    if (data.aiSettings) setAiSettings(data.aiSettings);
   }, []);
 
   useEffect(() => {
@@ -142,6 +172,69 @@ export function AdminView() {
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function saveAiSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setAiBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save_ai_settings",
+          provider: aiSettings.provider,
+          apiKey: aiApiKeyInput || undefined,
+          model: aiSettings.model,
+          baseUrl: aiSettings.baseUrl,
+          assistantName: aiSettings.assistantName,
+          extraPrompt: aiSettings.extraPrompt,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Lưu cấu hình AI thất bại.");
+        return;
+      }
+      if (data.aiSettings) setAiSettings(data.aiSettings);
+      setAiApiKeyInput("");
+      setNotice("Đã lưu cấu hình Trợ lý AI đồng hành!");
+      toast("Đã lưu cấu hình Trợ lý AI!", "success");
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  async function handleTestAi() {
+    setAiBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "test_ai",
+          provider: aiSettings.provider,
+          apiKey: aiApiKeyInput || undefined,
+          model: aiSettings.model,
+          baseUrl: aiSettings.baseUrl,
+          assistantName: aiSettings.assistantName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Kiểm tra kết nối AI thất bại.");
+        toast(data.error || "Kết nối AI thất bại.", "error");
+        return;
+      }
+      setNotice(`🤖 Kết nối AI thành công: "${data.reply}"`);
+      toast("Kết nối AI thành công!", "success");
+    } finally {
+      setAiBusy(false);
     }
   }
 
@@ -472,6 +565,170 @@ export function AdminView() {
               <Send className="w-3.5 h-3.5" /> Gửi mail thử
             </button>
           </div>
+        </div>
+      </form>
+
+      {/* 1b. Cấu hình Trợ lý AI đồng hành */}
+      <form
+        onSubmit={saveAiSettings}
+        className="bg-white rounded-2xl border border-[#DFF0F1] p-5 shadow-sm space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-extrabold text-base text-[#102848] flex items-center gap-2">
+            <Bot className="w-5 h-5 text-[#4DC0C4]" />
+            Cấu hình Trợ lý AI đồng hành
+          </h3>
+          <span
+            className={`text-xs font-bold px-3 py-1 rounded-full ${
+              aiSettings.hasApiKey
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                : "bg-amber-50 text-amber-700 border border-amber-200"
+            }`}
+          >
+            {aiSettings.hasApiKey
+              ? `✓ Đã cấu hình (${
+                  aiSettings.provider === "gemini" ? "Gemini" : "OpenAI API"
+                })`
+              : "Chưa cấu hình API Key"}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-xs font-semibold mb-1">
+              Nhà cung cấp AI
+            </label>
+            <select
+              value={aiSettings.provider}
+              onChange={(e) => {
+                const nextProvider =
+                  e.target.value === "openai_compatible"
+                    ? "openai_compatible"
+                    : "gemini";
+                setAiSettings({
+                  ...aiSettings,
+                  provider: nextProvider,
+                  model:
+                    nextProvider === "gemini"
+                      ? aiSettings.model.startsWith("gemini-")
+                        ? aiSettings.model
+                        : "gemini-4-hydrogen"
+                      : aiSettings.model.startsWith("gemini-")
+                      ? "gpt-4o-mini"
+                      : aiSettings.model,
+                });
+              }}
+              className="w-full px-3 py-2 rounded-xl border border-[#DFF0F1] text-sm bg-white"
+            >
+              <option value="gemini">Google Gemini</option>
+              <option value="openai_compatible">OpenAI-compatible API</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold mb-1">
+              API Key
+            </label>
+            <input
+              type="password"
+              value={aiApiKeyInput}
+              onChange={(e) => setAiApiKeyInput(e.target.value)}
+              placeholder={
+                aiSettings.hasApiKey ? "•••••••• (giữ nguyên nếu để trống)" : "Nhập API Key..."
+              }
+              className="w-full px-3 py-2 rounded-xl border border-[#DFF0F1] text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold mb-1">
+              Model
+            </label>
+            <input
+              type="text"
+              list="gemini-models-list"
+              value={aiSettings.model}
+              onChange={(e) =>
+                setAiSettings({ ...aiSettings, model: e.target.value })
+              }
+              placeholder="gemini-4-hydrogen"
+              className="w-full px-3 py-2 rounded-xl border border-[#DFF0F1] text-sm"
+            />
+            {aiSettings.provider === "gemini" && (
+              <datalist id="gemini-models-list">
+                {GEMINI_MODEL_SUGGESTIONS.map((m) => (
+                  <option key={m} value={m} />
+                ))}
+              </datalist>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold mb-1">
+              Tên hiển thị Trợ lý
+            </label>
+            <input
+              type="text"
+              value={aiSettings.assistantName}
+              onChange={(e) =>
+                setAiSettings({ ...aiSettings, assistantName: e.target.value })
+              }
+              placeholder="An Viet Companion"
+              className="w-full px-3 py-2 rounded-xl border border-[#DFF0F1] text-sm"
+            />
+          </div>
+
+          {aiSettings.provider === "openai_compatible" && (
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold mb-1">
+                Base URL
+              </label>
+              <input
+                type="url"
+                value={aiSettings.baseUrl}
+                onChange={(e) =>
+                  setAiSettings({ ...aiSettings, baseUrl: e.target.value })
+                }
+                placeholder="https://api.openai.com/v1"
+                className="w-full px-3 py-2 rounded-xl border border-[#DFF0F1] text-sm"
+              />
+            </div>
+          )}
+
+          <div className="sm:col-span-2 lg:col-span-3">
+            <label className="block text-xs font-semibold mb-1">
+              Hướng dẫn bổ sung cho AI (tùy chọn)
+            </label>
+            <textarea
+              rows={2}
+              value={aiSettings.extraPrompt}
+              onChange={(e) =>
+                setAiSettings({ ...aiSettings, extraPrompt: e.target.value })
+              }
+              placeholder="Ví dụ: Xưng hô thân mật theo văn hóa An Viet Media, nhắc giờ nghỉ trưa 12h..."
+              className="w-full px-3 py-2 rounded-xl border border-[#DFF0F1] text-sm resize-none"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <button
+            type="submit"
+            disabled={aiBusy}
+            className="px-5 py-2.5 rounded-xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
+          >
+            {aiBusy ? "Đang lưu..." : "Lưu cấu hình AI"}
+          </button>
+
+          <button
+            type="button"
+            disabled={aiBusy || (!aiSettings.hasApiKey && !aiApiKeyInput.trim())}
+            onClick={handleTestAi}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#102848] hover:bg-[#1C3F6B] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#F4D03F]" />
+            Thử kết nối AI
+          </button>
         </div>
       </form>
 

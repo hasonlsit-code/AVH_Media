@@ -9,6 +9,11 @@ import {
 } from "@/server/mailer";
 import { broadcastRealtime, getOnlineUserIds } from "@/server/realtime";
 import { checkAndProcessTodayBirthdays } from "@/server/birthdayCron";
+import {
+  DEFAULT_GEMINI_MODEL,
+  getAiRuntimeConfig,
+  testAiConnection,
+} from "@/server/aiCompanion";
 
 async function requireAdmin() {
   const user = await getSessionUser();
@@ -23,7 +28,7 @@ export async function GET() {
   }
 
   const online = getOnlineUserIds();
-  const [rows, mailStatus, effective, requireInviteRaw, inviteCode] =
+  const [rows, mailStatus, effective, requireInviteRaw, inviteCode, aiConfig] =
     await Promise.all([
       dbAll<Record<string, unknown>>(
         "SELECT * FROM users ORDER BY created_at DESC"
@@ -32,6 +37,7 @@ export async function GET() {
       getEffectiveMailConfig(),
       getSetting("require_invite_code", "false"),
       getSetting("invite_code", "ANVIET2026"),
+      getAiRuntimeConfig(),
     ]);
 
   return NextResponse.json({
@@ -47,6 +53,14 @@ export async function GET() {
       hasResendKey: Boolean(effective.resendApiKey),
       requireInviteCode: requireInviteRaw === "true",
       inviteCode,
+    },
+    aiSettings: {
+      provider: aiConfig.provider,
+      hasApiKey: Boolean(aiConfig.apiKey),
+      model: aiConfig.model || DEFAULT_GEMINI_MODEL,
+      baseUrl: aiConfig.baseUrl,
+      assistantName: aiConfig.assistantName,
+      extraPrompt: aiConfig.extraPrompt,
     },
   });
 }
@@ -152,6 +166,90 @@ export async function POST(req: Request) {
     );
     broadcastRealtime("channels_updated");
     return NextResponse.json({ ok: true });
+  }
+
+  if (action === "save_ai_settings") {
+    const provider =
+      body.provider === "openai_compatible" ? "openai_compatible" : "gemini";
+    await setSetting("ai_provider", provider);
+    if (body.clearApiKey === true) {
+      await setSetting("ai_api_key", "");
+    } else if (body.apiKey && String(body.apiKey).trim() !== "") {
+      await setSetting("ai_api_key", String(body.apiKey).trim());
+    }
+    if (body.model !== undefined) {
+      await setSetting(
+        "ai_model",
+        String(body.model).trim() || DEFAULT_GEMINI_MODEL
+      );
+    }
+    if (body.baseUrl !== undefined) {
+      await setSetting("ai_base_url", String(body.baseUrl).trim());
+    }
+    if (body.assistantName !== undefined) {
+      await setSetting(
+        "ai_name",
+        String(body.assistantName).trim() || "An Viet Companion"
+      );
+    }
+    if (body.extraPrompt !== undefined) {
+      await setSetting("ai_extra_prompt", String(body.extraPrompt).trim());
+    }
+    const aiConfig = await getAiRuntimeConfig();
+    return NextResponse.json({
+      ok: true,
+      aiSettings: {
+        provider: aiConfig.provider,
+        hasApiKey: Boolean(aiConfig.apiKey),
+        model: aiConfig.model,
+        baseUrl: aiConfig.baseUrl,
+        assistantName: aiConfig.assistantName,
+        extraPrompt: aiConfig.extraPrompt,
+      },
+    });
+  }
+
+  if (action === "test_ai") {
+    try {
+      const saved = await getAiRuntimeConfig();
+      const cfg = {
+        ...saved,
+        provider:
+          body.provider === "openai_compatible"
+            ? ("openai_compatible" as const)
+            : body.provider === "gemini"
+            ? ("gemini" as const)
+            : saved.provider,
+        apiKey:
+          body.apiKey && String(body.apiKey).trim() !== ""
+            ? String(body.apiKey).trim()
+            : saved.apiKey,
+        model:
+          body.model && String(body.model).trim() !== ""
+            ? String(body.model).trim()
+            : saved.model,
+        baseUrl:
+          body.baseUrl !== undefined
+            ? String(body.baseUrl).trim() || saved.baseUrl
+            : saved.baseUrl,
+        assistantName:
+          body.assistantName && String(body.assistantName).trim() !== ""
+            ? String(body.assistantName).trim()
+            : saved.assistantName,
+      };
+      const reply = await testAiConnection(cfg);
+      return NextResponse.json({ ok: true, reply });
+    } catch (err) {
+      return NextResponse.json(
+        {
+          error:
+            err instanceof Error
+              ? `Kết nối AI thất bại: ${err.message}`
+              : "Kết nối AI thất bại.",
+        },
+        { status: 400 }
+      );
+    }
   }
 
   if (action === "run_birthday_check") {

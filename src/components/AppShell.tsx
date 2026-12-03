@@ -8,6 +8,7 @@ import { AuthScreen } from "@/components/AuthScreen";
 import { FeedView } from "@/components/FeedView";
 import { GalleryView } from "@/components/GalleryView";
 import { ChatView } from "@/components/ChatView";
+import { AiCompanionView } from "@/components/AiCompanionView";
 import { BirthdaysView } from "@/components/BirthdaysView";
 import { MembersView } from "@/components/MembersView";
 import { ProfileView } from "@/components/ProfileView";
@@ -23,26 +24,33 @@ import {
   Hash,
   Headphones,
   Home,
-  Images,
   KeyRound,
   LogOut,
   MessageCircle,
   Pin,
   Search,
   Shield,
+  Sparkles,
   User,
   UserCog,
   Users,
 } from "lucide-react";
 
-const BASE_NAV_ITEMS: {
+interface NavItem {
   id: NavTab;
   label: string;
+  mobileLabel?: string;
   icon: React.ComponentType<{ className?: string }>;
-}[] = [
+}
+
+const BASE_NAV_ITEMS: NavItem[] = [
   { id: "feed", label: "Bảng tin", icon: Home },
-  { id: "gallery", label: "Thư viện ảnh", icon: Images },
-  { id: "chat", label: "Trò chuyện", icon: MessageCircle },
+  {
+    id: "ai",
+    label: "Trò chuyện với AI",
+    mobileLabel: "Trợ lý AI",
+    icon: Sparkles,
+  },
   { id: "birthdays", label: "Sinh nhật", icon: Cake },
   { id: "members", label: "Thành viên", icon: Users },
 ];
@@ -69,7 +77,7 @@ export function AppShell() {
     logout,
   } = useApp();
 
-  const navItems = useMemo(() => {
+  const navItems = useMemo<NavItem[]>(() => {
     if (currentUser?.role === "admin") {
       return [
         ...BASE_NAV_ITEMS,
@@ -220,55 +228,51 @@ export function AppShell() {
             </div>
           </div>
 
-          {/* Chính Giữa: Thanh Tab Icon chuẩn Facebook Desktop */}
-          <nav className="hidden lg:flex lg:col-span-6 items-center justify-center h-full gap-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  title={item.label}
-                  className={`relative h-full px-7 xl:px-8 flex items-center justify-center transition cursor-pointer group ${
-                    active
-                      ? "text-[#4DC0C4]"
-                      : "text-[#102848]/55 hover:text-[#102848]"
-                  }`}
-                >
-                  <span
-                    className={`px-4 py-2 rounded-xl transition flex items-center gap-1.5 ${
-                      active ? "" : "group-hover:bg-[#F0F7F8]"
-                    }`}
-                  >
-                    <Icon className="w-5 h-5 stroke-[2.2]" />
-                  </span>
-                  {item.id === "birthdays" &&
-                    upcomingBirthdays.some((b) => b.daysUntil <= 1) && (
-                      <span className="absolute top-2.5 right-5 w-2 h-2 rounded-full bg-[#F4D03F] ring-2 ring-white" />
-                    )}
-                  {active && (
-                    <span className="absolute bottom-0 inset-x-3 h-[3px] rounded-t-full bg-[#4DC0C4]" />
-                  )}
-                </button>
-              );
-            })}
+          {/* Chính Giữa: Thanh đầu chỉ hiển thị Bảng tin */}
+          <nav className="hidden lg:flex lg:col-span-6 items-center justify-center h-full">
+            <button
+              type="button"
+              onClick={() => setActiveTab("feed")}
+              title="Bảng tin"
+              className={`relative h-full px-10 flex items-center justify-center transition cursor-pointer group ${
+                activeTab === "feed"
+                  ? "text-[#4DC0C4]"
+                  : "text-[#102848]/55 hover:text-[#102848]"
+              }`}
+            >
+              <span
+                className={`px-5 py-2 rounded-xl transition flex items-center gap-2 text-sm font-bold ${
+                  activeTab === "feed" ? "" : "group-hover:bg-[#F0F7F8]"
+                }`}
+              >
+                <Home className="w-5 h-5 stroke-[2.2]" />
+                <span>Bảng tin</span>
+              </span>
+              {activeTab === "feed" && (
+                <span className="absolute bottom-0 inset-x-4 h-[3px] rounded-t-full bg-[#4DC0C4]" />
+              )}
+            </button>
           </nav>
 
           {/* Góc Phải: Nút Messenger/Nhóm + Thông báo + Avatar Dropdown */}
           <div className="col-span-6 lg:col-span-3 flex items-center justify-end gap-2 shrink-0">
-            {/* Nút Messenger góc phải -> mở nhanh view thành viên chọn tạo nhóm / chat riêng */}
+            {/* Nút Messenger góc phải -> Mobile mở danh sách tin nhắn toàn màn hình, Desktop mở QuickChatLauncher */}
             <button
               type="button"
               onClick={() => {
                 setShowNotifs(false);
                 setShowAccountMenu(false);
-                setShowQuickChat((v) => !v);
+                if (typeof window !== "undefined" && window.innerWidth < 768) {
+                  setShowQuickChat(false);
+                  setActiveChatRoom("channel:chung");
+                  setActiveTab("chat");
+                } else {
+                  setShowQuickChat((v) => !v);
+                }
               }}
               title="Tin nhắn & Tạo nhóm chat"
               className={`w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${
-                showQuickChat
+                showQuickChat || activeTab === "chat"
                   ? "bg-[#4DC0C4] text-white shadow-sm"
                   : "bg-[#EFF7F8] hover:bg-[#E1F3F4] text-[#102848]"
               }`}
@@ -664,6 +668,7 @@ export function AppShell() {
         <main className="flex-1 min-w-0">
           <div className={isFeedOrProfile ? "max-w-[680px] mx-auto" : ""}>
             {activeTab === "feed" && <FeedView />}
+            {activeTab === "ai" && <AiCompanionView />}
             {activeTab === "gallery" && <GalleryView />}
             {activeTab === "chat" && <ChatView />}
             {activeTab === "birthdays" && <BirthdaysView />}
@@ -850,12 +855,12 @@ export function AppShell() {
               key={item.id}
               type="button"
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-bold transition cursor-pointer ${
+              className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-bold transition cursor-pointer ${
                 active ? "text-[#4DC0C4]" : "text-[#102848]/60"
               }`}
             >
               <Icon className="w-5 h-5" />
-              <span>{item.label}</span>
+              <span>{item.mobileLabel || item.label}</span>
             </button>
           );
         })}
@@ -864,6 +869,7 @@ export function AppShell() {
       {/* Nút tròn góc phải mở View thành viên chọn Tạo nhóm / Chat riêng */}
       <QuickChatLauncher
         open={showQuickChat}
+        hideFabOnMobile={activeTab === "chat" || activeTab === "ai"}
         onToggle={() => setShowQuickChat((v) => !v)}
         onClose={() => setShowQuickChat(false)}
         onOpenContactAdmin={() => setShowContactAdmin(true)}

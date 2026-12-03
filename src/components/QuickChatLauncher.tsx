@@ -16,6 +16,7 @@ import {
 
 interface QuickChatLauncherProps {
   open: boolean;
+  hideFabOnMobile?: boolean;
   onToggle: () => void;
   onClose: () => void;
   onOpenContactAdmin: () => void;
@@ -23,6 +24,7 @@ interface QuickChatLauncherProps {
 
 export function QuickChatLauncher({
   open,
+  hideFabOnMobile = false,
   onToggle,
   onClose,
   onOpenContactAdmin,
@@ -66,7 +68,19 @@ export function QuickChatLauncher({
 
   function handleOpenDm(targetId: string) {
     if (!currentUser) return;
-    setMiniChatRoom(makeDmRoomKey(currentUser.id, targetId));
+    const roomKey = makeDmRoomKey(currentUser.id, targetId);
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setActiveChatRoom(roomKey);
+      setActiveTab("chat");
+    } else {
+      setMiniChatRoom(roomKey);
+    }
+    onClose();
+  }
+
+  function handleOpenFullChat() {
+    setActiveChatRoom("channel:chung");
+    setActiveTab("chat");
     onClose();
   }
 
@@ -104,7 +118,9 @@ export function QuickChatLauncher({
         type="button"
         onClick={onToggle}
         title="Nhắn riêng hoặc tạo nhóm chat"
-        className="fixed bottom-20 lg:bottom-5 right-5 z-40 w-13 h-13 rounded-full bg-[#102848] hover:bg-[#4DC0C4] text-white shadow-xl shadow-[#102848]/25 flex items-center justify-center transition transform hover:scale-105 cursor-pointer"
+        className={`${
+          hideFabOnMobile ? "hidden lg:flex" : "flex"
+        } fixed bottom-20 lg:bottom-5 right-5 z-40 w-13 h-13 rounded-full bg-[#102848] hover:bg-[#4DC0C4] text-white shadow-xl shadow-[#102848]/25 items-center justify-center transition transform hover:scale-105 cursor-pointer`}
       >
         {open ? (
           <X className="w-5 h-5" />
@@ -291,8 +307,16 @@ export function QuickChatLauncher({
               </button>
             </form>
           ) : (
-            currentUser.role !== "admin" && (
-              <div className="p-2.5 border-t border-[#EFF8F8] bg-[#F9FDFD]">
+            <div className="p-2.5 border-t border-[#EFF8F8] bg-[#F9FDFD] space-y-1.5">
+              <button
+                type="button"
+                onClick={handleOpenFullChat}
+                className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-white hover:bg-[#E6F7F8] border border-[#DFF0F1] text-[#102848] text-xs font-bold transition cursor-pointer"
+              >
+                <MessageSquare className="w-4 h-4 text-[#4DC0C4]" />
+                Mở toàn bộ danh sách tin nhắn
+              </button>
+              {currentUser.role !== "admin" && (
                 <button
                   type="button"
                   onClick={() => {
@@ -302,10 +326,10 @@ export function QuickChatLauncher({
                   className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-[#E6F7F8] hover:bg-[#4DC0C4] text-[#102848] hover:text-white text-xs font-bold transition cursor-pointer"
                 >
                   <Headphones className="w-4 h-4" />
-                  Liên hệ Quản trị viên (Đề xuất / Hỗ trợ)
+                  Liên hệ Quản trị viên
                 </button>
-              </div>
-            )
+              )}
+            </div>
           )}
         </div>
       )}

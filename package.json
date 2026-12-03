@@ -11,6 +11,7 @@
     "birthday:check": "node scripts/daily-birthday-check.mjs"
   },
   "dependencies": {
+    "@google/genai": "^3.7.0",
     "@supabase/supabase-js": "^2.49.4",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",

@@ -111,6 +111,7 @@ export type NavTab =
   | "feed"
   | "gallery"
   | "chat"
+  | "ai"
   | "birthdays"
   | "members"
   | "profile"
