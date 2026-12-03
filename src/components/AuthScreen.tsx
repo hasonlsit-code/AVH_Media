@@ -3,10 +3,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import {
+  AlertCircle,
   ArrowLeft,
   Cake,
   CheckCircle2,
   ExternalLink,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
   Mail,
@@ -17,6 +20,18 @@ import {
 } from "lucide-react";
 
 type AuthMode = "login" | "register" | "verify";
+
+type FieldKey =
+  | "email"
+  | "password"
+  | "fullName"
+  | "birthday"
+  | "jobTitle"
+  | "inviteCode";
+
+type FieldErrors = Partial<Record<FieldKey, string>>;
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function AuthScreen() {
   const {
@@ -31,10 +46,16 @@ export function AuthScreen() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [birthday, setBirthday] = useState("");
   const [inviteCode, setInviteCode] = useState("");
+
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const fieldRefs = useRef<Partial<Record<FieldKey, HTMLInputElement | null>>>(
+    {}
+  );
 
   const [pendingEmail, setPendingEmail] = useState("");
   const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", "", "", ""]);
@@ -55,10 +76,94 @@ export function AuthScreen() {
     return () => clearInterval(t);
   }, [resendCooldown]);
 
+  function clearFieldError(key: FieldKey) {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
+
+  function focusFirstError(errors: FieldErrors, order: FieldKey[]) {
+    for (const key of order) {
+      if (errors[key]) {
+        fieldRefs.current[key]?.focus();
+        return;
+      }
+    }
+  }
+
+  function validateLogin(): FieldErrors {
+    const errors: FieldErrors = {};
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      errors.email = "Vui lòng nhập email.";
+    } else if (!EMAIL_REGEX.test(trimmedEmail)) {
+      errors.email = "Địa chỉ email không đúng định dạng.";
+    }
+    if (!password) {
+      errors.password = "Vui lòng nhập mật khẩu.";
+    }
+    return errors;
+  }
+
+  function validateRegister(): FieldErrors {
+    const errors: FieldErrors = {};
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim();
+    const trimmedRole = jobTitle.trim();
+
+    if (!trimmedName) {
+      errors.fullName = "Vui lòng nhập họ và tên.";
+    } else if (trimmedName.length < 2) {
+      errors.fullName = "Họ và tên cần ít nhất 2 ký tự.";
+    }
+
+    if (!birthday) {
+      errors.birthday = "Vui lòng chọn ngày sinh.";
+    } else if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday)) {
+      errors.birthday = "Ngày sinh không hợp lệ.";
+    } else if (new Date(birthday).getTime() > Date.now()) {
+      errors.birthday = "Ngày sinh không thể ở tương lai.";
+    }
+
+    if (!trimmedEmail) {
+      errors.email = "Vui lòng nhập email.";
+    } else if (!EMAIL_REGEX.test(trimmedEmail)) {
+      errors.email = "Địa chỉ email không đúng định dạng.";
+    }
+
+    if (!password) {
+      errors.password = "Vui lòng nhập mật khẩu.";
+    } else if (password.length < 6) {
+      errors.password = "Mật khẩu cần tối thiểu 6 ký tự.";
+    }
+
+    if (!trimmedRole) {
+      errors.jobTitle = "Vui lòng nhập vai trò.";
+    }
+
+    if (requireInviteCode && !inviteCode.trim()) {
+      errors.inviteCode = "Vui lòng nhập mã mời nội bộ.";
+    }
+
+    return errors;
+  }
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setInfo(null);
+
+    const errors = validateLogin();
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      focusFirstError(errors, ["email", "password"]);
+      return;
+    }
+
+    setFieldErrors({});
     setLoading(true);
     const res = await loginWithEmail(email, password);
     setLoading(false);
@@ -79,12 +184,28 @@ export function AuthScreen() {
     e.preventDefault();
     setError(null);
     setInfo(null);
+
+    const errors = validateRegister();
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      focusFirstError(errors, [
+        "fullName",
+        "birthday",
+        "email",
+        "password",
+        "jobTitle",
+        "inviteCode",
+      ]);
+      return;
+    }
+
+    setFieldErrors({});
     setLoading(true);
     const res = await registerAccount({
       email,
       password,
       fullName,
-      jobTitle: jobTitle || "Thành viên",
+      jobTitle: jobTitle.trim(),
       birthday,
       inviteCode,
     });
@@ -109,6 +230,7 @@ export function AuthScreen() {
   }
 
   function handleOtpChange(index: number, raw: string) {
+    setError(null);
     const cleaned = raw.replace(/\D/g, "");
     if (!cleaned) {
       const next = [...otpDigits];
@@ -151,6 +273,8 @@ export function AuthScreen() {
     const code = otpDigits.join("");
     if (code.length !== 6) {
       setError("Vui lòng nhập đủ 6 chữ số mã kích hoạt.");
+      const firstEmpty = otpDigits.findIndex((d) => !d);
+      otpRefs.current[firstEmpty >= 0 ? firstEmpty : 0]?.focus();
       return;
     }
     setError(null);
@@ -177,6 +301,25 @@ export function AuthScreen() {
     setOutboxPreviewUrl(res.outboxPreviewUrl || null);
     setResendCooldown(30);
     setInfo(`Đã gửi lại mã kích hoạt tới ${pendingEmail}.`);
+  }
+
+  function inputClass(key: FieldKey, extra = "") {
+    const hasErr = Boolean(fieldErrors[key]);
+    return `${extra} w-full py-2.5 rounded-xl border text-sm transition focus:outline-none ${
+      hasErr
+        ? "border-red-400 bg-red-50/40 text-[#102848] focus:border-red-500 focus:bg-white"
+        : "border-[#DFF0F1] bg-[#F9FDFD] text-[#102848] focus:border-[#4DC0C4] focus:bg-white"
+    }`;
+  }
+
+  function renderFieldError(key: FieldKey) {
+    if (!fieldErrors[key]) return null;
+    return (
+      <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-red-600">
+        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+        <span>{fieldErrors[key]}</span>
+      </p>
+    );
   }
 
   return (
@@ -229,6 +372,7 @@ export function AuthScreen() {
                       setMode("login");
                       setError(null);
                       setInfo(null);
+                      setFieldErrors({});
                     }}
                     className={`px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
                       mode === "login"
@@ -244,6 +388,7 @@ export function AuthScreen() {
                       setMode("register");
                       setError(null);
                       setInfo(null);
+                      setFieldErrors({});
                     }}
                     className={`px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
                       mode === "register"
@@ -257,45 +402,82 @@ export function AuthScreen() {
               </div>
 
               {error && (
-                <div className="mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
-                  {error}
+                <div className="mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{error}</span>
                 </div>
               )}
 
               {mode === "login" ? (
-                <form onSubmit={handleLogin} className="space-y-4">
+                <form onSubmit={handleLogin} noValidate className="space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-[#102848]/80 mb-1.5">
-                      Email
+                      Email *
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-[#4DC0C4] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Mail
+                        className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
+                          fieldErrors.email ? "text-red-500" : "text-[#4DC0C4]"
+                        }`}
+                      />
                       <input
+                        ref={(el) => {
+                          fieldRefs.current.email = el;
+                        }}
                         type="email"
-                        required
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          clearFieldError("email");
+                        }}
                         placeholder="email@anvietmedia.vn"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#DFF0F1] bg-[#F9FDFD] text-sm focus:outline-none focus:border-[#4DC0C4] focus:bg-white"
+                        aria-invalid={Boolean(fieldErrors.email)}
+                        className={inputClass("email", "pl-10 pr-4")}
                       />
                     </div>
+                    {renderFieldError("email")}
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-[#102848]/80 mb-1.5">
-                      Mật khẩu
+                      Mật khẩu *
                     </label>
                     <div className="relative">
-                      <Lock className="w-4 h-4 text-[#4DC0C4] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="password"
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#DFF0F1] bg-[#F9FDFD] text-sm focus:outline-none focus:border-[#4DC0C4] focus:bg-white"
+                      <Lock
+                        className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
+                          fieldErrors.password
+                            ? "text-red-500"
+                            : "text-[#4DC0C4]"
+                        }`}
                       />
+                      <input
+                        ref={(el) => {
+                          fieldRefs.current.password = el;
+                        }}
+                        type={showPassword ? "text" : "password"}
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          clearFieldError("password");
+                        }}
+                        placeholder="••••••••"
+                        aria-invalid={Boolean(fieldErrors.password)}
+                        className={inputClass("password", "pl-10 pr-10")}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#102848]/45 hover:text-[#102848] cursor-pointer"
+                        tabIndex={-1}
+                      >
+                        {showPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
                     </div>
+                    {renderFieldError("password")}
                   </div>
 
                   <button
@@ -307,32 +489,50 @@ export function AuthScreen() {
                   </button>
                 </form>
               ) : (
-                <form onSubmit={handleRegister} className="space-y-3.5">
+                <form
+                  onSubmit={handleRegister}
+                  noValidate
+                  className="space-y-3.5"
+                >
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-[#102848]/80 mb-1">
                         Họ và tên *
                       </label>
                       <input
+                        ref={(el) => {
+                          fieldRefs.current.fullName = el;
+                        }}
                         type="text"
-                        required
                         value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
+                        onChange={(e) => {
+                          setFullName(e.target.value);
+                          clearFieldError("fullName");
+                        }}
                         placeholder="Nguyễn Văn A"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFF0F1] bg-[#F9FDFD] text-sm focus:outline-none focus:border-[#4DC0C4] focus:bg-white"
+                        aria-invalid={Boolean(fieldErrors.fullName)}
+                        className={inputClass("fullName", "px-3.5")}
                       />
+                      {renderFieldError("fullName")}
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#102848]/80 mb-1">
                         Ngày sinh *
                       </label>
                       <input
+                        ref={(el) => {
+                          fieldRefs.current.birthday = el;
+                        }}
                         type="date"
-                        required
                         value={birthday}
-                        onChange={(e) => setBirthday(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFF0F1] bg-[#F9FDFD] text-sm focus:outline-none focus:border-[#4DC0C4] focus:bg-white"
+                        onChange={(e) => {
+                          setBirthday(e.target.value);
+                          clearFieldError("birthday");
+                        }}
+                        aria-invalid={Boolean(fieldErrors.birthday)}
+                        className={inputClass("birthday", "px-3.5")}
                       />
+                      {renderFieldError("birthday")}
                     </div>
                   </div>
 
@@ -342,27 +542,54 @@ export function AuthScreen() {
                         Email *
                       </label>
                       <input
+                        ref={(el) => {
+                          fieldRefs.current.email = el;
+                        }}
                         type="email"
-                        required
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          clearFieldError("email");
+                        }}
                         placeholder="tenban@gmail.com"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFF0F1] bg-[#F9FDFD] text-sm focus:outline-none focus:border-[#4DC0C4] focus:bg-white"
+                        aria-invalid={Boolean(fieldErrors.email)}
+                        className={inputClass("email", "px-3.5")}
                       />
+                      {renderFieldError("email")}
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#102848]/80 mb-1">
                         Mật khẩu *
                       </label>
-                      <input
-                        type="password"
-                        required
-                        minLength={6}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFF0F1] bg-[#F9FDFD] text-sm focus:outline-none focus:border-[#4DC0C4] focus:bg-white"
-                      />
+                      <div className="relative">
+                        <input
+                          ref={(el) => {
+                            fieldRefs.current.password = el;
+                          }}
+                          type={showPassword ? "text" : "password"}
+                          value={password}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            clearFieldError("password");
+                          }}
+                          placeholder="••••••••"
+                          aria-invalid={Boolean(fieldErrors.password)}
+                          className={inputClass("password", "pl-3.5 pr-10")}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#102848]/45 hover:text-[#102848] cursor-pointer"
+                          tabIndex={-1}
+                        >
+                          {showPassword ? (
+                            <EyeOff className="w-4 h-4" />
+                          ) : (
+                            <Eye className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
+                      {renderFieldError("password")}
                     </div>
                   </div>
 
@@ -371,13 +598,20 @@ export function AuthScreen() {
                       Vai trò *
                     </label>
                     <input
+                      ref={(el) => {
+                        fieldRefs.current.jobTitle = el;
+                      }}
                       type="text"
-                      required
                       value={jobTitle}
-                      onChange={(e) => setJobTitle(e.target.value)}
+                      onChange={(e) => {
+                        setJobTitle(e.target.value);
+                        clearFieldError("jobTitle");
+                      }}
                       placeholder="Editor, Cameraman, Designer, Content..."
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFF0F1] bg-[#F9FDFD] text-sm focus:outline-none focus:border-[#4DC0C4] focus:bg-white"
+                      aria-invalid={Boolean(fieldErrors.jobTitle)}
+                      className={inputClass("jobTitle", "px-3.5")}
                     />
+                    {renderFieldError("jobTitle")}
                   </div>
 
                   {requireInviteCode && (
@@ -386,13 +620,23 @@ export function AuthScreen() {
                         Mã mời nội bộ *
                       </label>
                       <input
+                        ref={(el) => {
+                          fieldRefs.current.inviteCode = el;
+                        }}
                         type="text"
-                        required
                         value={inviteCode}
-                        onChange={(e) => setInviteCode(e.target.value)}
+                        onChange={(e) => {
+                          setInviteCode(e.target.value);
+                          clearFieldError("inviteCode");
+                        }}
                         placeholder="Nhập mã mời"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#4DC0C4] bg-[#E6F7F8]/40 text-sm font-semibold text-[#102848] focus:outline-none"
+                        aria-invalid={Boolean(fieldErrors.inviteCode)}
+                        className={inputClass(
+                          "inviteCode",
+                          "px-3.5 font-semibold"
+                        )}
                       />
+                      {renderFieldError("inviteCode")}
                     </div>
                   )}
 
@@ -415,6 +659,7 @@ export function AuthScreen() {
                   setMode("login");
                   setError(null);
                   setInfo(null);
+                  setFieldErrors({});
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-[#102848]/65 hover:text-[#102848] cursor-pointer"
               >
@@ -429,7 +674,8 @@ export function AuthScreen() {
                   Nhập mã kích hoạt
                 </h2>
                 <p className="text-xs sm:text-sm text-[#102848]/70 mt-1">
-                  Nhập mã 6 chữ số đã gửi về <b className="text-[#102848]">{pendingEmail}</b>
+                  Nhập mã 6 chữ số đã gửi về{" "}
+                  <b className="text-[#102848]">{pendingEmail}</b>
                 </p>
               </div>
 
@@ -451,12 +697,13 @@ export function AuthScreen() {
               )}
 
               {error && (
-                <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
-                  {error}
+                <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{error}</span>
                 </div>
               )}
 
-              <form onSubmit={handleVerify} className="space-y-5">
+              <form onSubmit={handleVerify} noValidate className="space-y-5">
                 <div className="flex items-center justify-between gap-2 max-w-sm">
                   {otpDigits.map((digit, idx) => (
                     <input
@@ -470,14 +717,18 @@ export function AuthScreen() {
                       value={digit}
                       onChange={(e) => handleOtpChange(idx, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      className="w-12 h-14 text-center text-2xl font-extrabold text-[#102848] rounded-2xl border-2 border-[#DFF0F1] bg-[#F9FDFD] focus:outline-none focus:border-[#4DC0C4] focus:bg-white transition"
+                      className={`w-12 h-14 text-center text-2xl font-extrabold text-[#102848] rounded-2xl border-2 transition focus:outline-none ${
+                        error && !digit
+                          ? "border-red-400 bg-red-50/40 focus:border-red-500"
+                          : "border-[#DFF0F1] bg-[#F9FDFD] focus:border-[#4DC0C4] focus:bg-white"
+                      }`}
                     />
                   ))}
                 </div>
 
                 <button
                   type="submit"
-                  disabled={loading || otpDigits.join("").length !== 6}
+                  disabled={loading}
                   className="w-full py-3 rounded-xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-[#4DC0C4]/25 transition cursor-pointer disabled:opacity-50"
                 >
                   <CheckCircle2 className="w-4 h-4" />
