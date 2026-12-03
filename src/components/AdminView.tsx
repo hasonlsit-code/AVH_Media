@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/context/AppContext";
+import { useUi } from "@/components/ui/Dialogs";
 import { UserProfile } from "@/types";
 import {
   Cake,
@@ -30,6 +31,7 @@ interface AdminSettings {
 
 export function AdminView() {
   const { currentUser, channels, refreshAll } = useApp();
+  const { confirm, toast } = useUi();
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [mailStatus, setMailStatus] = useState<{
     configured: boolean;
@@ -173,28 +175,76 @@ export function AdminView() {
   }
 
   async function handleDeleteChannel(channelId: string) {
-    await fetch(`/api/admin?channelId=${encodeURIComponent(channelId)}`, {
-      method: "DELETE",
+    const ch = channels.find((c) => c.id === channelId);
+    const ok = await confirm({
+      title: `Xóa kênh #${ch?.name || "này"}?`,
+      message:
+        "Kênh chat nhóm sẽ bị xóa khỏi danh sách của mọi thành viên. Thao tác này không thể hoàn tác.",
+      confirmText: "Xóa kênh",
+      tone: "danger",
     });
+    if (!ok) return;
+    const res = await fetch(
+      `/api/admin?channelId=${encodeURIComponent(channelId)}`,
+      { method: "DELETE" }
+    );
+    if (!res.ok) {
+      toast("Không thể xóa kênh.", "error");
+      return;
+    }
+    toast("Đã xóa kênh.", "success");
     await refreshAll();
   }
 
   async function handleToggleRole(u: UserProfile) {
     const nextRole = u.role === "admin" ? "member" : "admin";
-    await fetch("/api/admin", {
+    const ok = await confirm({
+      title:
+        nextRole === "admin"
+          ? `Cấp quyền Admin cho ${u.fullName}?`
+          : `Thu hồi quyền Admin của ${u.fullName}?`,
+      message:
+        nextRole === "admin"
+          ? "Người này sẽ quản lý được thành viên, kênh chat, cấu hình email và ghim/xóa mọi bài viết."
+          : "Người này sẽ trở lại thành viên thường.",
+      confirmText: nextRole === "admin" ? "Cấp quyền" : "Thu hồi",
+      tone: nextRole === "admin" ? "default" : "danger",
+    });
+    if (!ok) return;
+    const res = await fetch("/api/admin", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId: u.id, role: nextRole }),
     });
+    if (!res.ok) {
+      toast("Không thể đổi quyền.", "error");
+      return;
+    }
     await loadAdminData();
     await refreshAll();
   }
 
   async function handleDeleteUser(u: UserProfile) {
-    if (!confirm(`Xác nhận xóa tài khoản ${u.fullName} (${u.email})?`)) return;
-    await fetch(`/api/admin?userId=${encodeURIComponent(u.id)}`, {
+    const ok = await confirm({
+      title: `Xóa tài khoản ${u.fullName}?`,
+      message: (
+        <>
+          Tài khoản <b>{u.email}</b> sẽ bị xóa vĩnh viễn và không thể đăng nhập
+          lại. Thao tác này không thể hoàn tác.
+        </>
+      ),
+      confirmText: "Xóa tài khoản",
+      tone: "danger",
+    });
+    if (!ok) return;
+    const res = await fetch(`/api/admin?userId=${encodeURIComponent(u.id)}`, {
       method: "DELETE",
     });
+    if (!res.ok) {
+      toast("Không thể xóa tài khoản.", "error");
+      return;
+    }
+    toast(`Đã xóa tài khoản ${u.fullName}.`, "success");
     await loadAdminData();
     await refreshAll();
   }

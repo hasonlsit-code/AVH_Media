@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
+import { errorMessage, useUi } from "@/components/ui/Dialogs";
 import { formatChatTime } from "@/lib/birthdays";
 import { makeDmRoomKey } from "@/types";
 import { Hash, ImagePlus, MessageSquare, Send, X } from "lucide-react";
@@ -21,6 +22,7 @@ export function ChatView() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const { toast } = useUi();
 
   const fileRef = useRef<HTMLInputElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -85,6 +87,8 @@ export function ChatView() {
       await sendMessage(activeChatRoom, text, file);
       setText("");
       clearFile();
+    } catch (err) {
+      toast(errorMessage(err, "Không gửi được tin nhắn."), "error");
     } finally {
       setSending(false);
     }

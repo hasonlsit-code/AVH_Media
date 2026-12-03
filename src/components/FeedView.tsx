@@ -2,6 +2,7 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
+import { errorMessage, useUi } from "@/components/ui/Dialogs";
 import { formatRelativeTime, getSortedBirthdays } from "@/lib/birthdays";
 import { Post, PostTag, ReactionType } from "@/types";
 import {
@@ -53,6 +54,8 @@ export function FeedView() {
   const [previews, setPreviews] = useState<string[]>([]);
   const [isPinned, setIsPinned] = useState(false);
   const [posting, setPosting] = useState(false);
+  const [postingStatus, setPostingStatus] = useState("");
+  const { confirm, toast } = useUi();
 
   const [filter, setFilter] = useState<"all" | "pinned" | PostTag>("all");
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
@@ -100,9 +103,14 @@ export function FeedView() {
       f.type.startsWith("image/")
     );
     if (!selected.length) return;
+    if (files.length + selected.length > 6) {
+      toast("Mỗi bài viết tối đa 6 ảnh.", "info");
+    }
     const nextFiles = [...files, ...selected].slice(0, 6);
     setFiles(nextFiles);
     setPreviews(nextFiles.map((f) => URL.createObjectURL(f)));
+    // Cho phép chọn lại cùng 1 file sau khi xóa
+    e.target.value = "";
   }
 
   function removeFile(idx: number) {
@@ -114,20 +122,66 @@ export function FeedView() {
   async function handlePublish(e: React.FormEvent) {
     e.preventDefault();
     if (!content.trim() && files.length === 0) return;
+
+    const summary = [
+      `#${tag}`,
+      files.length > 0 ? `${files.length} ảnh` : null,
+      isPinned ? "ghim lên đầu" : null,
+    ]
+      .filter(Boolean)
+      .join(" • ");
+    const ok = await confirm({
+      title: "Đăng bài viết này?",
+      message: (
+        <>
+          Bài viết sẽ hiển thị cho toàn bộ thành viên An Viet Media.
+          <span className="block mt-1 font-semibold text-[#102848]">
+            {summary}
+          </span>
+        </>
+      ),
+      confirmText: "Đăng bài",
+    });
+    if (!ok) return;
+
     setPosting(true);
+    setPostingStatus("");
     try {
       await createPost({
         content: content.trim() || "Chia sẻ khoảnh khắc cùng An Viet Media 📸",
         tag,
         files,
         isPinned,
+        onUploadProgress: (done, total) =>
+          setPostingStatus(`Đang tải ảnh ${done}/${total}...`),
       });
       setContent("");
       setFiles([]);
       setPreviews([]);
       setIsPinned(false);
+      toast("Đã đăng bài viết!", "success");
+    } catch (err) {
+      toast(errorMessage(err, "Đăng bài thất bại."), "error");
     } finally {
       setPosting(false);
+      setPostingStatus("");
+    }
+  }
+
+  async function handleDeletePost(postId: string) {
+    const ok = await confirm({
+      title: "Xóa bài viết?",
+      message:
+        "Bài viết cùng toàn bộ bình luận và cảm xúc sẽ bị xóa vĩnh viễn, không thể khôi phục.",
+      confirmText: "Xóa bài",
+      tone: "danger",
+    });
+    if (!ok) return;
+    try {
+      await deletePost(postId);
+      toast("Đã xóa bài viết.", "success");
+    } catch (err) {
+      toast(errorMessage(err, "Không thể xóa bài viết."), "error");
     }
   }
 
@@ -277,7 +331,7 @@ export function FeedView() {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white text-xs sm:text-sm font-bold shadow-sm shadow-[#4DC0C4]/25 transition disabled:opacity-50 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                {posting ? "Đang đăng..." : "Đăng bài"}
+                {posting ? postingStatus || "Đang đăng..." : "Đăng bài"}
               </button>
             </div>
           </div>
@@ -333,7 +387,7 @@ export function FeedView() {
               onToggleReaction={toggleReaction}
               onAddComment={addComment}
               onTogglePin={togglePinPost}
-              onDelete={deletePost}
+              onDelete={handleDeletePost}
               onOpenImage={setLightboxImage}
               onOpenBirthdayVideo={openBirthdayVideo}
             />
@@ -493,8 +547,37 @@ function PostCard({
         {post.content}
       </p>
 
-      {/* Thẻ Video Chúc Mừng Sinh Nhật gắn trực tiếp vào bài viết */}
-      {post.isBirthdayPost && birthdayUser && (
+      {/* Video sinh nhật đã được tạo & tải lên → phát ngay trong bài viết */}
+      {post.birthdayVideoUrl && (
+        <div className="mt-3.5 rounded-2xl overflow-hidden bg-[#0B1C33] border border-[#DFF0F1]">
+          <video
+            src={post.birthdayVideoUrl}
+            controls
+            playsInline
+            preload="metadata"
+            className="w-full max-h-[560px] bg-black"
+          />
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#102848] text-white">
+            <span className="text-xs font-semibold text-[#F4D03F] truncate">
+              🎬 Video chúc mừng sinh nhật
+              {birthdayUser ? ` • ${birthdayUser.fullName}` : ""}
+            </span>
+            <a
+              href={post.birthdayVideoUrl}
+              download
+              target="_blank"
+              rel="noreferrer"
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Tải video
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* Thẻ mở Studio Video Sinh Nhật (bài tự động chưa có video) */}
+      {post.isBirthdayPost && birthdayUser && !post.birthdayVideoUrl && (
         <div className="mt-3.5 rounded-2xl overflow-hidden border border-[#4DC0C4]/40 bg-gradient-to-r from-[#102848] via-[#194464] to-[#4DC0C4] p-4 text-white flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center shrink-0">
@@ -502,7 +585,7 @@ function PostCard({
             </div>
             <div>
               <div className="text-xs font-semibold text-[#F4D03F]">
-                🎬 VIDEO CHÚC MỪNG TỰ ĐỘNG • AN VIET MEDIA
+                🎬 TẠO VIDEO CHÚC MỪNG • AN VIET MEDIA
               </div>
               <div className="font-bold text-sm sm:text-base">
                 Happy Birthday {birthdayUser.fullName}!
@@ -515,7 +598,7 @@ function PostCard({
             className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-[#102848] hover:bg-[#F4D03F] font-bold text-xs sm:text-sm shadow transition cursor-pointer"
           >
             <Play className="w-4 h-4 fill-current" />
-            Phát & Tải Video
+            Mở Studio Video
           </button>
         </div>
       )}

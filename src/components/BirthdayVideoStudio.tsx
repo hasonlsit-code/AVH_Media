@@ -1,16 +1,37 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import { BirthdayInfo } from "@/lib/birthdays";
-import { BirthdayWish, UserProfile } from "@/types";
+import { BirthdayWish } from "@/types";
+import { compressImage, uploadMediaFile } from "@/lib/upload";
+import { errorMessage, useUi } from "@/components/ui/Dialogs";
 import {
+  VIDEO_FONT_SPECS,
+  VIDEO_FORMATS,
+  VIDEO_STYLES,
+  VideoContent,
+  VideoFormatKey,
+  VideoStyleKey,
+  buildTimeline,
+  posterTime,
+  renderVideoFrame,
+} from "@/lib/birthdayVideo/styles";
+import { MusicHandle, startBirthdayMusic } from "@/lib/birthdayVideo/music";
+import {
+  ChevronLeft,
+  ChevronRight,
   Download,
   Film,
+  ImagePlus,
+  Loader2,
+  Music2,
   Pause,
   Play,
   RotateCcw,
   Share2,
+  Sparkles,
+  Trash2,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -18,91 +39,77 @@ import {
 interface BirthdayVideoStudioProps {
   birthdayInfo: BirthdayInfo;
   wishes: (BirthdayWish & { authorName: string })[];
-  onPublishToFeed: () => Promise<void>;
+  onPublishToFeed: (videoUrl: string) => Promise<void>;
 }
 
-type VideoThemeKey = "avm-cyan" | "avm-navy" | "avm-festive";
-
-const THEMES: Record<
-  VideoThemeKey,
-  { name: string; bg1: string; bg2: string; accent: string; chip: string }
-> = {
-  "avm-cyan": {
-    name: "Xanh Ngọc An Viet",
-    bg1: "#102848",
-    bg2: "#4DC0C4",
-    accent: "#F4D03F",
-    chip: "#E6F7F8",
-  },
-  "avm-navy": {
-    name: "Navy Sang Trọng",
-    bg1: "#0B1D36",
-    bg2: "#1F4F78",
-    accent: "#4DC0C4",
-    chip: "#DCEEFF",
-  },
-  "avm-festive": {
-    name: "Tiệc Sinh Nhật Rực Rỡ",
-    bg1: "#102848",
-    bg2: "#229CA3",
-    accent: "#FFD166",
-    chip: "#FFF8DB",
-  },
-};
-
-const DURATION_SEC = 14;
-
-// Giai điệu Happy Birthday (tần số Hz & độ dài nhịp) phát bằng Web Audio API 100% miễn phí
-const HAPPY_BIRTHDAY_MELODY: [number, number][] = [
-  [261.63, 0.35], [261.63, 0.2], [293.66, 0.55], [261.63, 0.55], [349.23, 0.55], [329.63, 1.0],
-  [261.63, 0.35], [261.63, 0.2], [293.66, 0.55], [261.63, 0.55], [392.00, 0.55], [349.23, 1.0],
-  [261.63, 0.35], [261.63, 0.2], [523.25, 0.55], [440.00, 0.55], [349.23, 0.55], [329.63, 0.55], [293.66, 0.9],
-  [466.16, 0.35], [466.16, 0.2], [440.00, 0.55], [349.23, 0.55], [392.00, 0.55], [349.23, 1.2],
-];
-
-function easeOutCubic(t: number): number {
-  const clamped = Math.max(0, Math.min(1, t));
-  return 1 - Math.pow(1 - clamped, 3);
+interface PhotoItem {
+  id: string;
+  url: string;
+  img: HTMLImageElement;
 }
 
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
+interface RenderedVideo {
+  key: string;
+  blob: Blob;
+  ext: "mp4" | "webm";
 }
 
-function wrapTextLines(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxLines: number
-): string[] {
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let current = "";
-  for (const word of words) {
-    const test = current ? `${current} ${word}` : word;
-    if (ctx.measureText(test).width > maxWidth && current) {
-      lines.push(current);
-      current = word;
-      if (lines.length === maxLines - 1) break;
-    } else {
-      current = test;
+const MAX_PHOTOS = 10;
+const STYLE_ORDER: VideoStyleKey[] = ["luxury", "party", "pastel", "cinematic", "brand"];
+// Ảnh xem trước mặc định: giữa cảnh giới thiệu nhân vật
+const INITIAL_TIME = posterTime(buildTimeline({ photos: [], wishes: [] }));
+
+function loadImage(src: string, crossOrigin = false): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    if (crossOrigin && !src.startsWith("data:") && !src.startsWith("blob:")) {
+      img.crossOrigin = "anonymous";
     }
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function ensureFonts() {
+  if (typeof document === "undefined" || !document.fonts) return;
+  await Promise.all(
+    VIDEO_FONT_SPECS.map((spec) =>
+      document.fonts.load(spec, "Chúc mừng sinh nhật ẠẶỄ").catch(() => [])
+    )
+  );
+}
+
+function pickRecorderMime(): { mime: string; ext: "mp4" | "webm" } | null {
+  if (typeof MediaRecorder === "undefined") return null;
+  const candidates: [string, "mp4" | "webm"][] = [
+    ["video/mp4;codecs=avc1,mp4a.40.2", "mp4"],
+    ["video/mp4;codecs=avc1,opus", "mp4"],
+    ["video/mp4", "mp4"],
+    ["video/webm;codecs=vp9,opus", "webm"],
+    ["video/webm;codecs=vp8,opus", "webm"],
+    ["video/webm", "webm"],
+  ];
+  for (const [mime, ext] of candidates) {
+    if (MediaRecorder.isTypeSupported(mime)) return { mime, ext };
   }
-  if (current) lines.push(current);
-  return lines.slice(0, maxLines);
+  return null;
+}
+
+function slugify(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .replace(/[^a-zA-Z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .toLowerCase();
+}
+
+function formatTime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 export function BirthdayVideoStudio({
@@ -110,662 +117,744 @@ export function BirthdayVideoStudio({
   wishes,
   onPublishToFeed,
 }: BirthdayVideoStudioProps) {
+  const { confirm, toast } = useUi();
+  const user = birthdayInfo.user;
+  const shortName = user.fullName.trim().split(/\s+/).slice(-1)[0] || user.fullName;
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const logoImgRef = useRef<HTMLImageElement | null>(null);
-  const avatarImgRef = useRef<HTMLImageElement | null>(null);
+  const musicRef = useRef<MusicHandle | null>(null);
+  const cacheRef = useRef<RenderedVideo | null>(null);
+  const timeRef = useRef(INITIAL_TIME);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [themeKey, setThemeKey] = useState<VideoThemeKey>("avm-cyan");
+  const [styleKey, setStyleKey] = useState<VideoStyleKey>("luxury");
+  const [formatKey, setFormatKey] = useState<VideoFormatKey>("landscape");
+  const [photos, setPhotos] = useState<PhotoItem[]>([]);
+  const [addingPhotos, setAddingPhotos] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [headline, setHeadline] = useState("Happy Birthday");
+  const [message, setMessage] = useState(
+    `Chúc ${shortName} tuổi mới thật nhiều sức khỏe, hạnh phúc và thành công rực rỡ!`
+  );
+  const [includeWishes, setIncludeWishes] = useState(true);
+  const [musicOn, setMusicOn] = useState(true);
+
+  const [avatarImg, setAvatarImg] = useState<HTMLImageElement | null>(null);
+  const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
+  const [fontsReady, setFontsReady] = useState(false);
+
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
-  const [muted, setMuted] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [publishing, setPublishing] = useState(false);
-  const [publishedToast, setPublishedToast] = useState(false);
+  const [time, setTime] = useState(INITIAL_TIME);
+  const [busy, setBusy] = useState<{ phase: "render" | "upload"; pct: number } | null>(null);
 
-  const particlesRef = useRef(
-    Array.from({ length: 48 }, (_, i) => ({
-      x: ((i * 97) % 1280),
-      y: ((i * 53) % 720),
-      size: 6 + (i % 8),
-      speed: 28 + (i % 5) * 14,
-      angle: (i * 0.7) % (Math.PI * 2),
-      color: i % 3 === 0 ? "#F4D03F" : i % 3 === 1 ? "#FFFFFF" : "#8EE8EB",
-    }))
-  );
+  const format = VIDEO_FORMATS[formatKey];
+  const W = format.width;
+  const H = format.height;
 
-  // Load logo và avatar để vẽ trực tiếp vào Canvas
+  // Tải logo, ảnh đại diện và font
   useEffect(() => {
-    const logo = new Image();
-    logo.crossOrigin = "anonymous";
-    logo.src = "/logo-mark.png";
-    logo.onload = () => {
-      logoImgRef.current = logo;
+    let alive = true;
+    loadImage("/logo-mark.png").then((img) => alive && setLogoImg(img));
+    ensureFonts().then(() => alive && setFontsReady(true));
+    return () => {
+      alive = false;
     };
   }, []);
 
   useEffect(() => {
-    const av = new Image();
-    av.crossOrigin = "anonymous";
-    av.src = birthdayInfo.user.avatarUrl;
-    av.onload = () => {
-      avatarImgRef.current = av;
+    let alive = true;
+    loadImage(user.avatarUrl, true).then((img) => alive && setAvatarImg(img));
+    return () => {
+      alive = false;
     };
-  }, [birthdayInfo.user.avatarUrl]);
+  }, [user.avatarUrl]);
 
-  const stopAudio = useCallback(() => {
-    if (audioCtxRef.current) {
-      audioCtxRef.current.close().catch(() => {});
-      audioCtxRef.current = null;
-    }
-  }, []);
-
-  const startMelodyAudio = useCallback(
-    (forRecording: boolean): MediaStreamAudioDestinationNode | null => {
-      stopAudio();
-      if (muted && !forRecording) return null;
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext })
-          .webkitAudioContext;
-      if (!AudioCtx) return null;
-
-      const ctx = new AudioCtx();
-      audioCtxRef.current = ctx;
-
-      const masterGain = ctx.createGain();
-      masterGain.gain.value = 0.22;
-
-      let dest: MediaStreamAudioDestinationNode | null = null;
-      if (forRecording) {
-        dest = ctx.createMediaStreamDestination();
-        masterGain.connect(dest);
-      }
-      if (!muted) {
-        masterGain.connect(ctx.destination);
-      }
-
-      let offset = ctx.currentTime + 0.15;
-      HAPPY_BIRTHDAY_MELODY.forEach(([freq, dur]) => {
-        const osc = ctx.createOscillator();
-        const noteGain = ctx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(freq, offset);
-
-        noteGain.gain.setValueAtTime(0.001, offset);
-        noteGain.gain.exponentialRampToValueAtTime(0.85, offset + 0.04);
-        noteGain.gain.exponentialRampToValueAtTime(0.001, offset + dur * 0.95);
-
-        osc.connect(noteGain);
-        noteGain.connect(masterGain);
-        osc.start(offset);
-        osc.stop(offset + dur);
-        offset += dur * 0.96;
-      });
-
-      return dest;
-    },
-    [muted, stopAudio]
-  );
-
-  const renderFrame = useCallback(
-    (tSec: number) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
-      const W = canvas.width;
-      const H = canvas.height;
-      const theme = THEMES[themeKey];
-
-      // 1. Nền Gradient động theo hệ màu An Viet Media
-      const grad = ctx.createLinearGradient(0, 0, W, H);
-      grad.addColorStop(0, theme.bg1);
-      grad.addColorStop(1, theme.bg2);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
-
-      // Các vòng ánh sáng mềm (Bokeh)
-      ctx.save();
-      ctx.globalAlpha = 0.12;
-      ctx.fillStyle = "#FFFFFF";
-      ctx.beginPath();
-      ctx.arc(200 + Math.sin(tSec * 0.8) * 35, 160, 190, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = theme.accent;
-      ctx.beginPath();
-      ctx.arc(1080 + Math.cos(tSec * 0.7) * 35, 560, 220, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // Pháo giấy (Confetti) chuyển động liên tục
-      particlesRef.current.forEach((p, idx) => {
-        const py = (p.y + tSec * p.speed) % (H + 40) - 20;
-        const px = p.x + Math.sin(tSec * 1.8 + idx) * 26;
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(p.angle + tSec * 1.6);
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = 0.72;
-        ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size * 0.55);
-        ctx.restore();
-      });
-
-      // Header watermark nhỏ xuyên suốt video
-      ctx.save();
-      ctx.fillStyle = "rgba(255,255,255,0.16)";
-      drawRoundedRect(ctx, 44, 34, 240, 42, 21);
-      ctx.fill();
-      ctx.fillStyle = "#FFFFFF";
-      ctx.font = "700 18px 'Be Vietnam Pro', system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("AN VIET MEDIA HUB", 164, 61);
-      ctx.restore();
-
-      // ================= SCENE 1: INTRO LOGO (0s - 3.2s) =================
-      if (tSec < 3.2) {
-        const p = easeOutCubic(tSec / 1.1);
-        const fadeOut = tSec > 2.6 ? 1 - (tSec - 2.6) / 0.6 : 1;
-
-        ctx.save();
-        ctx.globalAlpha = p * fadeOut;
-
-        // Vòng tròn trắng chứa logo An Viet Media
-        const badgeR = 104 * (0.75 + 0.25 * p);
-        ctx.fillStyle = "#FFFFFF";
-        ctx.shadowColor = "rgba(0,0,0,0.22)";
-        ctx.shadowBlur = 28;
-        ctx.beginPath();
-        ctx.arc(W / 2, H / 2 - 65, badgeR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-
-        if (logoImgRef.current) {
-          const s = badgeR * 1.55;
-          ctx.drawImage(
-            logoImgRef.current,
-            W / 2 - s / 2,
-            H / 2 - 65 - s / 2,
-            s,
-            s
-          );
-        }
-
-        ctx.textAlign = "center";
-        ctx.fillStyle = theme.accent;
-        ctx.font = "800 24px 'Be Vietnam Pro', system-ui, sans-serif";
-        ctx.fillText(
-          "ĐẠI GIA ĐÌNH AN VIET MEDIA TRÂN TRỌNG GỬI TẶNG",
-          W / 2,
-          H / 2 + 100 + (1 - p) * 20
-        );
-
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = "800 52px 'Be Vietnam Pro', system-ui, sans-serif";
-        ctx.fillText(
-          "VIDEO CHÚC MỪNG SINH NHẬT 🎉",
-          W / 2,
-          H / 2 + 168 + (1 - p) * 24
-        );
-        ctx.restore();
-      }
-
-      // ================= SCENE 2: NHÂN VẬT CHÍNH (3.2s - 7.2s) =================
-      else if (tSec < 7.2) {
-        const localT = tSec - 3.2;
-        const p = easeOutCubic(localT / 0.9);
-        const fadeOut = localT > 3.4 ? 1 - (localT - 3.4) / 0.6 : 1;
-
-        ctx.save();
-        ctx.globalAlpha = p * fadeOut;
-
-        // Khung avatar tròn phát sáng
-        const cx = W / 2;
-        const cy = 245;
-        const radius = 108;
-
-        ctx.strokeStyle = theme.accent;
-        ctx.lineWidth = 8;
-        ctx.beginPath();
-        ctx.arc(cx, cy, radius + 12, localT * 1.4, localT * 1.4 + Math.PI * 1.5);
-        ctx.stroke();
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-        ctx.clip();
-        if (avatarImgRef.current) {
-          ctx.drawImage(
-            avatarImgRef.current,
-            cx - radius,
-            cy - radius,
-            radius * 2,
-            radius * 2
-          );
-        } else {
-          ctx.fillStyle = "#4DC0C4";
-          ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-        }
-        ctx.restore();
-
-        // Chữ Happy Birthday + Tên thành viên
-        ctx.textAlign = "center";
-        ctx.fillStyle = theme.accent;
-        ctx.font = "800 28px 'Be Vietnam Pro', system-ui, sans-serif";
-        ctx.fillText(
-          `🎂 HAPPY BIRTHDAY • ${birthdayInfo.formattedDate}`,
-          cx,
-          422 + (1 - p) * 18
-        );
-
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = "800 66px 'Be Vietnam Pro', system-ui, sans-serif";
-        ctx.fillText(
-          birthdayInfo.user.fullName,
-          cx,
-          498 + (1 - p) * 22
-        );
-
-        // Thẻ vai trò + tuổi mới
-        const badgeText = birthdayInfo.turningAge
-          ? `${birthdayInfo.user.jobTitle} • Chào đón tuổi ${birthdayInfo.turningAge}!`
-          : birthdayInfo.user.jobTitle;
-
-        ctx.fillStyle = "rgba(255,255,255,0.18)";
-        drawRoundedRect(ctx, cx - 280, 535, 560, 52, 26);
-        ctx.fill();
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = "600 22px 'Be Vietnam Pro', system-ui, sans-serif";
-        ctx.fillText(badgeText, cx, 568);
-
-        ctx.restore();
-      }
-
-      // ================= SCENE 3: LỜI CHÚC TỪ ĐỒNG NGHIỆP (7.2s - 11.2s) =================
-      else if (tSec < 11.2) {
-        const localT = tSec - 7.2;
-        const p = easeOutCubic(localT / 0.8);
-        const fadeOut = localT > 3.4 ? 1 - (localT - 3.4) / 0.6 : 1;
-
-        ctx.save();
-        ctx.globalAlpha = p * fadeOut;
-
-        ctx.textAlign = "center";
-        ctx.fillStyle = theme.accent;
-        ctx.font = "800 24px 'Be Vietnam Pro', system-ui, sans-serif";
-        ctx.fillText("💌 LỜI CHÚC TỪ ĐỒNG NGHIỆP AN VIET MEDIA", W / 2, 132);
-
-        const displayWishes =
-          wishes.length > 0
-            ? wishes.slice(0, 3)
-            : [
-                {
-                  id: "default-1",
-                  authorName: "Team An Viet Media",
-                  message: `Chúc ${birthdayInfo.user.fullName} tuổi mới thật nhiều sức khỏe, niềm vui và bùng nổ sáng tạo!`,
-                },
-              ];
-
-        const cardW = 920;
-        const startX = (W - cardW) / 2;
-
-        displayWishes.forEach((w, idx) => {
-          const itemP = easeOutCubic((localT - idx * 0.25) / 0.65);
-          const y = 175 + idx * 155 + (1 - itemP) * 28;
-          ctx.save();
-          ctx.globalAlpha = itemP * fadeOut;
-
-          ctx.fillStyle = "rgba(255,255,255,0.95)";
-          ctx.shadowColor = "rgba(16,40,72,0.18)";
-          ctx.shadowBlur = 18;
-          drawRoundedRect(ctx, startX, y, cardW, 130, 22);
-          ctx.fill();
-          ctx.shadowBlur = 0;
-
-          // Thanh màu nhấn bên trái card
-          ctx.fillStyle = theme.accent;
-          drawRoundedRect(ctx, startX, y, 10, 130, 6);
-          ctx.fill();
-
-          ctx.textAlign = "left";
-          ctx.fillStyle = "#102848";
-          ctx.font = "800 22px 'Be Vietnam Pro', system-ui, sans-serif";
-          ctx.fillText(`“ ${w.authorName}`, startX + 34, y + 40);
-
-          ctx.fillStyle = "#294666";
-          ctx.font = "500 21px 'Be Vietnam Pro', system-ui, sans-serif";
-          const lines = wrapTextLines(ctx, w.message, cardW - 68, 2);
-          lines.forEach((line, lIdx) => {
-            ctx.fillText(line, startX + 34, y + 78 + lIdx * 30);
-          });
-          ctx.restore();
-        });
-
-        ctx.restore();
-      }
-
-      // ================= SCENE 4: OUTRO CHÚC MỪNG (11.2s - 14s) =================
-      else {
-        const localT = tSec - 11.2;
-        const p = easeOutCubic(localT / 0.8);
-
-        ctx.save();
-        ctx.globalAlpha = p;
-
-        if (logoImgRef.current) {
-          ctx.fillStyle = "#FFFFFF";
-          ctx.beginPath();
-          ctx.arc(W / 2, 200, 68, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.drawImage(logoImgRef.current, W / 2 - 52, 200 - 52, 104, 104);
-        }
-
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = "800 54px 'Be Vietnam Pro', system-ui, sans-serif";
-        ctx.fillText(
-          `Chúc ${birthdayInfo.user.fullName.split(" ").slice(-2).join(" ")}`,
-          W / 2,
-          360
-        );
-        ctx.fillStyle = theme.accent;
-        ctx.font = "800 44px 'Be Vietnam Pro', system-ui, sans-serif";
-        ctx.fillText("Tuổi mới rực rỡ & vạn sự như ý! ✨", W / 2, 428);
-
-        ctx.fillStyle = "rgba(255,255,255,0.85)";
-        ctx.font = "600 22px 'Be Vietnam Pro', system-ui, sans-serif";
-        ctx.fillText(
-          "From An Viet Media with Love 💙",
-          W / 2,
-          520
-        );
-        ctx.restore();
-      }
-
-      // Thanh tiến trình dưới đáy khung hình
-      ctx.fillStyle = "rgba(255,255,255,0.22)";
-      ctx.fillRect(0, H - 8, W, 8);
-      ctx.fillStyle = theme.accent;
-      ctx.fillRect(0, H - 8, W * Math.min(1, tSec / DURATION_SEC), 8);
-    },
-    [birthdayInfo, wishes, themeKey]
-  );
-
-  // Vẽ khung poster mặc định (giây thứ 4.2 — hiện đẹp avatar + tên thành viên)
-  useEffect(() => {
-    if (!isPlaying && !isRecording) {
-      const timer = setTimeout(() => {
-        renderFrame(progress > 0 ? progress * DURATION_SEC : 4.2);
-      }, 120);
-      return () => clearTimeout(timer);
-    }
-  }, [renderFrame, isPlaying, isRecording, progress]);
-
+  // Thu hồi URL ảnh tạm khi rời trang
+  const photosRef = useRef<PhotoItem[]>([]);
+  photosRef.current = photos;
   useEffect(() => {
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      stopAudio();
+      photosRef.current.forEach((p) => URL.revokeObjectURL(p.url));
     };
-  }, [stopAudio]);
+  }, []);
 
-  function stopPlayback() {
+  const wishItems = useMemo(
+    () =>
+      includeWishes
+        ? wishes.map((w) => ({ author: w.authorName, message: w.message }))
+        : [],
+    [includeWishes, wishes]
+  );
+
+  const content: VideoContent = useMemo(
+    () => ({
+      fullName: user.fullName,
+      shortName,
+      dateLabel: birthdayInfo.formattedDate,
+      jobTitle: user.jobTitle,
+      ageLabel: birthdayInfo.turningAge ? `Tuổi ${birthdayInfo.turningAge}` : null,
+      headline,
+      message,
+      wishes: wishItems,
+      avatar: avatarImg,
+      logo: logoImg,
+      photos: photos.map((p) => p.img),
+    }),
+    [user.fullName, user.jobTitle, shortName, birthdayInfo, headline, message, wishItems, avatarImg, logoImg, photos]
+  );
+
+  const timeline = useMemo(() => buildTimeline(content), [content]);
+  const duration = timeline.duration;
+
+  // Khóa nhận diện cấu hình hiện tại (để dùng lại video đã dựng nếu không đổi gì)
+  const configKey = useMemo(
+    () =>
+      JSON.stringify({
+        styleKey,
+        formatKey,
+        photos: photos.map((p) => p.id),
+        headline,
+        message,
+        wishItems,
+        musicOn,
+        avatar: Boolean(avatarImg),
+        fontsReady,
+      }),
+    [styleKey, formatKey, photos, headline, message, wishItems, musicOn, avatarImg, fontsReady]
+  );
+
+  const renderAt = useCallback(
+    (t: number) => {
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext("2d");
+      if (!canvas || !ctx) return;
+      renderVideoFrame(ctx, W, H, t, styleKey, content, timeline);
+    },
+    // fontsReady: vẽ lại khi font tải xong
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [W, H, styleKey, content, timeline, fontsReady]
+  );
+  const renderRef = useRef(renderAt);
+  renderRef.current = renderAt;
+
+  // Khi đổi cấu hình lúc đang dừng: vẽ lại khung hình hiện tại
+  useEffect(() => {
+    if (isPlaying || busy) return;
+    if (timeRef.current > duration) {
+      timeRef.current = posterTime(timeline);
+      setTime(timeRef.current);
+    }
+    renderAt(timeRef.current);
+  }, [renderAt, isPlaying, busy, duration, timeline]);
+
+  const stopMusic = useCallback(() => {
+    musicRef.current?.stop();
+    musicRef.current = null;
+  }, []);
+
+  const stopPlayback = useCallback(() => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
-    stopAudio();
+    stopMusic();
     setIsPlaying(false);
-  }
+  }, [stopMusic]);
+
+  useEffect(() => () => stopPlayback(), [stopPlayback]);
 
   function startPlayback(fromStart = false) {
-    if (isRecording) return;
+    if (busy) return;
     stopPlayback();
-
-    const startOffsetSec = fromStart || progress >= 0.99 ? 0 : progress * DURATION_SEC;
-    if (startOffsetSec === 0) {
-      confetti({
-        particleCount: 70,
-        spread: 75,
-        origin: { y: 0.6 },
-        colors: ["#4DC0C4", "#102848", "#F4D03F", "#FFFFFF"],
-      });
+    const from = fromStart || timeRef.current >= duration - 0.1 ? 0 : timeRef.current;
+    if (musicOn) {
+      musicRef.current = startBirthdayMusic(styleKey, duration, { offsetSec: from });
     }
-
-    startMelodyAudio(false);
     setIsPlaying(true);
-
-    const startTime = performance.now() - startOffsetSec * 1000;
-
+    const startAt = performance.now() - from * 1000;
+    let lastUi = 0;
     const step = (now: number) => {
-      const elapsed = (now - startTime) / 1000;
-      if (elapsed >= DURATION_SEC) {
-        renderFrame(DURATION_SEC);
-        setProgress(1);
+      const t = (now - startAt) / 1000;
+      if (t >= duration) {
+        timeRef.current = duration;
+        renderRef.current(duration - 0.001);
+        setTime(duration);
         stopPlayback();
         return;
       }
-      renderFrame(elapsed);
-      setProgress(elapsed / DURATION_SEC);
+      timeRef.current = t;
+      renderRef.current(t);
+      if (now - lastUi > 120) {
+        lastUi = now;
+        setTime(t);
+      }
       rafRef.current = requestAnimationFrame(step);
     };
-
     rafRef.current = requestAnimationFrame(step);
   }
 
-  // Xuất file video thật (.webm kèm âm thanh Happy Birthday) hoàn toàn miễn phí trên trình duyệt!
-  async function handleExportVideo() {
-    const canvas = canvasRef.current;
-    if (!canvas || isRecording) return;
-    stopPlayback();
+  function handleSeek(e: React.ChangeEvent<HTMLInputElement>) {
+    const t = Number(e.target.value);
+    if (isPlaying) stopPlayback();
+    timeRef.current = t;
+    setTime(t);
+    renderAt(t);
+  }
 
-    if (typeof MediaRecorder === "undefined") {
-      alert("Trình duyệt hiện tại chưa hỗ trợ xuất video trực tiếp. Vui lòng dùng Chrome/Edge.");
+  // ===================== Ảnh kỷ niệm =====================
+
+  async function addPhotos(fileList: FileList | File[]) {
+    const files = Array.from(fileList).filter((f) => f.type.startsWith("image/"));
+    if (files.length === 0) {
+      toast("Vui lòng chọn file ảnh (JPG, PNG, WebP).", "error");
       return;
     }
+    const room = MAX_PHOTOS - photosRef.current.length;
+    if (room <= 0) {
+      toast(`Tối đa ${MAX_PHOTOS} ảnh cho mỗi video.`, "info");
+      return;
+    }
+    if (files.length > room) {
+      toast(`Chỉ thêm ${room} ảnh đầu tiên (tối đa ${MAX_PHOTOS} ảnh).`, "info");
+    }
+    setAddingPhotos(true);
+    try {
+      const items: PhotoItem[] = [];
+      for (const f of files.slice(0, room)) {
+        const small = await compressImage(f, 1600, 0.9);
+        const url = URL.createObjectURL(small);
+        const img = await loadImage(url);
+        if (img) {
+          items.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, url, img });
+        } else {
+          URL.revokeObjectURL(url);
+        }
+      }
+      if (items.length < Math.min(files.length, room)) {
+        toast("Có ảnh không đọc được và đã bị bỏ qua.", "error");
+      }
+      setPhotos((prev) => [...prev, ...items].slice(0, MAX_PHOTOS));
+    } finally {
+      setAddingPhotos(false);
+    }
+  }
 
-    setIsRecording(true);
-    setProgress(0);
+  function removePhoto(id: string) {
+    setPhotos((prev) => {
+      const target = prev.find((p) => p.id === id);
+      if (target) URL.revokeObjectURL(target.url);
+      return prev.filter((p) => p.id !== id);
+    });
+  }
+
+  function movePhoto(id: string, delta: -1 | 1) {
+    setPhotos((prev) => {
+      const idx = prev.findIndex((p) => p.id === id);
+      const to = idx + delta;
+      if (idx < 0 || to < 0 || to >= prev.length) return prev;
+      const next = [...prev];
+      [next[idx], next[to]] = [next[to], next[idx]];
+      return next;
+    });
+  }
+
+  // ===================== Xuất video =====================
+
+  async function recordVideo(): Promise<RenderedVideo> {
+    if (cacheRef.current?.key === configKey) return cacheRef.current;
+
+    const canvas = canvasRef.current;
+    const picked = pickRecorderMime();
+    if (!canvas || !picked || typeof canvas.captureStream !== "function") {
+      throw new Error(
+        "Trình duyệt này chưa hỗ trợ xuất video. Vui lòng dùng Chrome, Edge hoặc Safari bản mới trên máy tính."
+      );
+    }
+
+    stopPlayback();
+    await ensureFonts();
+    setBusy({ phase: "render", pct: 0 });
 
     const videoStream = canvas.captureStream(30);
-    const audioDest = startMelodyAudio(true);
+    const music = musicOn
+      ? startBirthdayMusic(styleKey, duration, { forRecording: true, toSpeakers: false })
+      : null;
+    const tracks = [
+      ...videoStream.getVideoTracks(),
+      ...(music?.stream ? music.stream.getAudioTracks() : []),
+    ];
+    const recorder = new MediaRecorder(new MediaStream(tracks), {
+      mimeType: picked.mime,
+      videoBitsPerSecond: 6_000_000,
+    });
 
-    const tracks: MediaStreamTrack[] = [...videoStream.getVideoTracks()];
-    if (audioDest) {
-      tracks.push(...audioDest.stream.getAudioTracks());
-    }
-    const combinedStream = new MediaStream(tracks);
+    return new Promise<RenderedVideo>((resolve, reject) => {
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.push(e.data);
+      };
+      recorder.onerror = () => {
+        music?.stop();
+        tracks.forEach((tr) => tr.stop());
+        reject(new Error("Xuất video thất bại. Vui lòng thử lại."));
+      };
+      recorder.onstop = () => {
+        music?.stop();
+        tracks.forEach((tr) => tr.stop());
+        const blob = new Blob(chunks, { type: picked.mime.split(";")[0] });
+        if (blob.size === 0) {
+          reject(new Error("Video xuất ra bị rỗng. Vui lòng giữ tab này mở khi đang dựng video."));
+          return;
+        }
+        const result: RenderedVideo = { key: configKey, blob, ext: picked.ext };
+        cacheRef.current = result;
+        resolve(result);
+      };
 
-    const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
-      ? "video/webm;codecs=vp9,opus"
-      : MediaRecorder.isTypeSupported("video/webm")
-      ? "video/webm"
-      : "";
-
-    const recorder = mimeType
-      ? new MediaRecorder(combinedStream, { mimeType })
-      : new MediaRecorder(combinedStream);
-
-    const chunks: BlobPart[] = [];
-    recorder.ondataavailable = (e) => {
-      if (e.data.size > 0) chunks.push(e.data);
-    };
-
-    recorder.onstop = () => {
-      stopAudio();
-      setIsRecording(false);
-      const blob = new Blob(chunks, { type: "video/webm" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      const safeName = birthdayInfo.user.fullName
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/\s+/g, "-")
-        .toLowerCase();
-      a.href = url;
-      a.download = `chuc-mung-sinh-nhat-${safeName}-an-viet-media.webm`;
-      a.click();
-      URL.revokeObjectURL(url);
-    };
-
-    recorder.start(200);
-    const startTime = performance.now();
-
-    const step = (now: number) => {
-      const elapsed = (now - startTime) / 1000;
-      if (elapsed >= DURATION_SEC) {
-        renderFrame(DURATION_SEC);
-        setProgress(1);
-        recorder.stop();
-        return;
-      }
-      renderFrame(elapsed);
-      setProgress(elapsed / DURATION_SEC);
+      renderRef.current(0);
+      recorder.start(250);
+      const startAt = performance.now();
+      let lastPct = -1;
+      const step = (now: number) => {
+        const t = (now - startAt) / 1000;
+        if (t >= duration) {
+          renderRef.current(duration - 0.001);
+          timeRef.current = duration;
+          setTime(duration);
+          setBusy({ phase: "render", pct: 100 });
+          rafRef.current = null;
+          setTimeout(() => recorder.state !== "inactive" && recorder.stop(), 250);
+          return;
+        }
+        renderRef.current(t);
+        const pct = Math.floor((t / duration) * 100);
+        if (pct !== lastPct) {
+          lastPct = pct;
+          setBusy({ phase: "render", pct });
+        }
+        rafRef.current = requestAnimationFrame(step);
+      };
       rafRef.current = requestAnimationFrame(step);
-    };
+    });
+  }
 
-    rafRef.current = requestAnimationFrame(step);
+  async function handleDownload() {
+    try {
+      const video = await recordVideo();
+      const url = URL.createObjectURL(video.blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `chuc-mung-sinh-nhat-${slugify(user.fullName)}-an-viet-media.${video.ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast("Đã tải video về máy!", "success");
+    } catch (err) {
+      toast(errorMessage(err, "Không xuất được video."), "error");
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function handlePublish() {
-    setPublishing(true);
+    const ok = await confirm({
+      title: `Đăng video chúc mừng ${user.fullName} lên Bảng tin?`,
+      message: (
+        <>
+          Video phong cách <b>{VIDEO_STYLES[styleKey].name}</b>, khung{" "}
+          <b>{format.label}</b>, dài khoảng <b>{Math.round(duration)} giây</b>{" "}
+          sẽ được dựng rồi đăng cho cả công ty cùng xem. Vui lòng giữ tab này mở
+          trong lúc dựng video.
+        </>
+      ),
+      confirmText: "Dựng & đăng video",
+    });
+    if (!ok) return;
+
     try {
-      await onPublishToFeed();
-      setPublishedToast(true);
-      setTimeout(() => setPublishedToast(false), 3000);
+      const video = await recordVideo();
+      setBusy({ phase: "upload", pct: 0 });
+      const file = new File(
+        [video.blob],
+        `chuc-mung-sinh-nhat-${slugify(user.fullName)}.${video.ext}`,
+        { type: video.blob.type }
+      );
+      const url = await uploadMediaFile(file, {
+        kind: "video",
+        onProgress: (pct) => setBusy({ phase: "upload", pct }),
+      });
+      await onPublishToFeed(url);
+      confetti({
+        particleCount: 90,
+        spread: 80,
+        origin: { y: 0.6 },
+        colors: ["#4DC0C4", "#102848", "#F4D03F", "#FFFFFF"],
+      });
+      toast("Đã đăng video chúc mừng lên Bảng tin!", "success");
+    } catch (err) {
+      toast(errorMessage(err, "Đăng video thất bại."), "error");
     } finally {
-      setPublishing(false);
+      setBusy(null);
     }
   }
 
+  const locked = Boolean(busy);
+
   return (
     <div className="bg-white rounded-2xl border border-[#DFF0F1] overflow-hidden shadow-sm">
-      {/* Thanh tiêu đề Studio */}
+      {/* Tiêu đề */}
       <div className="p-4 sm:p-5 border-b border-[#DFF0F1] flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#4DC0C4]">
             <Film className="w-4 h-4" />
-            Video chúc mừng sinh nhật
+            Studio video sinh nhật
           </div>
           <h3 className="text-base sm:text-lg font-extrabold text-[#102848] mt-0.5">
-            {birthdayInfo.user.fullName}
+            {user.fullName}
           </h3>
         </div>
+        <div className="text-xs font-semibold text-[#102848]/60">
+          {photos.length} ảnh • {Math.round(duration)} giây • {format.label}
+        </div>
+      </div>
 
-        {/* Chọn mẫu màu video */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {(Object.keys(THEMES) as VideoThemeKey[]).map((key) => (
+      <div className="grid grid-cols-1 xl:grid-cols-12">
+        {/* Khung xem trước */}
+        <div className="xl:col-span-7 border-b xl:border-b-0 xl:border-r border-[#DFF0F1]">
+          <div className="relative bg-[#0B1C33] flex items-center justify-center p-3 sm:p-4 min-h-[260px]">
+            <canvas
+              ref={canvasRef}
+              width={W}
+              height={H}
+              className="block rounded-xl shadow-2xl max-w-full"
+              style={{
+                aspectRatio: `${W} / ${H}`,
+                width: formatKey === "landscape" ? "100%" : "auto",
+                height: formatKey === "landscape" ? "auto" : "min(68vh, 620px)",
+              }}
+            />
+
+            {!isPlaying && !busy && (
+              <button
+                type="button"
+                onClick={() => startPlayback(timeRef.current >= duration - 0.1)}
+                className="absolute inset-0 m-auto w-16 h-16 rounded-full bg-white/90 hover:bg-[#F4D03F] text-[#102848] flex items-center justify-center shadow-2xl transition hover:scale-105 cursor-pointer"
+                title="Phát video"
+              >
+                <Play className="w-7 h-7 fill-current ml-1" />
+              </button>
+            )}
+
+            {busy && (
+              <div className="absolute inset-x-3 sm:inset-x-4 top-3 sm:top-4 flex justify-center pointer-events-none">
+                <div className="inline-flex items-center gap-2 bg-[#102848]/90 text-white text-xs font-bold px-3.5 py-2 rounded-full shadow-lg">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  {busy.phase === "render"
+                    ? `Đang dựng video ${busy.pct}% — giữ tab này mở`
+                    : `Đang tải video lên ${busy.pct}%...`}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Điều khiển phát */}
+          <div className="px-4 py-3 bg-[#F9FDFD] flex items-center gap-3">
             <button
-              key={key}
               type="button"
-              disabled={isRecording}
-              onClick={() => setThemeKey(key)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-                themeKey === key
-                  ? "bg-[#102848] text-white"
-                  : "bg-[#F4FAFA] text-[#102848]/75 hover:bg-[#E6F7F8]"
+              disabled={locked}
+              onClick={() => (isPlaying ? stopPlayback() : startPlayback(false))}
+              className="p-2 rounded-xl bg-[#102848] hover:bg-[#1B3E6A] text-white transition cursor-pointer disabled:opacity-50"
+              title={isPlaying ? "Tạm dừng" : "Phát"}
+            >
+              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
+            </button>
+            <button
+              type="button"
+              disabled={locked}
+              onClick={() => startPlayback(true)}
+              title="Phát lại từ đầu"
+              className="p-2 rounded-xl border border-[#DFF0F1] bg-white hover:border-[#4DC0C4] text-[#102848] transition cursor-pointer disabled:opacity-50"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={duration}
+              step={0.05}
+              value={Math.min(time, duration)}
+              disabled={locked}
+              onChange={handleSeek}
+              className="flex-1 accent-[#4DC0C4] cursor-pointer"
+              aria-label="Tua video"
+            />
+            <span className="text-xs font-semibold text-[#102848]/60 tabular-nums w-20 text-right">
+              {formatTime(time)} / {formatTime(duration)}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setMusicOn((v) => !v);
+                if (isPlaying) stopPlayback();
+              }}
+              disabled={locked}
+              title={musicOn ? "Tắt nhạc nền" : "Bật nhạc nền"}
+              className="p-2 rounded-xl border border-[#DFF0F1] bg-white hover:border-[#4DC0C4] transition cursor-pointer disabled:opacity-50"
+            >
+              {musicOn ? (
+                <Volume2 className="w-4 h-4 text-[#4DC0C4]" />
+              ) : (
+                <VolumeX className="w-4 h-4 text-red-500" />
+              )}
+            </button>
+          </div>
+
+          {/* Xuất & đăng */}
+          <div className="px-4 pb-4 pt-1 bg-[#F9FDFD] flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={locked}
+              onClick={handleDownload}
+              className="flex-1 min-w-[150px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#4DC0C4] bg-white hover:bg-[#E6F7F8] text-[#102848] text-sm font-bold transition cursor-pointer disabled:opacity-50"
+            >
+              <Download className="w-4 h-4" />
+              Tải video về máy
+            </button>
+            <button
+              type="button"
+              disabled={locked}
+              onClick={handlePublish}
+              className="flex-1 min-w-[150px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white text-sm font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
+            >
+              <Share2 className="w-4 h-4" />
+              Đăng lên Bảng tin
+            </button>
+          </div>
+        </div>
+
+        {/* Bảng tùy chỉnh */}
+        <div className="xl:col-span-5 p-4 sm:p-5 space-y-6">
+          {/* 1. Phong cách */}
+          <section>
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#102848]/60 mb-2.5">
+              1. Chọn phong cách
+            </h4>
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-2 gap-2">
+              {STYLE_ORDER.map((key) => {
+                const st = VIDEO_STYLES[key];
+                const active = styleKey === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={locked}
+                    onClick={() => setStyleKey(key)}
+                    className={`text-left rounded-xl border p-2 transition cursor-pointer disabled:opacity-60 ${
+                      active
+                        ? "border-[#4DC0C4] ring-2 ring-[#4DC0C4]/40 bg-[#F4FBFB]"
+                        : "border-[#DFF0F1] hover:border-[#4DC0C4]"
+                    }`}
+                  >
+                    <div
+                      className="h-10 rounded-lg mb-2"
+                      style={{
+                        background: `linear-gradient(135deg, ${st.swatch[0]}, ${st.swatch[1]} 60%, ${st.swatch[2]})`,
+                      }}
+                    />
+                    <div className="text-xs font-extrabold text-[#102848]">{st.name}</div>
+                    <div className="text-[11px] leading-snug text-[#102848]/55 mt-0.5">
+                      {st.description}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 2. Khung hình */}
+          <section>
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#102848]/60 mb-2.5">
+              2. Khung hình
+            </h4>
+            <div className="grid grid-cols-3 gap-2">
+              {(Object.keys(VIDEO_FORMATS) as VideoFormatKey[]).map((key) => {
+                const f = VIDEO_FORMATS[key];
+                const active = formatKey === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={locked}
+                    onClick={() => setFormatKey(key)}
+                    className={`rounded-xl border px-2 py-2.5 flex flex-col items-center gap-1.5 transition cursor-pointer disabled:opacity-60 ${
+                      active
+                        ? "border-[#4DC0C4] ring-2 ring-[#4DC0C4]/40 bg-[#F4FBFB]"
+                        : "border-[#DFF0F1] hover:border-[#4DC0C4]"
+                    }`}
+                  >
+                    <span
+                      className={`block border-2 rounded ${active ? "border-[#4DC0C4]" : "border-[#102848]/40"}`}
+                      style={{ width: f.width > f.height ? 28 : f.width === f.height ? 20 : 14, height: f.width > f.height ? 16 : f.width === f.height ? 20 : 24 }}
+                    />
+                    <span className="text-xs font-bold text-[#102848]">{f.label}</span>
+                    <span className="text-[10px] text-[#102848]/50 text-center leading-tight">{f.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 3. Ảnh */}
+          <section>
+            <div className="flex items-center justify-between mb-2.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#102848]/60">
+                3. Ảnh kỷ niệm ({photos.length}/{MAX_PHOTOS})
+              </h4>
+            </div>
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files) addPhotos(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                if (!locked) addPhotos(e.dataTransfer.files);
+              }}
+              className={`rounded-xl border-2 border-dashed p-3 transition ${
+                dragOver ? "border-[#4DC0C4] bg-[#E6F7F8]" : "border-[#CBE5E7] bg-[#F9FDFD]"
               }`}
             >
-              {THEMES[key].name}
-            </button>
-          ))}
-        </div>
-      </div>
+              {photos.length > 0 && (
+                <div className="grid grid-cols-4 sm:grid-cols-5 xl:grid-cols-4 gap-2 mb-3">
+                  {photos.map((p, i) => (
+                    <div key={p.id} className="relative aspect-square rounded-lg overflow-hidden group border border-[#DFF0F1]">
+                      <img src={p.url} alt={`Ảnh ${i + 1}`} className="w-full h-full object-cover" />
+                      <span className="absolute top-1 left-1 text-[10px] font-bold bg-[#102848]/80 text-white rounded px-1.5">
+                        {i + 1}
+                      </span>
+                      <div className="absolute inset-x-0 bottom-0 flex justify-between p-1 bg-gradient-to-t from-black/60 to-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition">
+                        <button
+                          type="button"
+                          disabled={locked || i === 0}
+                          onClick={() => movePhoto(p.id, -1)}
+                          className="p-0.5 rounded bg-white/90 text-[#102848] disabled:opacity-30 cursor-pointer"
+                          title="Đưa lên trước"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={locked}
+                          onClick={() => removePhoto(p.id)}
+                          className="p-0.5 rounded bg-white/90 text-red-600 cursor-pointer"
+                          title="Bỏ ảnh"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={locked || i === photos.length - 1}
+                          onClick={() => movePhoto(p.id, 1)}
+                          className="p-0.5 rounded bg-white/90 text-[#102848] disabled:opacity-30 cursor-pointer"
+                          title="Đưa ra sau"
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <button
+                type="button"
+                disabled={locked || addingPhotos || photos.length >= MAX_PHOTOS}
+                onClick={() => photoInputRef.current?.click()}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-white border border-[#DFF0F1] hover:border-[#4DC0C4] text-[#102848] text-xs font-bold transition cursor-pointer disabled:opacity-50"
+              >
+                {addingPhotos ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <ImagePlus className="w-4 h-4 text-[#4DC0C4]" />
+                )}
+                {photos.length === 0
+                  ? "Chọn ảnh hoặc kéo thả vào đây"
+                  : photos.length >= MAX_PHOTOS
+                  ? "Đã đủ 10 ảnh"
+                  : "Thêm ảnh"}
+              </button>
+              <p className="text-[11px] text-[#102848]/50 mt-2 text-center">
+                Mỗi ảnh xuất hiện ~3 giây với hiệu ứng chuyển động. Không có ảnh thì video dùng ảnh đại diện.
+              </p>
+            </div>
+          </section>
 
-      {/* Khung Video 16:9 HD */}
-      <div className="relative bg-[#0B1C33] aspect-video w-full">
-        <canvas
-          ref={canvasRef}
-          width={1280}
-          height={720}
-          className="w-full h-full object-contain block"
-        />
-
-        {isRecording && (
-          <div className="absolute top-3 left-3 inline-flex items-center gap-2 bg-red-600/90 text-white text-xs font-bold px-3 py-1.5 rounded-full shadow animate-pulse">
-            ● Đang xuất Video HD kèm nhạc nền ({Math.round(progress * 100)}%)...
-          </div>
-        )}
-
-        {!isPlaying && !isRecording && (
-          <button
-            type="button"
-            onClick={() => startPlayback(true)}
-            className="absolute inset-0 m-auto w-16 h-16 rounded-full bg-[#4DC0C4]/95 hover:bg-[#F4D03F] text-white hover:text-[#102848] flex items-center justify-center shadow-2xl transition transform hover:scale-105 cursor-pointer"
-            title="Phát video chúc mừng"
-          >
-            <Play className="w-7 h-7 fill-current ml-1" />
-          </button>
-        )}
-      </div>
-
-      {/* Thanh điều khiển & Xuất file */}
-      <div className="p-4 bg-[#F9FDFD] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={isRecording}
-            onClick={() => (isPlaying ? stopPlayback() : startPlayback(false))}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#102848] hover:bg-[#1B3E6A] text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
-          >
-            {isPlaying ? (
-              <>
-                <Pause className="w-4 h-4" /> Tạm dừng
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4 fill-current" /> Phát video
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            disabled={isRecording}
-            onClick={() => startPlayback(true)}
-            title="Phát lại từ đầu"
-            className="p-2 rounded-xl border border-[#DFF0F1] bg-white hover:border-[#4DC0C4] text-[#102848] transition cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMuted((m) => !m)}
-            title={muted ? "Bật nhạc chúc mừng" : "Tắt tiếng"}
-            className="p-2 rounded-xl border border-[#DFF0F1] bg-white hover:border-[#4DC0C4] text-[#102848] transition cursor-pointer"
-          >
-            {muted ? (
-              <VolumeX className="w-4 h-4 text-red-500" />
-            ) : (
-              <Volume2 className="w-4 h-4 text-[#4DC0C4]" />
-            )}
-          </button>
-
-          <span className="text-xs font-semibold text-[#102848]/60 ml-1">
-            {Math.round(progress * DURATION_SEC)}s / {DURATION_SEC}s
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            disabled={isRecording}
-            onClick={handleExportVideo}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-60"
-          >
-            <Download className="w-4 h-4" />
-            {isRecording ? "Đang xuất video..." : "Tải Video"}
-          </button>
-
-          <button
-            type="button"
-            disabled={publishing || isRecording}
-            onClick={handlePublish}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFF8DB] hover:bg-[#F4D03F] text-[#102848] border border-[#F4D03F]/60 text-xs font-bold transition cursor-pointer"
-          >
-            <Share2 className="w-4 h-4" />
-            {publishedToast ? "Đã đăng!" : "Đăng lên Bảng tin"}
-          </button>
+          {/* 4. Lời chúc */}
+          <section className="space-y-3">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#102848]/60">
+              4. Nội dung
+            </h4>
+            <div>
+              <label className="block text-xs font-semibold mb-1 text-[#102848]">
+                Tiêu đề mở đầu
+              </label>
+              <input
+                type="text"
+                value={headline}
+                maxLength={40}
+                disabled={locked}
+                onChange={(e) => setHeadline(e.target.value)}
+                placeholder="Happy Birthday"
+                className="w-full px-3 py-2 rounded-xl border border-[#DFF0F1] text-sm focus:outline-none focus:border-[#4DC0C4]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1 text-[#102848]">
+                Lời chúc cuối video
+              </label>
+              <textarea
+                rows={3}
+                value={message}
+                maxLength={180}
+                disabled={locked}
+                onChange={(e) => setMessage(e.target.value)}
+                className="w-full resize-none px-3 py-2 rounded-xl border border-[#DFF0F1] text-sm focus:outline-none focus:border-[#4DC0C4]"
+              />
+              <div className="text-[10px] text-right text-[#102848]/40">{message.length}/180</div>
+            </div>
+            <label className="flex items-center gap-2 text-xs font-medium text-[#102848]/80 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={includeWishes}
+                disabled={locked || wishes.length === 0}
+                onChange={(e) => setIncludeWishes(e.target.checked)}
+                className="accent-[#4DC0C4]"
+              />
+              Chèn lời chúc của đồng nghiệp ({wishes.length})
+              {wishes.length === 0 && (
+                <span className="text-[#102848]/45">— chưa có ai gửi</span>
+              )}
+            </label>
+            <div className="flex items-center gap-2 text-xs text-[#102848]/60">
+              <Music2 className="w-3.5 h-3.5 text-[#4DC0C4]" />
+              Nhạc nền Happy Birthday phối riêng theo từng phong cách
+              {!musicOn && <span className="text-red-500 font-semibold">(đang tắt)</span>}
+            </div>
+            <div className="flex items-start gap-2 text-[11px] text-[#102848]/55 bg-[#F4FAFA] rounded-xl p-2.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#4DC0C4] shrink-0 mt-0.5" />
+              Ảnh bạn chọn chỉ dùng để dựng video ngay trên máy bạn; chỉ file video hoàn chỉnh được đăng lên.
+            </div>
+          </section>
         </div>
       </div>
     </div>

@@ -16,6 +16,20 @@ const MIME_TO_EXT: Record<string, string> = {
   "video/mp4": ".mp4",
 };
 
+// Cho trình duyệt biết nên tải file lên đâu:
+// "blob" = Vercel Blob (tải thẳng từ trình duyệt), "cloudinary"/"local" = gửi qua POST /api/upload.
+export async function GET() {
+  const mode = process.env.BLOB_READ_WRITE_TOKEN
+    ? "blob"
+    : process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME &&
+      process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
+    ? "cloudinary"
+    : process.env.VERCEL
+    ? "none"
+    : "local";
+  return NextResponse.json({ mode });
+}
+
 export async function POST(req: Request) {
   try {
     const user = await getSessionUser();

@@ -50,8 +50,12 @@ export function MiniChatPopup() {
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim() || !miniChatRoom) return;
-    await sendMessage(miniChatRoom, text);
-    setText("");
+    try {
+      await sendMessage(miniChatRoom, text);
+      setText("");
+    } catch {
+      // Giữ nguyên nội dung để người dùng gửi lại
+    }
   }
 
   return (

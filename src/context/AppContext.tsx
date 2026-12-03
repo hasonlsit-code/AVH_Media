@@ -18,7 +18,7 @@ import {
   ReactionType,
   UserProfile,
 } from "@/types";
-import { uploadMediaFile } from "@/lib/supabase";
+import { uploadMediaFile } from "@/lib/upload";
 
 export interface MailStatusSummary {
   configured: boolean;
@@ -94,6 +94,7 @@ interface AppContextValue {
     isBirthdayPost?: boolean;
     birthdayUserId?: string;
     birthdayVideoUrl?: string;
+    onUploadProgress?: (done: number, total: number) => void;
   }) => Promise<void>;
   toggleReaction: (postId: string, emoji: ReactionType) => Promise<void>;
   addComment: (postId: string, content: string) => Promise<void>;
@@ -397,6 +398,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isBirthdayPost = false,
       birthdayUserId,
       birthdayVideoUrl,
+      onUploadProgress,
     }: {
       content: string;
       tag: PostTag;
@@ -405,9 +407,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isBirthdayPost?: boolean;
       birthdayUserId?: string;
       birthdayVideoUrl?: string;
+      onUploadProgress?: (done: number, total: number) => void;
     }) => {
+      let done = 0;
+      if (files.length) onUploadProgress?.(0, files.length);
       const uploadedUrls = await Promise.all(
-        files.map((f) => uploadMediaFile(f))
+        files.map(async (f) => {
+          const url = await uploadMediaFile(f, { kind: "post" });
+          done += 1;
+          onUploadProgress?.(done, files.length);
+          return url;
+        })
       );
       const res = await fetch("/api/posts", {
         method: "POST",
@@ -472,7 +482,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const deletePost = useCallback(
     async (postId: string) => {
-      await fetch(`/api/posts/${postId}`, { method: "DELETE" });
+      const res = await fetch(`/api/posts/${postId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error || "Không thể xóa bài viết.");
+      }
       await refreshAll();
     },
     [refreshAll]
@@ -483,14 +497,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!content.trim() && !file) return;
       let imageUrl: string | undefined;
       if (file) {
-        imageUrl = await uploadMediaFile(file);
+        imageUrl = await uploadMediaFile(file, { kind: "chat" });
       }
       const res = await fetch("/api/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ roomKey, content, imageUrl }),
       });
-      if (res.ok) {
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error || "Không gửi được tin nhắn.");
+      }
+      {
         const data = await res.json();
         if (data.message) {
           setMessages((prev) => {

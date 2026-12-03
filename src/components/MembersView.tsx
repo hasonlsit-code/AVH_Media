@@ -3,7 +3,8 @@
 import React, { useMemo, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { getBirthdayInfo } from "@/lib/birthdays";
-import { uploadMediaFile } from "@/lib/supabase";
+import { uploadMediaFile } from "@/lib/upload";
+import { errorMessage, useUi } from "@/components/ui/Dialogs";
 import { makeDmRoomKey } from "@/types";
 import {
   Briefcase,
@@ -42,6 +43,8 @@ export function MembersView() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const avatarFileRef = useRef<HTMLInputElement | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState<number | null>(null);
+  const { toast } = useUi();
 
   const filteredUsers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -70,9 +73,26 @@ export function MembersView() {
 
   async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    const url = await uploadMediaFile(file);
-    setAvatarUrl(url);
+    if (!file.type.startsWith("image/")) {
+      setSaveError("Vui lòng chọn file ảnh (JPG, PNG, WebP).");
+      return;
+    }
+    setSaveError(null);
+    setAvatarUploading(0);
+    try {
+      const url = await uploadMediaFile(file, {
+        kind: "avatar",
+        onProgress: (p) => setAvatarUploading(p),
+      });
+      setAvatarUrl(url);
+      toast("Đã tải ảnh lên. Bấm Lưu thay đổi để cập nhật ảnh đại diện.", "info");
+    } catch (err) {
+      setSaveError(errorMessage(err, "Không tải được ảnh đại diện."));
+    } finally {
+      setAvatarUploading(null);
+    }
   }
 
   async function handleSaveProfile(e: React.FormEvent) {
@@ -94,6 +114,7 @@ export function MembersView() {
         return;
       }
       setEditing(false);
+      toast("Đã cập nhật hồ sơ!", "success");
     } finally {
       setSaving(false);
     }
@@ -263,6 +284,11 @@ export function MembersView() {
                   alt="Avatar"
                   className="w-16 h-16 rounded-2xl object-cover ring-2 ring-[#4DC0C4]"
                 />
+                {avatarUploading !== null && (
+                  <div className="absolute inset-0 rounded-2xl bg-[#102848]/60 flex items-center justify-center text-white text-xs font-bold">
+                    {avatarUploading}%
+                  </div>
+                )}
                 <input
                   ref={avatarFileRef}
                   type="file"
@@ -281,9 +307,10 @@ export function MembersView() {
               <button
                 type="button"
                 onClick={() => avatarFileRef.current?.click()}
-                className="text-xs font-bold text-[#36A6AA] hover:underline cursor-pointer"
+                disabled={avatarUploading !== null}
+                className="text-xs font-bold text-[#36A6AA] hover:underline cursor-pointer disabled:opacity-50"
               >
-                Đổi ảnh đại diện
+                {avatarUploading !== null ? "Đang tải ảnh..." : "Đổi ảnh đại diện"}
               </button>
             </div>
 
@@ -388,8 +415,8 @@ export function MembersView() {
               </button>
               <button
                 type="submit"
-                disabled={saving}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white text-xs font-bold cursor-pointer"
+                disabled={saving || avatarUploading !== null}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 <Check className="w-4 h-4" />
                 {saving ? "Đang lưu..." : "Lưu thay đổi"}

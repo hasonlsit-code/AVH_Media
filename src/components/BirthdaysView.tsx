@@ -150,10 +150,11 @@ export function BirthdaysView() {
       {activeBirthday && (
         <div className="space-y-5">
           <BirthdayVideoStudio
+            key={activeBirthday.user.id}
             birthdayInfo={activeBirthday}
             wishes={targetWishes}
-            onPublishToFeed={() =>
-              publishBirthdayVideoPost(activeBirthday.user.id)
+            onPublishToFeed={(videoUrl) =>
+              publishBirthdayVideoPost(activeBirthday.user.id, undefined, videoUrl)
             }
           />
 
