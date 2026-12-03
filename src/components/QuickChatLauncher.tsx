@@ -29,6 +29,8 @@ export function QuickChatLauncher({
     currentUser,
     users,
     groups,
+    unreadByRoom,
+    totalUnreadMessages,
     setMiniChatRoom,
     setActiveChatRoom,
     setActiveTab,
@@ -183,30 +185,42 @@ export function QuickChatLauncher({
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#102848]/45 px-2 mb-1">
                   Nhóm riêng của bạn
                 </div>
-                {groups.map((grp) => (
-                  <button
-                    key={grp.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveChatRoom(`group:${grp.id}`);
-                      setActiveTab("chat");
-                      onClose();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-[#F4FAFA] text-left cursor-pointer"
-                  >
-                    <span className="w-8 h-8 rounded-full bg-[#E6F7F8] text-[#36A6AA] flex items-center justify-center shrink-0">
-                      <Users className="w-4 h-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-[#102848] truncate">
-                        {grp.name}
+                {groups.map((grp) => {
+                  const unread = unreadByRoom[`group:${grp.id}`] || 0;
+                  return (
+                    <button
+                      key={grp.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveChatRoom(`group:${grp.id}`);
+                        setActiveTab("chat");
+                        onClose();
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left cursor-pointer transition ${
+                        unread > 0
+                          ? "bg-[#E6F7F8]/90 ring-1 ring-[#4DC0C4]/60"
+                          : "hover:bg-[#F4FAFA]"
+                      }`}
+                    >
+                      <span className="w-8 h-8 rounded-full bg-[#E6F7F8] text-[#36A6AA] flex items-center justify-center shrink-0">
+                        <Users className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-extrabold text-[#102848] truncate">
+                          {grp.name}
+                        </div>
+                        <div className="text-[10px] text-[#102848]/55">
+                          {grp.memberIds.length} thành viên
+                        </div>
                       </div>
-                      <div className="text-[10px] text-[#102848]/50">
-                        {grp.memberIds.length} thành viên
-                      </div>
-                    </div>
-                  </button>
-                ))}
+                      {unread > 0 && (
+                        <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                          {unread > 99 ? "99+" : unread}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             )}
 
@@ -217,6 +231,8 @@ export function QuickChatLauncher({
             ) : (
               otherUsers.map((u) => {
                 const checked = selectedIds.includes(u.id);
+                const dmUnread =
+                  unreadByRoom[makeDmRoomKey(currentUser.id, u.id)] || 0;
                 const showOnlineDot =
                   u.isOnline &&
                   (u.role !== "admin" || currentUser.role === "admin");
@@ -230,6 +246,8 @@ export function QuickChatLauncher({
                     className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition cursor-pointer ${
                       tab === "group" && checked
                         ? "bg-[#E6F7F8] ring-1 ring-[#4DC0C4]"
+                        : tab === "dm" && dmUnread > 0
+                        ? "bg-[#E6F7F8]/90 ring-1 ring-[#4DC0C4]/60"
                         : "hover:bg-[#F4FAFA]"
                     }`}
                   >
@@ -244,11 +262,25 @@ export function QuickChatLauncher({
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-[#102848] truncate">
+                      <div
+                        className={`text-xs truncate ${
+                          dmUnread > 0
+                            ? "font-extrabold text-[#102848]"
+                            : "font-bold text-[#102848]"
+                        }`}
+                      >
                         {u.fullName}
                       </div>
-                      <div className="text-[11px] text-[#102848]/55 truncate">
-                        {u.jobTitle}
+                      <div
+                        className={`text-[11px] truncate ${
+                          dmUnread > 0
+                            ? "font-bold text-[#0E7490]"
+                            : "text-[#102848]/55"
+                        }`}
+                      >
+                        {dmUnread > 0
+                          ? `${dmUnread} tin nhắn mới`
+                          : u.jobTitle}
                       </div>
                     </div>
                     {tab === "group" ? (
@@ -260,6 +292,10 @@ export function QuickChatLauncher({
                         }`}
                       >
                         {checked && <Check className="w-3.5 h-3.5" />}
+                      </span>
+                    ) : dmUnread > 0 ? (
+                      <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 shadow-xs">
+                        {dmUnread > 99 ? "99+" : dmUnread}
                       </span>
                     ) : (
                       <MessageSquare className="w-4 h-4 text-[#4DC0C4]" />
@@ -294,7 +330,12 @@ export function QuickChatLauncher({
                 className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-white hover:bg-[#E6F7F8] border border-[#DFF0F1] text-[#102848] text-xs font-bold transition cursor-pointer"
               >
                 <MessageSquare className="w-4 h-4 text-[#4DC0C4]" />
-                Mở toàn bộ danh sách tin nhắn
+                <span>Mở toàn bộ danh sách tin nhắn</span>
+                {totalUnreadMessages > 0 && (
+                  <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center">
+                    {totalUnreadMessages > 99 ? "99+" : totalUnreadMessages}
+                  </span>
+                )}
               </button>
               {currentUser.role !== "admin" && (
                 <button

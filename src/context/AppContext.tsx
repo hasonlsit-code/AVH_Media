@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import {
@@ -107,6 +108,9 @@ interface AppContextValue {
   togglePinPost: (postId: string) => Promise<void>;
   deletePost: (postId: string) => Promise<void>;
   // Chat & Nhóm riêng
+  unreadByRoom: Record<string, number>;
+  totalUnreadMessages: number;
+  markRoomRead: (roomKey: string) => void;
   sendMessage: (
     roomKey: string,
     content: string,
@@ -167,6 +171,83 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     string | null
   >(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [chatReadMap, setChatReadMap] = useState<Record<string, string>>({});
+
+  // Khôi phục mốc đã đọc từng phòng chat theo tài khoản
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setChatReadMap({});
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(`avm_chat_read_${currentUser.id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          setChatReadMap(parsed as Record<string, string>);
+          return;
+        }
+      }
+    } catch {
+      // Bỏ qua lỗi localStorage
+    }
+    setChatReadMap({});
+  }, [currentUser?.id]);
+
+  const markRoomRead = useCallback(
+    (roomKey: string) => {
+      if (!currentUser?.id || !roomKey) return;
+      const roomMsgs = messages.filter((m) => m.roomKey === roomKey);
+      const latestIso = roomMsgs.reduce(
+        (max, m) => (m.createdAt > max ? m.createdAt : max),
+        ""
+      );
+      const nowIso = new Date().toISOString();
+      const stamp = latestIso > nowIso ? latestIso : nowIso;
+
+      setChatReadMap((prev) => {
+        if (prev[roomKey] && prev[roomKey] >= stamp) return prev;
+        const next = { ...prev, [roomKey]: stamp };
+        try {
+          localStorage.setItem(
+            `avm_chat_read_${currentUser.id}`,
+            JSON.stringify(next)
+          );
+        } catch {
+          // Ignore
+        }
+        return next;
+      });
+    },
+    [currentUser?.id, messages]
+  );
+
+  const unreadByRoom = useMemo(() => {
+    const map: Record<string, number> = {};
+    if (!currentUser?.id) return map;
+    const sevenDaysAgo = new Date(
+      Date.now() - 7 * 24 * 60 * 60 * 1000
+    ).toISOString();
+
+    for (const m of messages) {
+      if (m.senderId === currentUser.id) continue;
+      const readAt = chatReadMap[m.roomKey];
+      const isUnread = readAt
+        ? m.createdAt > readAt
+        : m.roomKey.startsWith("channel:")
+        ? m.createdAt >= sevenDaysAgo
+        : true;
+      if (isUnread) {
+        map[m.roomKey] = (map[m.roomKey] || 0) + 1;
+      }
+    }
+    return map;
+  }, [messages, chatReadMap, currentUser?.id]);
+
+  const totalUnreadMessages = useMemo(
+    () => Object.values(unreadByRoom).reduce((sum, n) => sum + n, 0),
+    [unreadByRoom]
+  );
 
   const openUserProfile = useCallback((userId: string) => {
     setSelectedProfileUserId(userId);
@@ -766,6 +847,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addComment,
         togglePinPost,
         deletePost,
+        unreadByRoom,
+        totalUnreadMessages,
+        markRoomRead,
         sendMessage,
         createPrivateGroup,
         addGroupMembers,

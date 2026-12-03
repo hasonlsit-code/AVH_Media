@@ -79,6 +79,8 @@ export function AppShell() {
     openUserProfile,
     searchQuery,
     setSearchQuery,
+    unreadByRoom,
+    totalUnreadMessages,
     markAllNotificationsRead,
     markNotificationRead,
     logout,
@@ -318,7 +320,7 @@ export function AppShell() {
               )}
             </div>
 
-            {/* Nút Messenger góc phải -> Mobile mở danh sách tin nhắn toàn màn hình, Desktop mở QuickChatLauncher */}
+            {/* Nút Messenger góc phải -> hiển thị số tin nhắn mới + mở nhanh danh sách/tạo nhóm */}
             <button
               type="button"
               onClick={() => {
@@ -333,14 +335,31 @@ export function AppShell() {
                   setShowQuickChat((v) => !v);
                 }
               }}
-              title="Tin nhắn & Tạo nhóm chat"
-              className={`w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${
+              title={
+                totalUnreadMessages > 0
+                  ? `${totalUnreadMessages} tin nhắn mới chưa đọc`
+                  : "Tin nhắn & Tạo nhóm chat"
+              }
+              className={`relative w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${
                 showQuickChat || activeTab === "chat"
                   ? "bg-[#4DC0C4] text-white shadow-sm"
+                  : totalUnreadMessages > 0
+                  ? "bg-[#E6F7F8] text-[#102848] ring-2 ring-rose-400/60"
                   : "bg-[#EFF7F8] hover:bg-[#E1F3F4] text-[#102848]"
               }`}
             >
-              <MessageCircle className="w-5 h-5" />
+              <MessageCircle
+                className={`w-5 h-5 ${
+                  totalUnreadMessages > 0 ? "text-[#102848]" : ""
+                } ${
+                  showQuickChat || activeTab === "chat" ? "!text-white" : ""
+                }`}
+              />
+              {totalUnreadMessages > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[20px] h-[20px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-md ring-2 ring-white animate-bounce">
+                  {totalUnreadMessages > 99 ? "99+" : totalUnreadMessages}
+                </span>
+              )}
             </button>
 
             {/* Chuông thông báo */}
@@ -690,39 +709,67 @@ export function AppShell() {
               Lối tắt của bạn
             </div>
             <div className="space-y-1">
-              {channels.map((ch) => (
-                <button
-                  key={ch.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveChatRoom(`channel:${ch.slug}`);
-                    setActiveTab("chat");
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#102848]/80 hover:bg-white/80 hover:text-[#102848] transition cursor-pointer"
-                >
-                  <span className="w-7 h-7 rounded-lg bg-white border border-[#DFF0F1] flex items-center justify-center text-[#4DC0C4] shrink-0">
-                    <Hash className="w-3.5 h-3.5" />
-                  </span>
-                  <span className="truncate">{ch.name}</span>
-                </button>
-              ))}
+              {channels.map((ch) => {
+                const roomKey = `channel:${ch.slug}`;
+                const unread = unreadByRoom[roomKey] || 0;
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveChatRoom(roomKey);
+                      setActiveTab("chat");
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition cursor-pointer ${
+                      unread > 0
+                        ? "bg-white font-extrabold text-[#102848] ring-1 ring-[#4DC0C4]/60 shadow-2xs"
+                        : "font-semibold text-[#102848]/80 hover:bg-white/80 hover:text-[#102848]"
+                    }`}
+                  >
+                    <span className="w-7 h-7 rounded-lg bg-white border border-[#DFF0F1] flex items-center justify-center text-[#4DC0C4] shrink-0">
+                      <Hash className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="truncate flex-1 text-left">{ch.name}</span>
+                    {unread > 0 && (
+                      <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                        {unread > 99 ? "99+" : unread}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
 
-              {groups.map((grp) => (
-                <button
-                  key={grp.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveChatRoom(`group:${grp.id}`);
-                    setActiveTab("chat");
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#102848]/80 hover:bg-white/80 hover:text-[#102848] transition cursor-pointer"
-                >
-                  <span className="w-7 h-7 rounded-lg bg-[#E6F7F8] flex items-center justify-center text-[#102848] shrink-0">
-                    <Users className="w-3.5 h-3.5" />
-                  </span>
-                  <span className="truncate">{grp.name}</span>
-                </button>
-              ))}
+              {groups.map((grp) => {
+                const roomKey = `group:${grp.id}`;
+                const unread = unreadByRoom[roomKey] || 0;
+                return (
+                  <button
+                    key={grp.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveChatRoom(roomKey);
+                      setActiveTab("chat");
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition cursor-pointer ${
+                      unread > 0
+                        ? "bg-white font-extrabold text-[#102848] ring-1 ring-[#4DC0C4]/60 shadow-2xs"
+                        : "font-semibold text-[#102848]/80 hover:bg-white/80 hover:text-[#102848]"
+                    }`}
+                  >
+                    <span className="w-7 h-7 rounded-lg bg-[#E6F7F8] flex items-center justify-center text-[#102848] shrink-0">
+                      <Users className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="truncate flex-1 text-left">
+                      {grp.name}
+                    </span>
+                    {unread > 0 && (
+                      <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                        {unread > 99 ? "99+" : unread}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </aside>
@@ -903,33 +950,56 @@ export function AppShell() {
                 </p>
               ) : (
                 <div className="space-y-1.5">
-                  {onlineTeammates.map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() =>
-                        setMiniChatRoom(makeDmRoomKey(currentUser.id, u.id))
-                      }
-                      className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-[#F4FAFA] transition text-left cursor-pointer group"
-                    >
-                      <div className="relative shrink-0">
-                        <img
-                          src={u.avatarUrl}
-                          alt={u.fullName}
-                          className="w-8 h-8 rounded-full object-cover"
-                        />
-                        <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs font-bold text-[#102848] truncate group-hover:text-[#36A6AA]">
-                          {u.fullName}
+                  {onlineTeammates.map((u) => {
+                    const dmKey = makeDmRoomKey(currentUser.id, u.id);
+                    const unread = unreadByRoom[dmKey] || 0;
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() => setMiniChatRoom(dmKey)}
+                        className={`w-full flex items-center gap-2.5 p-2 rounded-xl transition text-left cursor-pointer group ${
+                          unread > 0
+                            ? "bg-[#E6F7F8]/90 ring-1 ring-[#4DC0C4]/60"
+                            : "hover:bg-[#F4FAFA]"
+                        }`}
+                      >
+                        <div className="relative shrink-0">
+                          <img
+                            src={u.avatarUrl}
+                            alt={u.fullName}
+                            className="w-8 h-8 rounded-full object-cover"
+                          />
+                          <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
                         </div>
-                        <div className="text-[10px] text-[#102848]/55 truncate">
-                          {u.jobTitle}
+                        <div className="min-w-0 flex-1">
+                          <div
+                            className={`text-xs truncate group-hover:text-[#36A6AA] ${
+                              unread > 0
+                                ? "font-extrabold text-[#102848]"
+                                : "font-bold text-[#102848]"
+                            }`}
+                          >
+                            {u.fullName}
+                          </div>
+                          <div
+                            className={`text-[10px] truncate ${
+                              unread > 0
+                                ? "font-bold text-[#0E7490]"
+                                : "text-[#102848]/55"
+                            }`}
+                          >
+                            {unread > 0 ? `${unread} tin nhắn mới` : u.jobTitle}
+                          </div>
                         </div>
-                      </div>
-                    </button>
-                  ))}
+                        {unread > 0 && (
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                            {unread > 99 ? "99+" : unread}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>

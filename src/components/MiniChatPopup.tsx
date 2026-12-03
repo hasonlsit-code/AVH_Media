@@ -15,6 +15,7 @@ export function MiniChatPopup() {
     setActiveChatRoom,
     setActiveTab,
     sendMessage,
+    markRoomRead,
   } = useApp();
 
   const [text, setText] = useState("");
@@ -32,7 +33,10 @@ export function MiniChatPopup() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [roomMessages.length, miniChatRoom]);
+    if (miniChatRoom) {
+      markRoomRead(miniChatRoom);
+    }
+  }, [roomMessages.length, miniChatRoom, markRoomRead]);
 
   if (!miniChatRoom || !currentUser) return null;
 

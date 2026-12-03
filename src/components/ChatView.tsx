@@ -27,6 +27,9 @@ export function ChatView() {
     channels,
     groups,
     messages,
+    unreadByRoom,
+    totalUnreadMessages,
+    markRoomRead,
     activeChatRoom,
     setActiveChatRoom,
     sendMessage,
@@ -50,6 +53,7 @@ export function ChatView() {
   function handleSelectRoom(roomKey: string) {
     setActiveChatRoom(roomKey);
     setMobileShowDetail(true);
+    markRoomRead(roomKey);
   }
 
   // Modal tạo nhóm riêng
@@ -81,7 +85,13 @@ export function ChatView() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [roomMessages.length, activeChatRoom]);
+    // Đánh dấu đã đọc khi đang xem chi tiết phòng chat (trên desktop luôn hiện chi tiết, trên mobile khi đã bấm vào phòng)
+    const isDesktop =
+      typeof window !== "undefined" && window.innerWidth >= 768;
+    if (activeChatRoom && (isDesktop || mobileShowDetail)) {
+      markRoomRead(activeChatRoom);
+    }
+  }, [roomMessages.length, activeChatRoom, mobileShowDetail, markRoomRead]);
 
   const activeGroup = useMemo(() => {
     if (!activeChatRoom.startsWith("group:")) return null;
@@ -244,7 +254,12 @@ export function ChatView() {
         <div className="p-4 border-b border-[#DFF0F1] flex items-center justify-between gap-2 shrink-0 sticky top-0 bg-[#F9FDFD] z-10">
           <h2 className="font-extrabold text-base text-[#102848] flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-[#4DC0C4]" />
-            Trò chuyện
+            <span>Trò chuyện</span>
+            {totalUnreadMessages > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold shadow-xs">
+                {totalUnreadMessages > 99 ? "99+" : totalUnreadMessages} mới
+              </span>
+            )}
           </h2>
           <button
             type="button"
@@ -269,6 +284,7 @@ export function ChatView() {
             {channels.map((ch) => {
               const roomKey = `channel:${ch.slug}`;
               const active = activeChatRoom === roomKey;
+              const unread = unreadByRoom[roomKey] || 0;
               const lastMsg = [...messages]
                 .reverse()
                 .find((m) => m.roomKey === roomKey);
@@ -280,6 +296,8 @@ export function ChatView() {
                   className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition cursor-pointer ${
                     active
                       ? "bg-[#4DC0C4] text-white shadow-sm"
+                      : unread > 0
+                      ? "bg-[#E2F6F7] ring-1 ring-[#4DC0C4]/70 text-[#102848] shadow-2xs"
                       : "hover:bg-[#E6F7F8]/70 text-[#102848]"
                   }`}
                 >
@@ -289,17 +307,32 @@ export function ChatView() {
                     }`}
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-bold truncate">{ch.name}</div>
+                    <div
+                      className={`text-xs truncate ${
+                        unread > 0 && !active ? "font-extrabold" : "font-bold"
+                      }`}
+                    >
+                      {ch.name}
+                    </div>
                     {lastMsg && (
                       <div
                         className={`text-[11px] truncate ${
-                          active ? "text-white/85" : "text-[#102848]/55"
+                          active
+                            ? "text-white/85"
+                            : unread > 0
+                            ? "font-bold text-[#0E7490]"
+                            : "text-[#102848]/55"
                         }`}
                       >
                         {lastMsg.content || "📷 Đã gửi một ảnh"}
                       </div>
                     )}
                   </div>
+                  {unread > 0 && (
+                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 shadow-xs">
+                      {unread > 99 ? "99+" : unread}
+                    </span>
+                  )}
                   <ChevronRight
                     className={`w-4 h-4 shrink-0 md:hidden ${
                       active ? "text-white/80" : "text-[#102848]/35"
@@ -331,6 +364,7 @@ export function ChatView() {
               {groups.map((grp) => {
                 const roomKey = `group:${grp.id}`;
                 const active = activeChatRoom === roomKey;
+                const unread = unreadByRoom[roomKey] || 0;
                 const lastMsg = [...messages]
                   .reverse()
                   .find((m) => m.roomKey === roomKey);
@@ -342,6 +376,8 @@ export function ChatView() {
                     className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition cursor-pointer ${
                       active
                         ? "bg-[#102848] text-white shadow-sm"
+                        : unread > 0
+                        ? "bg-[#E2F6F7] ring-1 ring-[#4DC0C4]/70 text-[#102848] shadow-2xs"
                         : "hover:bg-[#E6F7F8]/70 text-[#102848]"
                     }`}
                   >
@@ -349,18 +385,28 @@ export function ChatView() {
                       className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                         active
                           ? "bg-white/15 text-[#4DC0C4]"
+                          : unread > 0
+                          ? "bg-[#4DC0C4] text-white"
                           : "bg-[#E6F7F8] text-[#36A6AA]"
                       }`}
                     >
                       <Users className="w-3.5 h-3.5" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold truncate">
+                      <div
+                        className={`text-xs truncate ${
+                          unread > 0 && !active ? "font-extrabold" : "font-bold"
+                        }`}
+                      >
                         {grp.name}
                       </div>
                       <div
                         className={`text-[11px] truncate ${
-                          active ? "text-white/75" : "text-[#102848]/50"
+                          active
+                            ? "text-white/75"
+                            : unread > 0
+                            ? "font-bold text-[#0E7490]"
+                            : "text-[#102848]/50"
                         }`}
                       >
                         {lastMsg
@@ -368,6 +414,11 @@ export function ChatView() {
                           : `${grp.memberIds.length} thành viên`}
                       </div>
                     </div>
+                    {unread > 0 && (
+                      <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 shadow-xs">
+                        {unread > 99 ? "99+" : unread}
+                      </span>
+                    )}
                     <ChevronRight
                       className={`w-4 h-4 shrink-0 md:hidden ${
                         active ? "text-white/75" : "text-[#102848]/35"
@@ -389,6 +440,7 @@ export function ChatView() {
             {otherUsers.map((u) => {
               const roomKey = makeDmRoomKey(currentUser?.id || "", u.id);
               const active = activeChatRoom === roomKey;
+              const unread = unreadByRoom[roomKey] || 0;
               const lastMsg = [...messages]
                 .reverse()
                 .find((m) => m.roomKey === roomKey);
@@ -404,6 +456,8 @@ export function ChatView() {
                   className={`w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-left transition cursor-pointer ${
                     active
                       ? "bg-[#102848] text-white shadow-sm"
+                      : unread > 0
+                      ? "bg-[#E2F6F7] ring-1 ring-[#4DC0C4]/70 text-[#102848] shadow-2xs"
                       : "hover:bg-[#E6F7F8]/70 text-[#102848]"
                   }`}
                 >
@@ -411,19 +465,29 @@ export function ChatView() {
                     <img
                       src={u.avatarUrl}
                       alt={u.fullName}
-                      className="w-9 h-9 rounded-full object-cover"
+                      className={`w-9 h-9 rounded-full object-cover ${
+                        unread > 0 && !active ? "ring-2 ring-[#4DC0C4]" : ""
+                      }`}
                     />
                     {showOnlineDot && (
                       <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-bold truncate">
+                    <div
+                      className={`text-xs truncate ${
+                        unread > 0 && !active ? "font-extrabold" : "font-bold"
+                      }`}
+                    >
                       {u.fullName}
                     </div>
                     <div
                       className={`text-[11px] truncate ${
-                        active ? "text-white/75" : "text-[#102848]/50"
+                        active
+                          ? "text-white/75"
+                          : unread > 0
+                          ? "font-bold text-[#0E7490]"
+                          : "text-[#102848]/50"
                       }`}
                     >
                       {lastMsg
@@ -431,6 +495,11 @@ export function ChatView() {
                         : u.jobTitle}
                     </div>
                   </div>
+                  {unread > 0 && (
+                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 shadow-xs">
+                      {unread > 99 ? "99+" : unread}
+                    </span>
+                  )}
                   <ChevronRight
                     className={`w-4 h-4 shrink-0 md:hidden ${
                       active ? "text-white/75" : "text-[#102848]/35"

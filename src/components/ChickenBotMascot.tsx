@@ -13,6 +13,24 @@ interface AiMessage {
   createdAt: string;
 }
 
+interface DirtParticle {
+  id: number;
+  dx: number;
+  dyPeak: number;
+  dyEnd: number;
+  rot: number;
+  size: number;
+  color: string;
+  rounded: boolean;
+}
+
+interface DirtBurst {
+  id: number;
+  x: number;
+  y: number;
+  particles: DirtParticle[];
+}
+
 const GUIDE_STARTERS = [
   "Cách đổi ảnh đại diện & ẩn ngày sinh?",
   "Làm sao tạo nhóm chat riêng?",
@@ -21,128 +39,201 @@ const GUIDE_STARTERS = [
 
 const MASCOT_SIZE = 64;
 const WALK_SPEED_PX_PER_SEC = 40;
+const GRAVITY_PX_PER_SEC2 = 2350;
+
+const DIRT_COLORS = [
+  "#7C4D2B",
+  "#9C6644",
+  "#B08968",
+  "#C8A986",
+  "#6B4423",
+  "#65A30D",
+];
+
+function getGroundY() {
+  if (typeof window === "undefined") return 600;
+  const bottomSafe = window.innerWidth < 1024 ? 72 : 12;
+  return Math.max(72, window.innerHeight - MASCOT_SIZE - bottomSafe);
+}
+
+function createDirtBurst(
+  id: number,
+  centerX: number,
+  groundBottomY: number,
+  intensity: number
+): DirtBurst {
+  const spread = 0.75 + intensity * 0.75; // 0.75 -> 1.5
+  const particles: DirtParticle[] = [];
+  // 6 hạt bắn sang trái, 6 hạt bắn sang phải
+  for (let i = 0; i < 12; i++) {
+    const side = i < 6 ? -1 : 1;
+    const rank = (i % 6) + 1;
+    const dx = side * (16 + rank * 11 + Math.random() * 14) * spread;
+    const dyPeak = -(20 + Math.random() * 32) * spread;
+    const dyEnd = 6 + Math.random() * 10;
+    const rot = side * (70 + Math.random() * 140);
+    const size = 4 + Math.round(Math.random() * 5);
+    particles.push({
+      id: i,
+      dx: Math.round(dx),
+      dyPeak: Math.round(dyPeak),
+      dyEnd: Math.round(dyEnd),
+      rot: Math.round(rot),
+      size,
+      color: DIRT_COLORS[i % DIRT_COLORS.length],
+      rounded: i % 3 !== 0,
+    });
+  }
+  return { id, x: centerX, y: groundBottomY, particles };
+}
 
 function ChickenSvg({
   walking,
   dragging,
+  falling,
+  justLanded,
   facingRight,
 }: {
   walking: boolean;
   dragging: boolean;
+  falling: boolean;
+  justLanded: boolean;
   facingRight: boolean;
 }) {
+  const wingClass = falling
+    ? "chicken-wing-panic"
+    : walking || dragging
+    ? "chicken-wing-flap"
+    : "";
+
+  const legAClass =
+    dragging || falling ? "chicken-dangle" : walking ? "chicken-leg-a" : "";
+  const legBClass =
+    dragging || falling ? "chicken-dangle" : walking ? "chicken-leg-b" : "";
+
   return (
-    <svg
-      viewBox="0 0 80 80"
-      className="w-16 h-16 drop-shadow-[0_6px_10px_rgba(16,40,72,0.22)] select-none pointer-events-none"
-      style={{
-        transform: facingRight ? "scaleX(-1)" : "scaleX(1)",
-        transition: "transform 180ms ease",
-      }}
-    >
-      {/* Bóng đổ mặt đất */}
-      <ellipse
-        cx="41"
-        cy="73"
-        rx={dragging ? 13 : 19}
-        ry={dragging ? 3 : 4.5}
-        fill="#102848"
-        opacity={dragging ? 0.12 : 0.2}
-      />
-
-      {/* Chân trái & phải có hiệu ứng bước đi */}
-      <g className={walking ? "chicken-leg-a" : dragging ? "chicken-dangle" : ""}>
-        <path
-          d="M35 58 L33 69 M33 69 L28 70 M33 69 L34 71 M33 69 L37 70"
-          stroke="#F59E0B"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-      </g>
-      <g className={walking ? "chicken-leg-b" : dragging ? "chicken-dangle" : ""}>
-        <path
-          d="M47 58 L48 69 M48 69 L43 70 M48 69 L49 71 M48 69 L53 70"
-          stroke="#EA580C"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-      </g>
-
-      {/* Thân gà nhún nhẹ khi bước */}
-      <g className={walking ? "chicken-body-bob" : ""}>
-        {/* Đuôi nhỏ phía sau (bên phải vì mặt quay trái) */}
-        <path
-          d="M57 42 Q68 33 67 44 Q71 45 64 52 Q61 54 55 52 Z"
-          fill="#FFFDF5"
-          stroke="#102848"
-          strokeWidth="2.4"
-          strokeLinejoin="round"
+    <div className={justLanded ? "chicken-land-squash" : ""}>
+      <svg
+        viewBox="0 0 80 80"
+        className="w-16 h-16 drop-shadow-[0_6px_10px_rgba(16,40,72,0.22)] select-none pointer-events-none"
+        style={{
+          transform: `${facingRight ? "scaleX(-1)" : "scaleX(1)"} ${
+            falling ? "rotate(10deg)" : ""
+          }`,
+          transition: "transform 160ms ease",
+        }}
+      >
+        {/* Bóng đổ mặt đất (mờ nhỏ đi khi gà ở trên không) */}
+        <ellipse
+          cx="41"
+          cy="73"
+          rx={dragging || falling ? 11 : 19}
+          ry={dragging || falling ? 2.6 : 4.5}
+          fill="#102848"
+          opacity={dragging || falling ? 0.1 : 0.22}
         />
 
-        {/* Mào đỏ 3 múi */}
-        <path
-          d="M27 21 C25 12, 33 11, 34 17 C36 9, 44 11, 43 18 C46 13, 52 17, 47 23 Z"
-          fill="#EF4444"
-          stroke="#102848"
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-        />
+        {/* Chân trái & phải */}
+        <g className={legAClass}>
+          <path
+            d="M35 58 L33 69 M33 69 L28 70 M33 69 L34 71 M33 69 L37 70"
+            stroke="#F59E0B"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        </g>
+        <g className={legBClass}>
+          <path
+            d="M47 58 L48 69 M48 69 L43 70 M48 69 L49 71 M48 69 L53 70"
+            stroke="#EA580C"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        </g>
 
-        {/* Thân & đầu tròn mập trắng kem */}
-        <path
-          d="M21 37 C21 23, 32 18, 42 20 C52 22, 60 32, 59 45 C58 56, 49 62, 38 62 C27 62, 20 53, 21 37 Z"
-          fill="#FFFDF6"
-          stroke="#102848"
-          strokeWidth="2.6"
-        />
+        {/* Thân gà */}
+        <g className={walking ? "chicken-body-bob" : ""}>
+          {/* Đuôi nhỏ phía sau */}
+          <path
+            d="M57 42 Q68 33 67 44 Q71 45 64 52 Q61 54 55 52 Z"
+            fill="#FFFDF5"
+            stroke="#102848"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
 
-        {/* Cổ khăn xanh ngọc An Viet Media siêu dễ thương */}
-        <path
-          d="M23 45 Q36 51 53 45"
-          fill="none"
-          stroke="#4DC0C4"
-          strokeWidth="4.2"
-          strokeLinecap="round"
-        />
+          {/* Mào đỏ 3 múi */}
+          <path
+            d="M27 21 C25 12, 33 11, 34 17 C36 9, 44 11, 43 18 C46 13, 52 17, 47 23 Z"
+            fill="#EF4444"
+            stroke="#102848"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
 
-        {/* Cánh vẫy nhẹ */}
-        <path
-          d="M39 40 C48 39, 55 45, 51 52 C47 57, 38 55, 37 49 C36 44, 37 41, 39 40 Z"
-          fill="#FEF3C7"
-          stroke="#102848"
-          strokeWidth="2.2"
-          className={walking || dragging ? "chicken-wing-flap" : ""}
-        />
+          {/* Thân & đầu tròn mập trắng kem */}
+          <path
+            d="M21 37 C21 23, 32 18, 42 20 C52 22, 60 32, 59 45 C58 56, 49 62, 38 62 C27 62, 20 53, 21 37 Z"
+            fill="#FFFDF6"
+            stroke="#102848"
+            strokeWidth="2.6"
+          />
 
-        {/* Mỏ gà cam (quay sang trái) */}
-        <path
-          d="M22 35 L12 38 L22 42 Z"
-          fill="#F59E0B"
-          stroke="#102848"
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-        />
-        {/* Tích đỏ nhỏ dưới mỏ */}
-        <path
-          d="M20 42 C18 46, 22 48, 24 44"
-          fill="#EF4444"
-          stroke="#102848"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        />
+          {/* Khăn cổ xanh ngọc An Viet Media */}
+          <path
+            d="M23 45 Q36 51 53 45"
+            fill="none"
+            stroke="#4DC0C4"
+            strokeWidth="4.2"
+            strokeLinecap="round"
+          />
 
-        {/* Mắt tròn long lanh */}
-        <circle cx="29" cy="33" r="3.4" fill="#102848" />
-        <circle cx="28" cy="31.8" r="1.2" fill="#FFFFFF" />
+          {/* Cánh */}
+          <path
+            d="M39 40 C48 39, 55 45, 51 52 C47 57, 38 55, 37 49 C36 44, 37 41, 39 40 Z"
+            fill="#FEF3C7"
+            stroke="#102848"
+            strokeWidth="2.2"
+            className={wingClass}
+          />
 
-        {/* Má hồng phấn */}
-        <ellipse cx="33.5" cy="38.5" rx="3.4" ry="2.1" fill="#FDA4AF" opacity="0.85" />
-      </g>
-    </svg>
+          {/* Mỏ gà cam */}
+          <path
+            d="M22 35 L12 38 L22 42 Z"
+            fill="#F59E0B"
+            stroke="#102848"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          {/* Tích đỏ */}
+          <path
+            d="M20 42 C18 46, 22 48, 24 44"
+            fill="#EF4444"
+            stroke="#102848"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+
+          {/* Mắt (tròn to khi rơi!) */}
+          <circle cx="29" cy="33" r={falling ? 4 : 3.4} fill="#102848" />
+          <circle cx="28" cy="31.8" r="1.2" fill="#FFFFFF" />
+
+          {/* Má hồng */}
+          <ellipse
+            cx="33.5"
+            cy="38.5"
+            rx="3.4"
+            ry="2.1"
+            fill="#FDA4AF"
+            opacity="0.85"
+          />
+        </g>
+      </svg>
+    </div>
   );
 }
 
@@ -155,6 +246,9 @@ export function ChickenBotMascot() {
   const [facingRight, setFacingRight] = useState(false); // false = đi từ phải qua trái
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [isFalling, setIsFalling] = useState(false);
+  const [justLanded, setJustLanded] = useState(false);
+  const [dirtBursts, setDirtBursts] = useState<DirtBurst[]>([]);
   const [isOpen, setIsOpen] = useState(false);
 
   // State chatbox
@@ -170,7 +264,12 @@ export function ChickenBotMascot() {
   const dirRef = useRef<-1 | 1>(-1); // -1: phải -> trái, 1: trái -> phải
   const hoveredRef = useRef(false);
   const draggingRef = useRef(false);
+  const fallingRef = useRef(false);
+  const velYRef = useRef(0);
+  const fallStartYRef = useRef(0);
+  const landingPauseUntilRef = useRef(0);
   const openRef = useRef(false);
+  const burstSeqRef = useRef(0);
   const dragMetaRef = useRef<{
     pointerId: number;
     startClientX: number;
@@ -193,32 +292,48 @@ export function ChickenBotMascot() {
     openRef.current = isOpen;
   }, [isOpen]);
 
-  // Khởi tạo vị trí ban đầu góc dưới phải + xử lý resize
+  const triggerDirtSplash = useCallback((x: number, groundY: number, fallHeight: number) => {
+    const intensity = Math.min(1, Math.max(0.25, fallHeight / 260));
+    const id = ++burstSeqRef.current;
+    const burst = createDirtBurst(
+      id,
+      x + MASCOT_SIZE / 2,
+      groundY + MASCOT_SIZE - 6,
+      intensity
+    );
+    setDirtBursts((prev) => [...prev, burst]);
+    setJustLanded(true);
+    setTimeout(() => setJustLanded(false), 340);
+    setTimeout(() => {
+      setDirtBursts((prev) => prev.filter((b) => b.id !== id));
+    }, 640);
+  }, []);
+
+  // Khởi tạo vị trí ban đầu luôn sát mặt đất góc dưới phải + xử lý resize
   useEffect(() => {
     const initX = Math.max(12, window.innerWidth - MASCOT_SIZE - 20);
-    const bottomSafe = window.innerWidth < 1024 ? 80 : 20;
-    const initY = Math.max(
-      72,
-      window.innerHeight - MASCOT_SIZE - bottomSafe
-    );
-    posRef.current = { x: initX, y: initY };
-    setPos({ x: initX, y: initY });
+    const groundY = getGroundY();
+    posRef.current = { x: initX, y: groundY };
+    setPos({ x: initX, y: groundY });
     setMounted(true);
 
     function handleResize() {
       const maxX = Math.max(12, window.innerWidth - MASCOT_SIZE - 12);
-      const maxY = Math.max(72, window.innerHeight - MASCOT_SIZE - 16);
+      const nextGroundY = getGroundY();
       const clampedX = Math.min(Math.max(12, posRef.current.x), maxX);
-      const clampedY = Math.min(Math.max(68, posRef.current.y), maxY);
-      posRef.current = { x: clampedX, y: clampedY };
-      setPos({ x: clampedX, y: clampedY });
+      const nextY =
+        draggingRef.current || fallingRef.current
+          ? Math.min(posRef.current.y, nextGroundY)
+          : nextGroundY;
+      posRef.current = { x: clampedX, y: nextY };
+      setPos({ x: clampedX, y: nextY });
     }
 
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // Vòng lặp di chuyển chậm từ phải qua trái hết màn hình rồi quay lại
+  // Vòng lặp 60fps: Rơi tự do khi bị kéo lên cao & đi dạo dọc mặt đất dưới đáy màn hình
   useEffect(() => {
     if (!mounted) return;
     let rafId = 0;
@@ -227,11 +342,39 @@ export function ChickenBotMascot() {
     const step = (ts: number) => {
       const dt = Math.min(0.05, (ts - lastTs) / 1000);
       lastTs = ts;
+      const groundY = getGroundY();
 
-      if (!draggingRef.current && !hoveredRef.current && !openRef.current) {
+      if (fallingRef.current && !draggingRef.current) {
+        velYRef.current += GRAVITY_PX_PER_SEC2 * dt;
+        let nextY = posRef.current.y + velYRef.current * dt;
+
+        if (nextY >= groundY) {
+          nextY = groundY;
+          const fallHeight = Math.max(0, groundY - fallStartYRef.current);
+          fallingRef.current = false;
+          velYRef.current = 0;
+          setIsFalling(false);
+          posRef.current = { x: posRef.current.x, y: nextY };
+          setPos({ x: posRef.current.x, y: nextY });
+
+          if (fallHeight >= 16) {
+            landingPauseUntilRef.current = ts + 320;
+            triggerDirtSplash(posRef.current.x, groundY, fallHeight);
+          }
+        } else {
+          posRef.current = { x: posRef.current.x, y: nextY };
+          setPos({ x: posRef.current.x, y: nextY });
+        }
+      } else if (
+        !draggingRef.current &&
+        !hoveredRef.current &&
+        !openRef.current &&
+        ts >= landingPauseUntilRef.current
+      ) {
         const minX = 12;
         const maxX = Math.max(minX, window.innerWidth - MASCOT_SIZE - 12);
-        let nextX = posRef.current.x + dirRef.current * WALK_SPEED_PX_PER_SEC * dt;
+        let nextX =
+          posRef.current.x + dirRef.current * WALK_SPEED_PX_PER_SEC * dt;
 
         if (nextX <= minX) {
           nextX = minX;
@@ -247,8 +390,8 @@ export function ChickenBotMascot() {
           }
         }
 
-        posRef.current = { x: nextX, y: posRef.current.y };
-        setPos({ x: nextX, y: posRef.current.y });
+        posRef.current = { x: nextX, y: groundY };
+        setPos({ x: nextX, y: groundY });
       }
 
       rafId = requestAnimationFrame(step);
@@ -256,7 +399,7 @@ export function ChickenBotMascot() {
 
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [mounted]);
+  }, [mounted, triggerDirtSplash]);
 
   const loadHistory = useCallback(async () => {
     setLoadingHistory(true);
@@ -285,7 +428,6 @@ export function ChickenBotMascot() {
     }
   }, [messages.length, sending, isOpen]);
 
-  // Esc đóng chatbox
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setIsOpen(false);
@@ -299,6 +441,9 @@ export function ChickenBotMascot() {
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if (e.button !== 0 && e.pointerType === "mouse") return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    fallingRef.current = false;
+    velYRef.current = 0;
+    setIsFalling(false);
     dragMetaRef.current = {
       pointerId: e.pointerId,
       startClientX: e.clientX,
@@ -322,10 +467,10 @@ export function ChickenBotMascot() {
     }
 
     if (meta.moved) {
+      const groundY = getGroundY();
       const maxX = Math.max(8, window.innerWidth - MASCOT_SIZE - 8);
-      const maxY = Math.max(64, window.innerHeight - MASCOT_SIZE - 8);
       const nextX = Math.min(Math.max(8, e.clientX - meta.offsetX), maxX);
-      const nextY = Math.min(Math.max(64, e.clientY - meta.offsetY), maxY);
+      const nextY = Math.min(Math.max(64, e.clientY - meta.offsetY), groundY);
       posRef.current = { x: nextX, y: nextY };
       setPos({ x: nextX, y: nextY });
     }
@@ -342,8 +487,22 @@ export function ChickenBotMascot() {
     const wasDrag = meta.moved;
     dragMetaRef.current = null;
     setIsDragging(false);
+
     if (!wasDrag) {
       setIsOpen((v) => !v);
+      return;
+    }
+
+    // Nếu người dùng kéo gà lên cao hơn mặt đất -> kích hoạt rơi tự do xuống mặt đất + đất bắn 2 bên!
+    const groundY = getGroundY();
+    if (posRef.current.y < groundY - 6) {
+      fallStartYRef.current = posRef.current.y;
+      velYRef.current = 0;
+      fallingRef.current = true;
+      setIsFalling(true);
+    } else {
+      posRef.current = { x: posRef.current.x, y: groundY };
+      setPos({ x: posRef.current.x, y: groundY });
     }
   }
 
@@ -407,7 +566,7 @@ export function ChickenBotMascot() {
     }
   }
 
-  // Tính tọa độ Chatbox vừa đủ, luôn gọn trong màn hình dù gà bị thả ở đâu
+  // Tính tọa độ Chatbox mở ngay phía trên chú gà
   const vw = typeof window !== "undefined" ? window.innerWidth : 1200;
   const vh = typeof window !== "undefined" ? window.innerHeight : 800;
   const boxW = Math.min(365, vw - 24);
@@ -416,12 +575,8 @@ export function ChickenBotMascot() {
     Math.max(12, pos.x + MASCOT_SIZE / 2 - boxW / 2),
     Math.max(12, vw - boxW - 12)
   );
-  const preferAbove = pos.y - boxH - 12 >= 68;
-  const boxTop = preferAbove
-    ? Math.max(68, pos.y - boxH - 12)
-    : Math.min(vh - boxH - 16, pos.y + MASCOT_SIZE + 12);
+  const boxTop = Math.max(68, pos.y - boxH - 12);
 
-  // Căn bong bóng lời thoại hover không bị cắt ở mép màn hình
   const tooltipAlignClass =
     pos.x < 95
       ? "left-0"
@@ -429,11 +584,46 @@ export function ChickenBotMascot() {
       ? "right-0"
       : "left-1/2 -translate-x-1/2";
 
-  const isWalking = !isDragging && !isHovered && !isOpen;
+  const isWalking =
+    !isDragging && !isFalling && !justLanded && !isHovered && !isOpen;
 
   return (
     <>
-      {/* Chú Gà Chatbot di chuyển & kéo thả tự do */}
+      {/* Hiệu ứng đất & bụi bắn lên 2 bên khi chú gà rơi chạm đất */}
+      {dirtBursts.map((burst) => (
+        <div
+          key={burst.id}
+          style={{ left: `${burst.x}px`, top: `${burst.y}px` }}
+          className="fixed z-40 pointer-events-none"
+        >
+          {/* 2 đám mây bụi phồng sang trái & phải */}
+          <span className="dust-puff-left absolute -left-4 -top-2 w-6 h-4 rounded-full bg-[#D8C3A5]/80 blur-[1px]" />
+          <span className="dust-puff-right absolute -right-4 -top-2 w-6 h-4 rounded-full bg-[#D8C3A5]/80 blur-[1px]" />
+
+          {/* Các hạt đất, sỏi nhỏ, mẩu cỏ bay parabol 2 bên */}
+          {burst.particles.map((p) => (
+            <span
+              key={p.id}
+              style={
+                {
+                  width: `${p.size}px`,
+                  height: `${p.size}px`,
+                  backgroundColor: p.color,
+                  "--dx": `${p.dx}px`,
+                  "--dy-peak": `${p.dyPeak}px`,
+                  "--dy-end": `${p.dyEnd}px`,
+                  "--rot": `${p.rot}deg`,
+                } as React.CSSProperties
+              }
+              className={`dirt-particle absolute -left-1 -top-1 ${
+                p.rounded ? "rounded-full" : "rounded-[2px]"
+              } shadow-xs`}
+            />
+          ))}
+        </div>
+      ))}
+
+      {/* Chú Gà Chatbot luôn đi dạo dưới mặt đất; kéo lên cao thả ra sẽ rơi tự do */}
       <div
         role="button"
         tabIndex={0}
@@ -457,10 +647,10 @@ export function ChickenBotMascot() {
         }}
         className={`fixed z-40 w-16 h-16 flex items-center justify-center select-none ${
           isDragging ? "cursor-grabbing scale-110" : "cursor-grab"
-        } transition-transform duration-150`}
+        }`}
       >
         {/* Bong bóng chữ khi trỏ chuột vào */}
-        {isHovered && !isDragging && !isOpen && (
+        {isHovered && !isDragging && !isFalling && !isOpen && (
           <div
             className={`absolute -top-11 ${tooltipAlignClass} whitespace-nowrap px-3 py-1.5 rounded-2xl bg-white border border-[#4DC0C4] text-[#102848] text-xs font-extrabold shadow-lg pointer-events-none animate-fade-in`}
           >
@@ -472,6 +662,8 @@ export function ChickenBotMascot() {
         <ChickenSvg
           walking={isWalking}
           dragging={isDragging}
+          falling={isFalling}
+          justLanded={justLanded}
           facingRight={facingRight}
         />
       </div>
