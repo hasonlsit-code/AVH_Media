@@ -19,3 +19,6 @@ next-env.d.ts
 /data/mail-outbox/
 /public/uploads/*
 !/public/uploads/.gitkeep
+
+.vercel
+.env*
