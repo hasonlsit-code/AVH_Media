@@ -582,13 +582,9 @@ function drawForeground(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
   ctx.fillText(label, W - pad, ly);
   if (logo) {
     const lw = ctx.measureText(label).width;
-    const r = wmSize * 0.95;
-    const lx = W - pad - lw - r - wmSize * 0.5;
-    ctx.fillStyle = "#FFFFFF";
-    ctx.beginPath();
-    ctx.arc(lx, ly, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.drawImage(logo, lx - r * 0.8, ly - r * 0.8, r * 1.6, r * 1.6);
+    const size = wmSize * 2.1;
+    const lx = W - pad - lw - size - wmSize * 0.45;
+    ctx.drawImage(logo, lx, ly - size / 2, size, size);
   }
   ctx.restore();
 }
@@ -1080,25 +1076,16 @@ function drawOutro(s: SceneCtx) {
 
   let y = H * (s.portrait ? 0.3 : 0.26);
   if (content.logo) {
-    const r = m * 0.075;
+    const size = m * 0.16;
     const e = easeOutBack(lt / 0.8);
     ctx.save();
     ctx.translate(W / 2, y);
     ctx.scale(e, e);
-    ctx.fillStyle = "#FFFFFF";
-    setShadow(ctx, "rgba(0,0,0,0.25)", 24, 6);
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
+    setShadow(ctx, "rgba(0,0,0,0.28)", 18, 4);
+    ctx.drawImage(content.logo, -size / 2, -size / 2, size, size);
     setShadow(ctx, null, 0);
-    ctx.drawImage(content.logo, -r * 0.78, -r * 0.78, r * 1.56, r * 1.56);
-    if (key === "luxury") {
-      ctx.strokeStyle = "#D4AF37";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
     ctx.restore();
-    y += r + m * 0.1;
+    y += size * 0.5 + m * 0.09;
   }
 
   // Lời nhắn chính

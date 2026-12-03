@@ -66,7 +66,11 @@ export function MiniChatPopup() {
           <img
             src={targetUser?.avatarUrl || "/logo-mark.png"}
             alt={title}
-            className="w-8 h-8 rounded-full object-cover ring-2 ring-white/30 shrink-0"
+            className={
+              targetUser
+                ? "w-8 h-8 rounded-full object-cover ring-2 ring-white/30 shrink-0"
+                : "w-8 h-8 object-contain shrink-0"
+            }
           />
           <div className="min-w-0">
             <div className="text-xs font-bold truncate">{title}</div>

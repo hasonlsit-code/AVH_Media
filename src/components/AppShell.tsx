@@ -96,7 +96,7 @@ export function AppShell() {
         <img
           src="/logo-mark.png"
           alt="An Viet Media"
-          className="w-16 h-16 rounded-2xl shadow-md animate-float-slow"
+          className="w-16 h-16 object-contain animate-float-slow"
         />
         <p className="text-sm font-bold text-[#102848]">
           Đang tải An Viet Media Hub...
@@ -125,7 +125,7 @@ export function AppShell() {
             <img
               src="/logo-mark.png"
               alt="An Viet Media"
-              className="w-10 h-10 rounded-xl object-contain border border-[#E6F7F8] shadow-xs group-hover:scale-105 transition"
+              className="w-10 h-10 object-contain group-hover:scale-105 transition"
             />
             <div className="text-left hidden sm:block">
               <div className="text-sm font-extrabold tracking-tight text-[#102848] leading-none">

@@ -188,15 +188,13 @@ export function AuthScreen() {
           <div className="absolute -bottom-24 -left-20 w-64 h-64 rounded-full bg-[#F4D03F]/15 blur-2xl" />
 
           <div className="relative z-10">
-            <div className="inline-flex items-center gap-3 bg-white rounded-2xl px-4 py-2.5 shadow-md">
-              <img
-                src="/logo.png"
-                alt="An Viet Media"
-                className="h-12 w-auto object-contain"
-              />
-            </div>
+            <img
+              src="/logo-white.png"
+              alt="An Viet Media"
+              className="h-24 sm:h-28 w-auto object-contain"
+            />
 
-            <h1 className="mt-8 text-2xl sm:text-3xl font-extrabold leading-tight">
+            <h1 className="mt-6 text-2xl sm:text-3xl font-extrabold leading-tight">
               <span className="text-[#4DC0C4]">An Viet Media</span>
               <br />
               Mạng xã hội nội bộ

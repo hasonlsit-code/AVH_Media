@@ -212,7 +212,11 @@ export function ChatView() {
           <img
             src={activeRoomMeta.avatar}
             alt={activeRoomMeta.title}
-            className="w-10 h-10 rounded-full object-cover ring-2 ring-[#E6F7F8]"
+            className={
+              activeRoomMeta.isChannel
+                ? "w-10 h-10 object-contain shrink-0"
+                : "w-10 h-10 rounded-full object-cover ring-2 ring-[#E6F7F8] shrink-0"
+            }
           />
           <div className="min-w-0">
             <h3 className="font-extrabold text-sm text-[#102848] truncate">
