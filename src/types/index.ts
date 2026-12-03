@@ -1,0 +1,103 @@
+export type UserRole = "admin" | "member";
+
+export type PostTag =
+  | "ThôngBáo"
+  | "HậuTrường"
+  | "SảnPhẩm"
+  | "ĐờiSống"
+  | "SinhNhật";
+
+export type ReactionType = "heart" | "fire" | "party" | "laugh";
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  avatarUrl: string;
+  role: UserRole;
+  jobTitle: string;
+  birthday: string;
+  hideBirthYear?: boolean;
+  bio: string;
+  isVerified?: boolean;
+  isOnline?: boolean;
+  createdAt?: string;
+}
+
+export interface PostComment {
+  id: string;
+  postId: string;
+  authorId: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface PostReaction {
+  userId: string;
+  emoji: ReactionType;
+}
+
+export interface Post {
+  id: string;
+  authorId: string;
+  content: string;
+  tag: PostTag;
+  images: string[];
+  isPinned?: boolean;
+  isBirthdayPost?: boolean;
+  birthdayUserId?: string;
+  birthdayVideoUrl?: string;
+  reactions: PostReaction[];
+  comments: PostComment[];
+  createdAt: string;
+}
+
+export interface ChatChannel {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  /** 'channel:<slug>' hoặc 'dm:<minId>:<maxId>' */
+  roomKey: string;
+  senderId: string;
+  content: string;
+  imageUrl?: string;
+  createdAt: string;
+}
+
+export interface BirthdayWish {
+  id: string;
+  targetUserId: string;
+  authorId: string;
+  year: number;
+  message: string;
+  createdAt: string;
+}
+
+export interface AppNotification {
+  id: string;
+  type: "birthday" | "comment" | "reaction" | "chat" | "system";
+  title: string;
+  body: string;
+  targetTab?: NavTab;
+  targetUserId?: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export type NavTab =
+  | "feed"
+  | "gallery"
+  | "chat"
+  | "birthdays"
+  | "members"
+  | "admin";
+
+export function makeDmRoomKey(userA: string, userB: string): string {
+  const [first, second] = [userA, userB].sort();
+  return `dm:${first}:${second}`;
+}

@@ -1,0 +1,155 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useApp } from "@/context/AppContext";
+import { formatChatTime } from "@/lib/birthdays";
+import { Maximize2, Send, X } from "lucide-react";
+
+export function MiniChatPopup() {
+  const {
+    currentUser,
+    users,
+    messages,
+    miniChatRoom,
+    setMiniChatRoom,
+    setActiveChatRoom,
+    setActiveTab,
+    sendMessage,
+  } = useApp();
+
+  const [text, setText] = useState("");
+  const endRef = useRef<HTMLDivElement | null>(null);
+
+  const userMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
+
+  const roomMessages = useMemo(
+    () =>
+      miniChatRoom
+        ? messages.filter((m) => m.roomKey === miniChatRoom)
+        : [],
+    [messages, miniChatRoom]
+  );
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [roomMessages.length, miniChatRoom]);
+
+  if (!miniChatRoom || !currentUser) return null;
+
+  const targetUser = (() => {
+    if (!miniChatRoom.startsWith("dm:")) return null;
+    const ids = miniChatRoom.replace("dm:", "").split(":");
+    const otherId = ids.find((id) => id !== currentUser.id);
+    return otherId ? userMap.get(otherId) || null : null;
+  })();
+
+  const title = targetUser
+    ? targetUser.fullName
+    : `# ${miniChatRoom.replace("channel:", "")}`;
+
+  async function handleSend(e: React.FormEvent) {
+    e.preventDefault();
+    if (!text.trim() || !miniChatRoom) return;
+    await sendMessage(miniChatRoom, text);
+    setText("");
+  }
+
+  return (
+    <div className="fixed bottom-4 right-4 z-40 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-[#4DC0C4]/40 overflow-hidden flex flex-col">
+      {/* Header */}
+      <div className="bg-gradient-to-r from-[#102848] to-[#235D74] text-white px-4 py-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img
+            src={targetUser?.avatarUrl || "/logo-mark.png"}
+            alt={title}
+            className="w-8 h-8 rounded-full object-cover ring-2 ring-white/30 shrink-0"
+          />
+          <div className="min-w-0">
+            <div className="text-xs font-bold truncate">{title}</div>
+            <div className="text-[10px] text-[#A8EAED]">
+              {targetUser?.isOnline ? "● Đang trực tuyến" : "Chat nhanh"}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            title="Mở toàn màn hình"
+            onClick={() => {
+              setActiveChatRoom(miniChatRoom);
+              setActiveTab("chat");
+              setMiniChatRoom(null);
+            }}
+            className="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            title="Đóng"
+            onClick={() => setMiniChatRoom(null)}
+            className="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Tin nhắn */}
+      <div className="h-72 overflow-y-auto p-3 space-y-2 bg-[#F6FBFB]">
+        {roomMessages.length === 0 ? (
+          <p className="text-center text-xs text-[#102848]/50 mt-10">
+            Gửi lời chào đến {title} nào! 👋
+          </p>
+        ) : (
+          roomMessages.map((m) => {
+            const isMine = m.senderId === currentUser.id;
+            return (
+              <div
+                key={m.id}
+                className={`flex flex-col ${
+                  isMine ? "items-end" : "items-start"
+                }`}
+              >
+                <div
+                  className={`max-w-[82%] px-3 py-2 rounded-2xl text-xs leading-relaxed ${
+                    isMine
+                      ? "bg-[#4DC0C4] text-white rounded-br-sm"
+                      : "bg-white text-[#102848] border border-[#DFF0F1] rounded-bl-sm"
+                  }`}
+                >
+                  {m.content}
+                </div>
+                <span className="text-[9px] text-[#102848]/40 mt-0.5 px-1">
+                  {formatChatTime(m.createdAt)}
+                </span>
+              </div>
+            );
+          })
+        )}
+        <div ref={endRef} />
+      </div>
+
+      {/* Ô nhập */}
+      <form
+        onSubmit={handleSend}
+        className="p-2.5 border-t border-[#DFF0F1] bg-white flex items-center gap-2"
+      >
+        <input
+          type="text"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Nhập tin nhắn..."
+          className="flex-1 bg-[#F8FDFD] border border-[#DFF0F1] rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-[#4DC0C4]"
+        />
+        <button
+          type="submit"
+          disabled={!text.trim()}
+          className="p-2 rounded-xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white disabled:opacity-40 cursor-pointer"
+        >
+          <Send className="w-3.5 h-3.5" />
+        </button>
+      </form>
+    </div>
+  );
+}
