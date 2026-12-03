@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { formatRelativeTime, getSortedBirthdays } from "@/lib/birthdays";
 import { makeDmRoomKey, NavTab } from "@/types";
@@ -12,17 +12,21 @@ import { BirthdaysView } from "@/components/BirthdaysView";
 import { MembersView } from "@/components/MembersView";
 import { AdminView } from "@/components/AdminView";
 import { MiniChatPopup } from "@/components/MiniChatPopup";
+import { ProfileSettingsModal } from "@/components/ProfileSettingsModal";
 import {
   Bell,
   Cake,
+  ChevronDown,
   Hash,
   Home,
   Images,
+  KeyRound,
   LogOut,
   MessageCircle,
   Pin,
   Search,
   Shield,
+  UserCog,
   Users,
 } from "lucide-react";
 
@@ -69,6 +73,50 @@ export function AppShell() {
   }, [currentUser?.role]);
 
   const [showNotifs, setShowNotifs] = useState(false);
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const [settingsModal, setSettingsModal] = useState<{
+    open: boolean;
+    section: "profile" | "password";
+  }>({ open: false, section: "profile" });
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const hoverCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(e.target as Node)
+      ) {
+        setShowAccountMenu(false);
+      }
+    }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setShowAccountMenu(false);
+        setShowNotifs(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEsc);
+      if (hoverCloseTimer.current) clearTimeout(hoverCloseTimer.current);
+    };
+  }, []);
+
+  function openAccountMenuHover() {
+    if (hoverCloseTimer.current) clearTimeout(hoverCloseTimer.current);
+    setShowNotifs(false);
+    setShowAccountMenu(true);
+  }
+
+  function scheduleCloseAccountMenu() {
+    if (hoverCloseTimer.current) clearTimeout(hoverCloseTimer.current);
+    hoverCloseTimer.current = setTimeout(() => {
+      setShowAccountMenu(false);
+    }, 180);
+  }
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => !n.isRead).length,
@@ -227,19 +275,36 @@ export function AppShell() {
               )}
             </div>
 
-            {/* Avatar + tên + Đăng xuất */}
-            <div className="flex items-center gap-2 pl-1">
+            {/* Avatar Dropdown kiểu Facebook (Hover & Click cho mọi role) */}
+            <div
+              ref={accountMenuRef}
+              className="relative pl-1"
+              onMouseEnter={openAccountMenuHover}
+              onMouseLeave={scheduleCloseAccountMenu}
+            >
               <button
                 type="button"
-                onClick={() => setActiveTab("members")}
-                className="flex items-center gap-2 hover:bg-[#F4FAFA] rounded-xl p-1 pr-2 transition cursor-pointer"
-                title="Hồ sơ cá nhân"
+                onClick={() => {
+                  setShowNotifs(false);
+                  setShowAccountMenu((v) => !v);
+                }}
+                aria-expanded={showAccountMenu}
+                className="flex items-center gap-2 hover:bg-[#F4FAFA] rounded-full sm:rounded-2xl p-1 sm:pr-2.5 transition cursor-pointer"
               >
-                <img
-                  src={currentUser.avatarUrl}
-                  alt={currentUser.fullName}
-                  className="w-9 h-9 rounded-full object-cover ring-2 ring-[#4DC0C4]/50"
-                />
+                <div className="relative shrink-0">
+                  <img
+                    src={currentUser.avatarUrl}
+                    alt={currentUser.fullName}
+                    className="w-9 h-9 rounded-full object-cover ring-2 ring-[#4DC0C4]/55"
+                  />
+                  <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#E6F7F8] border border-white flex items-center justify-center text-[#102848] shadow-xs">
+                    <ChevronDown
+                      className={`w-2.5 h-2.5 transition-transform ${
+                        showAccountMenu ? "rotate-180" : ""
+                      }`}
+                    />
+                  </span>
+                </div>
                 <div className="hidden md:block text-left">
                   <div className="text-xs font-bold text-[#102848] leading-tight">
                     {currentUser.fullName}
@@ -250,14 +315,121 @@ export function AppShell() {
                 </div>
               </button>
 
-              <button
-                type="button"
-                onClick={logout}
-                title="Đăng xuất / Đổi tài khoản"
-                className="p-2 rounded-xl text-[#102848]/55 hover:bg-red-50 hover:text-red-600 transition cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
+              {showAccountMenu && (
+                <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-[#DFF0F1] p-2 z-50">
+                  {/* Thẻ thông tin cá nhân đầu dropdown */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAccountMenu(false);
+                      setSettingsModal({ open: true, section: "profile" });
+                    }}
+                    className="w-full flex items-center gap-3 p-2.5 rounded-xl bg-[#F4FAFA] hover:bg-[#E6F7F8] transition text-left cursor-pointer"
+                  >
+                    <img
+                      src={currentUser.avatarUrl}
+                      alt={currentUser.fullName}
+                      className="w-11 h-11 rounded-full object-cover ring-2 ring-white shadow-xs shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-extrabold text-[#102848] truncate">
+                          {currentUser.fullName}
+                        </span>
+                        {currentUser.role === "admin" && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#102848] text-white shrink-0">
+                            Admin
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] font-semibold text-[#36A6AA] truncate">
+                        {currentUser.jobTitle}
+                      </div>
+                      <div className="text-[10px] text-[#102848]/50 truncate">
+                        {currentUser.email}
+                      </div>
+                    </div>
+                  </button>
+
+                  {/* Các mục hành động theo role */}
+                  <div className="mt-2 space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAccountMenu(false);
+                        setSettingsModal({ open: true, section: "profile" });
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-[#102848] hover:bg-[#F4FAFA] transition cursor-pointer"
+                    >
+                      <span className="w-8 h-8 rounded-full bg-[#E6F7F8] text-[#102848] flex items-center justify-center shrink-0">
+                        <UserCog className="w-4 h-4 text-[#36A6AA]" />
+                      </span>
+                      <span>Cài đặt tài khoản & Hồ sơ</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAccountMenu(false);
+                        setSettingsModal({ open: true, section: "password" });
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-[#102848] hover:bg-[#F4FAFA] transition cursor-pointer"
+                    >
+                      <span className="w-8 h-8 rounded-full bg-[#E6F7F8] text-[#102848] flex items-center justify-center shrink-0">
+                        <KeyRound className="w-4 h-4 text-[#36A6AA]" />
+                      </span>
+                      <span>Đổi mật khẩu & Bảo mật</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAccountMenu(false);
+                        setSelectedBirthdayUserId(currentUser.id);
+                        setActiveTab("birthdays");
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-[#102848] hover:bg-[#F4FAFA] transition cursor-pointer"
+                    >
+                      <span className="w-8 h-8 rounded-full bg-[#FFF8DB] text-[#9A7400] flex items-center justify-center shrink-0">
+                        <Cake className="w-4 h-4" />
+                      </span>
+                      <span>Sinh nhật & Video của tôi</span>
+                    </button>
+
+                    {currentUser.role === "admin" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAccountMenu(false);
+                          setActiveTab("admin");
+                        }}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-[#102848] hover:bg-[#F4FAFA] transition cursor-pointer"
+                      >
+                        <span className="w-8 h-8 rounded-full bg-[#102848] text-white flex items-center justify-center shrink-0">
+                          <Shield className="w-4 h-4 text-[#4DC0C4]" />
+                        </span>
+                        <span>Quản trị hệ thống</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="my-2 border-t border-[#EFF8F8]" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAccountMenu(false);
+                      logout();
+                    }}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 transition cursor-pointer"
+                  >
+                    <span className="w-8 h-8 rounded-full bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                      <LogOut className="w-4 h-4" />
+                    </span>
+                    <span>Đăng xuất</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -441,9 +613,16 @@ export function AppShell() {
                       key={p.id}
                       className="p-2.5 rounded-xl bg-[#F8FDFD] border border-[#E6F3F4]"
                     >
-                      <span className="text-[10px] font-bold text-[#4DC0C4]">
-                        #{p.tag}
-                      </span>
+                      {p.tag === "ThôngBáoCậpNhật" && (
+                        <span className="text-[10px] font-bold text-[#0E7490] block">
+                          📢 Thông báo cập nhật
+                        </span>
+                      )}
+                      {p.tag === "ThôngBáoBảoTrì" && (
+                        <span className="text-[10px] font-bold text-amber-600 block">
+                          🛠️ Thông báo bảo trì
+                        </span>
+                      )}
                       <p className="text-xs text-[#102848]/85 line-clamp-2 mt-0.5 leading-relaxed">
                         {p.content}
                       </p>
@@ -479,6 +658,13 @@ export function AppShell() {
 
       {/* Khung Chat Mini Nổi góc dưới phải */}
       <MiniChatPopup />
+
+      {/* Modal Cài đặt tài khoản toàn cục */}
+      <ProfileSettingsModal
+        open={settingsModal.open}
+        initialSection={settingsModal.section}
+        onClose={() => setSettingsModal((s) => ({ ...s, open: false }))}
+      />
     </div>
   );
 }

@@ -2,8 +2,13 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
-import { PostTag } from "@/types";
 import { formatRelativeTime } from "@/lib/birthdays";
+import {
+  collectDynamicHashtags,
+  extractHashtags,
+  postHasHashtag,
+} from "@/lib/hashtags";
+import { errorMessage, useUi } from "@/components/ui/Dialogs";
 import { Download, ImagePlus, Images, X } from "lucide-react";
 
 interface GalleryItem {
@@ -11,7 +16,7 @@ interface GalleryItem {
   url: string;
   postId: string;
   caption: string;
-  tag: PostTag;
+  hashtags: string[];
   authorName: string;
   authorAvatar: string;
   createdAt: string;
@@ -19,34 +24,47 @@ interface GalleryItem {
 
 export function GalleryView() {
   const { posts, users, createPost } = useApp();
-  const [selectedTag, setSelectedTag] = useState<"all" | PostTag>("all");
+  const { toast } = useUi();
+  const [selectedHashtag, setSelectedHashtag] = useState<string>("all");
   const [activePhoto, setActivePhoto] = useState<GalleryItem | null>(null);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const userMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
 
+  const photoPosts = useMemo(
+    () => posts.filter((p) => p.images.length > 0),
+    [posts]
+  );
+
+  // Chỉ tạo bộ lọc #hashtag cho những thẻ thực sự xuất hiện trong các bài có ảnh
+  const dynamicAlbums = useMemo(
+    () => collectDynamicHashtags(photoPosts),
+    [photoPosts]
+  );
+
   const galleryItems = useMemo(() => {
     const items: GalleryItem[] = [];
-    posts.forEach((p) => {
+    photoPosts.forEach((p) => {
       const author = userMap.get(p.authorId);
+      const hashtags = extractHashtags(p.content);
       p.images.forEach((url, idx) => {
         items.push({
           id: `${p.id}-${idx}`,
           url,
           postId: p.id,
           caption: p.content,
-          tag: p.tag,
+          hashtags,
           authorName: author?.fullName || "An Viet Media",
           authorAvatar: author?.avatarUrl || "/logo-mark.png",
           createdAt: p.createdAt,
         });
       });
     });
-    return items.filter((item) =>
-      selectedTag === "all" ? true : item.tag === selectedTag
-    );
-  }, [posts, userMap, selectedTag]);
+
+    if (selectedHashtag === "all") return items;
+    return items.filter((item) => postHasHashtag(item.caption, selectedHashtag));
+  }, [photoPosts, userMap, selectedHashtag]);
 
   async function handleQuickUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []).filter((f) =>
@@ -55,11 +73,18 @@ export function GalleryView() {
     if (!files.length) return;
     setUploading(true);
     try {
+      const activeAlbum = dynamicAlbums.find((a) => a.key === selectedHashtag);
+      const caption = activeAlbum
+        ? `📸 Chia sẻ ${files.length} ảnh mới #${activeAlbum.tag}`
+        : `📸 Chia sẻ ${files.length} ảnh mới`;
       await createPost({
-        content: `📸 Đã thêm ${files.length} ảnh mới vào Thư viện ảnh An Viet Media`,
-        tag: "HậuTrường",
+        content: caption,
+        tag: "",
         files: files.slice(0, 6),
       });
+      toast("Đã tải ảnh lên!", "success");
+    } catch (err) {
+      toast(errorMessage(err, "Tải ảnh lên thất bại."), "error");
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -100,39 +125,42 @@ export function GalleryView() {
         </div>
       </div>
 
-      {/* Bộ lọc Album */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {(
-          [
-            "all",
-            "HậuTrường",
-            "SảnPhẩm",
-            "ĐờiSống",
-            "SinhNhật",
-            "ThôngBáo",
-          ] as const
-        ).map((t) => (
+      {/* Bộ lọc #hashtag động — chỉ hiện khi có bài ảnh kèm #hashtag */}
+      {dynamicAlbums.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
           <button
-            key={t}
             type="button"
-            onClick={() => setSelectedTag(t)}
+            onClick={() => setSelectedHashtag("all")}
             className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-              selectedTag === t
+              selectedHashtag === "all"
                 ? "bg-[#102848] text-white"
                 : "bg-white text-[#102848]/75 border border-[#DFF0F1] hover:border-[#4DC0C4]"
             }`}
           >
-            {t === "all" ? "Tất cả album" : `#${t}`}
+            Tất cả ảnh
           </button>
-        ))}
-      </div>
+          {dynamicAlbums.map((album) => (
+            <button
+              key={album.key}
+              type="button"
+              onClick={() => setSelectedHashtag(album.key)}
+              className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                selectedHashtag === album.key
+                  ? "bg-[#102848] text-white"
+                  : "bg-white text-[#102848]/75 border border-[#DFF0F1] hover:border-[#4DC0C4]"
+              }`}
+            >
+              #{album.tag}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {/* Masonry / Grid ảnh */}
+      {/* Grid ảnh */}
       {galleryItems.length === 0 ? (
         <div className="bg-white rounded-2xl border border-[#DFF0F1] p-12 text-center">
           <p className="text-sm text-[#102848]/60">
-            Chưa có ảnh nào trong mục này. Hãy bấm <b>Up ảnh nhanh</b> để chia
-            sẻ cùng cả team!
+            Chưa có ảnh nào.
           </p>
         </div>
       ) : (
@@ -162,9 +190,11 @@ export function GalleryView() {
                     {item.authorName}
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#E6F7F8] text-[#102848] shrink-0">
-                  #{item.tag}
-                </span>
+                {item.hashtags[0] && (
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#E6F7F8] text-[#102848] shrink-0">
+                    #{item.hashtags[0]}
+                  </span>
+                )}
               </div>
             </button>
           ))}
@@ -193,7 +223,6 @@ export function GalleryView() {
                     {activePhoto.authorName}
                   </div>
                   <div className="text-xs text-[#102848]/55">
-                    #{activePhoto.tag} •{" "}
                     {formatRelativeTime(activePhoto.createdAt)}
                   </div>
                 </div>

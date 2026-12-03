@@ -4,6 +4,8 @@ import { dbRun } from "@/server/db";
 import { getSessionUser } from "@/server/auth";
 import { broadcastRealtime } from "@/server/realtime";
 
+const ADMIN_ONLY_TAGS = new Set(["ThôngBáoCậpNhật", "ThôngBáoBảoTrì"]);
+
 export async function POST(req: Request) {
   try {
     const user = await getSessionUser();
@@ -13,7 +15,7 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const content = String(body.content || "").trim();
-    const tag = String(body.tag || "ĐờiSống");
+    const rawTag = String(body.tag || "").trim();
     const images: string[] = Array.isArray(body.images)
       ? body.images.map(String).slice(0, 6)
       : [];
@@ -25,6 +27,14 @@ export async function POST(req: Request) {
     const birthdayVideoUrl = body.birthdayVideoUrl
       ? String(body.birthdayVideoUrl)
       : null;
+
+    // Chỉ Admin mới được chọn loại bài Thông báo cập nhật hoặc Thông báo bảo trì
+    let tag = "";
+    if (isBirthdayPost) {
+      tag = "SinhNhật";
+    } else if (ADMIN_ONLY_TAGS.has(rawTag) && user.role === "admin") {
+      tag = rawTag;
+    }
 
     if (!content && images.length === 0) {
       return NextResponse.json(

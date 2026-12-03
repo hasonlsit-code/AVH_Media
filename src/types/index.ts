@@ -1,11 +1,11 @@
 export type UserRole = "admin" | "member";
 
 export type PostTag =
-  | "ThôngBáo"
-  | "HậuTrường"
-  | "SảnPhẩm"
-  | "ĐờiSống"
-  | "SinhNhật";
+  | ""
+  | "ThôngBáoCậpNhật"
+  | "ThôngBáoBảoTrì"
+  | "SinhNhật"
+  | string;
 
 export type ReactionType = "heart" | "fire" | "party" | "laugh";
 
