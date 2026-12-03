@@ -2,21 +2,25 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
+import { AuthWaterScene3D } from "@/components/AuthWaterScene3D";
 import {
   AlertCircle,
   ArrowLeft,
-  Cake,
+  ArrowRight,
   CheckCircle2,
+  Droplets,
   ExternalLink,
   Eye,
   EyeOff,
+  Gamepad2,
   KeyRound,
   Lock,
   Mail,
+  MessageCircle,
+  Music2,
   RefreshCw,
-  ShieldCheck,
+  Sparkles,
   UserPlus,
-  Users,
 } from "lucide-react";
 
 type AuthMode = "login" | "register" | "verify";
@@ -68,6 +72,10 @@ export function AuthScreen() {
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Hiệu ứng 3D Tilt + ánh sáng khúc xạ mặt kính theo vị trí con trỏ chuột
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 25, active: false });
+
   useEffect(() => {
     if (resendCooldown <= 0) return;
     const t = setInterval(() => {
@@ -75,6 +83,24 @@ export function AuthScreen() {
     }, 1000);
     return () => clearInterval(t);
   }, [resendCooldown]);
+
+  function handleCardPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType !== "mouse" || !cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    setTilt({
+      rx: (0.5 - py) * 6.5,
+      ry: (px - 0.5) * 7.5,
+      gx: Math.round(px * 100),
+      gy: Math.round(py * 100),
+      active: true,
+    });
+  }
+
+  function handleCardPointerLeave() {
+    setTilt({ rx: 0, ry: 0, gx: 50, gy: 25, active: false });
+  }
 
   function clearFieldError(key: FieldKey) {
     setFieldErrors((prev) => {
@@ -305,17 +331,17 @@ export function AuthScreen() {
 
   function inputClass(key: FieldKey, extra = "") {
     const hasErr = Boolean(fieldErrors[key]);
-    return `${extra} w-full py-2.5 rounded-xl border text-sm transition focus:outline-none ${
+    return `${extra} w-full py-3 rounded-2xl border text-sm transition-all duration-200 focus:outline-none [color-scheme:dark] ${
       hasErr
-        ? "border-red-400 bg-red-50/40 text-[#102848] focus:border-red-500 focus:bg-white"
-        : "border-[#DFF0F1] bg-[#F9FDFD] text-[#102848] focus:border-[#4DC0C4] focus:bg-white"
+        ? "border-rose-400/90 bg-rose-950/35 text-white placeholder:text-rose-200/60 focus:border-rose-300 focus:ring-2 focus:ring-rose-400/30"
+        : "border-white/18 bg-[#05162B]/45 text-white placeholder:text-white/45 hover:border-white/30 focus:border-[#5DE2E7] focus:bg-[#061C36]/65 focus:ring-2 focus:ring-[#4DC0C4]/30"
     }`;
   }
 
   function renderFieldError(key: FieldKey) {
     if (!fieldErrors[key]) return null;
     return (
-      <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-red-600">
+      <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-rose-300">
         <AlertCircle className="w-3.5 h-3.5 shrink-0" />
         <span>{fieldErrors[key]}</span>
       </p>
@@ -323,49 +349,436 @@ export function AuthScreen() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#F4FAFA] via-white to-[#E6F7F8] flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl shadow-xl shadow-[#102848]/8 border border-[#DFF0F1] overflow-hidden">
-        {/* Cột trái — Thương hiệu An Viet Media */}
-        <div className="lg:col-span-5 bg-gradient-to-b from-[#102848] via-[#15365E] to-[#1E5C70] text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
-          <div className="absolute -top-20 -right-20 w-56 h-56 rounded-full bg-[#4DC0C4]/20 blur-2xl" />
-          <div className="absolute -bottom-24 -left-20 w-64 h-64 rounded-full bg-[#F4D03F]/15 blur-2xl" />
+    <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(ellipse_at_top,#123759_0%,#081C34_50%,#040E1D_100%)] text-white flex items-center justify-center px-4 py-8 sm:p-8">
+      {/* Nền Three.js 3D Đại Dương, Sóng Nước Caustics & Giọt Pha Lê Lỏng */}
+      <AuthWaterScene3D />
 
-          <div className="relative z-10">
+      {/* Lớp ánh sáng không khí & vignette nhẹ để chữ cực kỳ rõ nét */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(circle_at_18%_22%,rgba(77,192,196,0.18),transparent_42%),radial-gradient(circle_at_85%_78%,rgba(244,208,63,0.12),transparent_40%),linear-gradient(180deg,rgba(4,14,29,0.22)_0%,rgba(4,14,29,0.52)_100%)]"
+      />
+
+      {/* Nội dung chính nổi 3D trên mặt nước */}
+      <div className="relative z-10 w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        {/* Cột Trái — Thương hiệu & Không gian An Viet Media */}
+        <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[11px] font-bold tracking-widest uppercase text-[#A4F3F6] shadow-sm">
+            <Sparkles className="w-3.5 h-3.5 text-[#F4D03F]" />
+            <span>An Viet Media • Internal Social</span>
+          </div>
+
+          <div className="flex flex-col items-center lg:items-start gap-4">
             <img
               src="/logo-white.png"
               alt="An Viet Media"
-              className="h-24 sm:h-28 w-auto object-contain"
+              className="h-20 sm:h-24 w-auto object-contain drop-shadow-[0_10px_28px_rgba(77,192,196,0.4)] animate-float-slow"
             />
-
-            <h1 className="mt-6 text-2xl sm:text-3xl font-extrabold leading-tight">
-              <span className="text-[#4DC0C4]">An Viet Media</span>
+            <h1 className="text-3xl sm:text-5xl font-extrabold leading-[1.15] tracking-tight">
+              Không gian kết nối
               <br />
-              Mạng xã hội nội bộ
+              <span className="bg-gradient-to-r from-[#FFFFFF] via-[#9EF4F7] to-[#4DC0C4] bg-clip-text text-transparent">
+                An Viet Media
+              </span>
             </h1>
           </div>
 
-          <div className="relative z-10 mt-8 space-y-3 text-sm">
-            <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-3 border border-white/10">
-              <Users className="w-5 h-5 text-[#4DC0C4] shrink-0" />
-              <span>Bảng tin chung & Thư viện ảnh</span>
+          {/* 3 Thẻ Liquid-Glass tinh gọn */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5 max-w-md mx-auto lg:mx-0">
+            <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-white/[0.08] backdrop-blur-xl border border-white/15 shadow-lg shadow-black/15">
+              <span className="w-9 h-9 rounded-xl bg-[#4DC0C4]/20 border border-[#4DC0C4]/40 flex items-center justify-center shrink-0">
+                <MessageCircle className="w-4 h-4 text-[#7CF0F4]" />
+              </span>
+              <span className="text-xs sm:text-sm font-semibold text-white/90 text-left">
+                Bảng tin, Reels 24h & Chat Realtime
+              </span>
             </div>
-            <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-3 border border-white/10">
-              <ShieldCheck className="w-5 h-5 text-[#4DC0C4] shrink-0" />
-              <span>Trò chuyện trực tiếp thời gian thực</span>
+
+            <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-white/[0.08] backdrop-blur-xl border border-white/15 shadow-lg shadow-black/15">
+              <span className="w-9 h-9 rounded-xl bg-[#F4D03F]/20 border border-[#F4D03F]/40 flex items-center justify-center shrink-0">
+                <Music2 className="w-4 h-4 text-[#F4D03F]" />
+              </span>
+              <span className="text-xs sm:text-sm font-semibold text-white/90 text-left">
+                Nhạc Chill nội bộ & Trợ lý AI đồng hành
+              </span>
             </div>
-            <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-3 border border-white/10">
-              <Cake className="w-5 h-5 text-[#F4D03F] shrink-0" />
-              <span>Sinh nhật & Video chúc mừng</span>
+
+            <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-white/[0.08] backdrop-blur-xl border border-white/15 shadow-lg shadow-black/15">
+              <span className="w-9 h-9 rounded-xl bg-[#4DC0C4]/20 border border-[#4DC0C4]/40 flex items-center justify-center shrink-0">
+                <Gamepad2 className="w-4 h-4 text-[#7CF0F4]" />
+              </span>
+              <span className="text-xs sm:text-sm font-semibold text-white/90 text-left">
+                Sinh nhật Video & Góc Game đua Top
+              </span>
             </div>
+          </div>
+
+          <div className="hidden lg:inline-flex items-center gap-2 text-xs text-white/55 pt-1">
+            <Droplets className="w-3.5 h-3.5 text-[#5DE2E7]" />
+            <span>Di chuột hoặc chạm vào mặt nước để tạo gợn sóng 3D</span>
           </div>
         </div>
 
-        {/* Cột phải — Đăng nhập / Đăng ký / Nhập mã kích hoạt */}
-        <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
-          {mode !== "verify" ? (
-            <>
-              <div className="mb-6">
-                <div className="inline-flex rounded-xl bg-[#F4FAFA] p-1 border border-[#DFF0F1]">
+        {/* Cột Phải — Thẻ Form Liquid-Glass 3D nghiêng tương tác */}
+        <div
+          className="lg:col-span-6 flex justify-center lg:justify-end"
+          style={{ perspective: "1200px" }}
+        >
+          <div
+            ref={cardRef}
+            onPointerMove={handleCardPointerMove}
+            onPointerLeave={handleCardPointerLeave}
+            style={{
+              transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+              transition: tilt.active
+                ? "transform 110ms ease-out"
+                : "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
+            }}
+            className="relative w-full max-w-[490px] rounded-[30px] bg-white/[0.11] backdrop-blur-2xl border border-white/25 shadow-[0_28px_80px_rgba(2,12,27,0.62)] overflow-hidden"
+          >
+            {/* Vệt sáng khúc xạ mặt kính chạy theo chuột */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+              style={{
+                opacity: tilt.active ? 1 : 0.45,
+                background: `radial-gradient(420px circle at ${tilt.gx}% ${tilt.gy}%, rgba(124,240,244,0.22), transparent 62%)`,
+              }}
+            />
+
+            {/* Đường sáng viền trên mặt kính */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#9EF4F7]/80 to-transparent"
+            />
+
+            <div className="relative z-10 p-6 sm:p-9">
+              {mode !== "verify" ? (
+                <>
+                  {/* Thanh chuyển chế độ Đăng nhập / Đăng ký dạng kính lỏng */}
+                  <div className="mb-6 flex items-center justify-between gap-3">
+                    <div className="grid grid-cols-2 w-full rounded-2xl bg-[#05162B]/45 p-1 border border-white/15">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode("login");
+                          setError(null);
+                          setInfo(null);
+                          setFieldErrors({});
+                        }}
+                        className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                          mode === "login"
+                            ? "bg-gradient-to-r from-[#4DC0C4] to-[#2FA0A7] text-white shadow-md shadow-[#4DC0C4]/30"
+                            : "text-white/65 hover:text-white"
+                        }`}
+                      >
+                        Đăng nhập
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode("register");
+                          setError(null);
+                          setInfo(null);
+                          setFieldErrors({});
+                        }}
+                        className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                          mode === "register"
+                            ? "bg-gradient-to-r from-[#4DC0C4] to-[#2FA0A7] text-white shadow-md shadow-[#4DC0C4]/30"
+                            : "text-white/65 hover:text-white"
+                        }`}
+                      >
+                        Đăng ký tài khoản
+                      </button>
+                    </div>
+                  </div>
+
+                  {error && (
+                    <div className="mb-4 rounded-2xl bg-rose-500/20 border border-rose-300/40 backdrop-blur-md px-4 py-3 text-xs sm:text-sm text-rose-100 flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 text-rose-300" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+
+                  {mode === "login" ? (
+                    <form
+                      onSubmit={handleLogin}
+                      noValidate
+                      className="space-y-4"
+                    >
+                      <div className="mb-2">
+                        <h2 className="text-xl font-extrabold text-white">
+                          Chào mừng trở lại
+                        </h2>
+                        <p className="text-xs text-white/65 mt-0.5">
+                          Đăng nhập bằng tài khoản An Viet Media của bạn
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-white/85 mb-1.5">
+                          Email *
+                        </label>
+                        <div className="relative">
+                          <Mail
+                            className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
+                              fieldErrors.email
+                                ? "text-rose-300"
+                                : "text-[#6CE8EC]"
+                            }`}
+                          />
+                          <input
+                            ref={(el) => {
+                              fieldRefs.current.email = el;
+                            }}
+                            type="email"
+                            value={email}
+                            onChange={(e) => {
+                              setEmail(e.target.value);
+                              clearFieldError("email");
+                            }}
+                            placeholder="email@anvietmedia.vn"
+                            aria-invalid={Boolean(fieldErrors.email)}
+                            className={inputClass("email", "pl-10 pr-4")}
+                          />
+                        </div>
+                        {renderFieldError("email")}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-white/85 mb-1.5">
+                          Mật khẩu *
+                        </label>
+                        <div className="relative">
+                          <Lock
+                            className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
+                              fieldErrors.password
+                                ? "text-rose-300"
+                                : "text-[#6CE8EC]"
+                            }`}
+                          />
+                          <input
+                            ref={(el) => {
+                              fieldRefs.current.password = el;
+                            }}
+                            type={showPassword ? "text" : "password"}
+                            value={password}
+                            onChange={(e) => {
+                              setPassword(e.target.value);
+                              clearFieldError("password");
+                            }}
+                            placeholder="••••••••"
+                            aria-invalid={Boolean(fieldErrors.password)}
+                            className={inputClass("password", "pl-10 pr-10")}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((v) => !v)}
+                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-white/55 hover:text-white transition cursor-pointer"
+                            tabIndex={-1}
+                          >
+                            {showPassword ? (
+                              <EyeOff className="w-4 h-4" />
+                            ) : (
+                              <Eye className="w-4 h-4" />
+                            )}
+                          </button>
+                        </div>
+                        {renderFieldError("password")}
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="btn-water-shimmer mt-2 w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#4DC0C4] via-[#34B1B7] to-[#238E9A] hover:brightness-110 text-white font-extrabold text-sm shadow-lg shadow-[#4DC0C4]/30 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                      >
+                        <span>
+                          {loading ? "Đang đăng nhập..." : "Đăng nhập ngay"}
+                        </span>
+                        {!loading && <ArrowRight className="w-4 h-4" />}
+                      </button>
+                    </form>
+                  ) : (
+                    <form
+                      onSubmit={handleRegister}
+                      noValidate
+                      className="space-y-3.5"
+                    >
+                      <div className="mb-1">
+                        <h2 className="text-xl font-extrabold text-white">
+                          Tạo tài khoản mới
+                        </h2>
+                        <p className="text-xs text-white/65 mt-0.5">
+                          Tham gia mạng xã hội nội bộ An Viet Media
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-bold text-white/85 mb-1">
+                            Họ và tên *
+                          </label>
+                          <input
+                            ref={(el) => {
+                              fieldRefs.current.fullName = el;
+                            }}
+                            type="text"
+                            value={fullName}
+                            onChange={(e) => {
+                              setFullName(e.target.value);
+                              clearFieldError("fullName");
+                            }}
+                            placeholder="Nguyễn Văn A"
+                            aria-invalid={Boolean(fieldErrors.fullName)}
+                            className={inputClass("fullName", "px-3.5")}
+                          />
+                          {renderFieldError("fullName")}
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-white/85 mb-1">
+                            Ngày sinh *
+                          </label>
+                          <input
+                            ref={(el) => {
+                              fieldRefs.current.birthday = el;
+                            }}
+                            type="date"
+                            value={birthday}
+                            onChange={(e) => {
+                              setBirthday(e.target.value);
+                              clearFieldError("birthday");
+                            }}
+                            aria-invalid={Boolean(fieldErrors.birthday)}
+                            className={inputClass("birthday", "px-3.5")}
+                          />
+                          {renderFieldError("birthday")}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-bold text-white/85 mb-1">
+                            Email *
+                          </label>
+                          <input
+                            ref={(el) => {
+                              fieldRefs.current.email = el;
+                            }}
+                            type="email"
+                            value={email}
+                            onChange={(e) => {
+                              setEmail(e.target.value);
+                              clearFieldError("email");
+                            }}
+                            placeholder="tenban@gmail.com"
+                            aria-invalid={Boolean(fieldErrors.email)}
+                            className={inputClass("email", "px-3.5")}
+                          />
+                          {renderFieldError("email")}
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-white/85 mb-1">
+                            Mật khẩu *
+                          </label>
+                          <div className="relative">
+                            <input
+                              ref={(el) => {
+                                fieldRefs.current.password = el;
+                              }}
+                              type={showPassword ? "text" : "password"}
+                              value={password}
+                              onChange={(e) => {
+                                setPassword(e.target.value);
+                                clearFieldError("password");
+                              }}
+                              placeholder="••••••••"
+                              aria-invalid={Boolean(fieldErrors.password)}
+                              className={inputClass(
+                                "password",
+                                "pl-3.5 pr-10"
+                              )}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword((v) => !v)}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-white/55 hover:text-white cursor-pointer"
+                              tabIndex={-1}
+                            >
+                              {showPassword ? (
+                                <EyeOff className="w-4 h-4" />
+                              ) : (
+                                <Eye className="w-4 h-4" />
+                              )}
+                            </button>
+                          </div>
+                          {renderFieldError("password")}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-white/85 mb-1">
+                          Vai trò *
+                        </label>
+                        <input
+                          ref={(el) => {
+                            fieldRefs.current.jobTitle = el;
+                          }}
+                          type="text"
+                          value={jobTitle}
+                          onChange={(e) => {
+                            setJobTitle(e.target.value);
+                            clearFieldError("jobTitle");
+                          }}
+                          placeholder="Editor, Cameraman, Designer, Content..."
+                          aria-invalid={Boolean(fieldErrors.jobTitle)}
+                          className={inputClass("jobTitle", "px-3.5")}
+                        />
+                        {renderFieldError("jobTitle")}
+                      </div>
+
+                      {requireInviteCode && (
+                        <div>
+                          <label className="block text-xs font-bold text-white/85 mb-1">
+                            Mã mời nội bộ *
+                          </label>
+                          <input
+                            ref={(el) => {
+                              fieldRefs.current.inviteCode = el;
+                            }}
+                            type="text"
+                            value={inviteCode}
+                            onChange={(e) => {
+                              setInviteCode(e.target.value);
+                              clearFieldError("inviteCode");
+                            }}
+                            placeholder="Nhập mã mời"
+                            aria-invalid={Boolean(fieldErrors.inviteCode)}
+                            className={inputClass(
+                              "inviteCode",
+                              "px-3.5 font-semibold"
+                            )}
+                          />
+                          {renderFieldError("inviteCode")}
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="btn-water-shimmer mt-1 w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#4DC0C4] via-[#34B1B7] to-[#238E9A] hover:brightness-110 text-white font-extrabold text-sm shadow-lg shadow-[#4DC0C4]/30 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                      >
+                        <UserPlus className="w-4 h-4" />
+                        <span>
+                          {loading
+                            ? "Đang gửi mã kích hoạt..."
+                            : "Đăng ký tài khoản"}
+                        </span>
+                      </button>
+                    </form>
+                  )}
+                </>
+              ) : (
+                <div className="space-y-5">
                   <button
                     type="button"
                     onClick={() => {
@@ -374,384 +787,105 @@ export function AuthScreen() {
                       setInfo(null);
                       setFieldErrors({});
                     }}
-                    className={`px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
-                      mode === "login"
-                        ? "bg-[#4DC0C4] text-white shadow-sm"
-                        : "text-[#102848]/70 hover:text-[#102848]"
-                    }`}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-white/70 hover:text-white cursor-pointer"
                   >
-                    Đăng nhập
+                    <ArrowLeft className="w-4 h-4" /> Quay lại đăng nhập
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode("register");
-                      setError(null);
-                      setInfo(null);
-                      setFieldErrors({});
-                    }}
-                    className={`px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
-                      mode === "register"
-                        ? "bg-[#4DC0C4] text-white shadow-sm"
-                        : "text-[#102848]/70 hover:text-[#102848]"
-                    }`}
-                  >
-                    Đăng ký tài khoản
-                  </button>
-                </div>
-              </div>
-
-              {error && (
-                <div className="mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              {mode === "login" ? (
-                <form onSubmit={handleLogin} noValidate className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#102848]/80 mb-1.5">
-                      Email *
-                    </label>
-                    <div className="relative">
-                      <Mail
-                        className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
-                          fieldErrors.email ? "text-red-500" : "text-[#4DC0C4]"
-                        }`}
-                      />
-                      <input
-                        ref={(el) => {
-                          fieldRefs.current.email = el;
-                        }}
-                        type="email"
-                        value={email}
-                        onChange={(e) => {
-                          setEmail(e.target.value);
-                          clearFieldError("email");
-                        }}
-                        placeholder="email@anvietmedia.vn"
-                        aria-invalid={Boolean(fieldErrors.email)}
-                        className={inputClass("email", "pl-10 pr-4")}
-                      />
-                    </div>
-                    {renderFieldError("email")}
-                  </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#102848]/80 mb-1.5">
-                      Mật khẩu *
-                    </label>
-                    <div className="relative">
-                      <Lock
-                        className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
-                          fieldErrors.password
-                            ? "text-red-500"
-                            : "text-[#4DC0C4]"
-                        }`}
-                      />
-                      <input
-                        ref={(el) => {
-                          fieldRefs.current.password = el;
-                        }}
-                        type={showPassword ? "text" : "password"}
-                        value={password}
-                        onChange={(e) => {
-                          setPassword(e.target.value);
-                          clearFieldError("password");
-                        }}
-                        placeholder="••••••••"
-                        aria-invalid={Boolean(fieldErrors.password)}
-                        className={inputClass("password", "pl-10 pr-10")}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#102848]/45 hover:text-[#102848] cursor-pointer"
-                        tabIndex={-1}
-                      >
-                        {showPassword ? (
-                          <EyeOff className="w-4 h-4" />
-                        ) : (
-                          <Eye className="w-4 h-4" />
-                        )}
-                      </button>
+                    <div className="w-12 h-12 rounded-2xl bg-[#4DC0C4]/25 border border-[#6CE8EC]/40 flex items-center justify-center mb-3">
+                      <KeyRound className="w-6 h-6 text-[#8AF3F7]" />
                     </div>
-                    {renderFieldError("password")}
+                    <h2 className="text-xl font-extrabold text-white">
+                      Nhập mã kích hoạt
+                    </h2>
+                    <p className="text-xs sm:text-sm text-white/75 mt-1">
+                      Nhập mã 6 chữ số đã gửi về{" "}
+                      <b className="text-[#8AF3F7]">{pendingEmail}</b>
+                    </p>
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full py-3 rounded-xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white font-bold text-sm shadow-md shadow-[#4DC0C4]/25 transition cursor-pointer disabled:opacity-60"
-                  >
-                    {loading ? "Đang đăng nhập..." : "Đăng nhập"}
-                  </button>
-                </form>
-              ) : (
-                <form
-                  onSubmit={handleRegister}
-                  noValidate
-                  className="space-y-3.5"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-[#102848]/80 mb-1">
-                        Họ và tên *
-                      </label>
-                      <input
-                        ref={(el) => {
-                          fieldRefs.current.fullName = el;
-                        }}
-                        type="text"
-                        value={fullName}
-                        onChange={(e) => {
-                          setFullName(e.target.value);
-                          clearFieldError("fullName");
-                        }}
-                        placeholder="Nguyễn Văn A"
-                        aria-invalid={Boolean(fieldErrors.fullName)}
-                        className={inputClass("fullName", "px-3.5")}
-                      />
-                      {renderFieldError("fullName")}
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-[#102848]/80 mb-1">
-                        Ngày sinh *
-                      </label>
-                      <input
-                        ref={(el) => {
-                          fieldRefs.current.birthday = el;
-                        }}
-                        type="date"
-                        value={birthday}
-                        onChange={(e) => {
-                          setBirthday(e.target.value);
-                          clearFieldError("birthday");
-                        }}
-                        aria-invalid={Boolean(fieldErrors.birthday)}
-                        className={inputClass("birthday", "px-3.5")}
-                      />
-                      {renderFieldError("birthday")}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-[#102848]/80 mb-1">
-                        Email *
-                      </label>
-                      <input
-                        ref={(el) => {
-                          fieldRefs.current.email = el;
-                        }}
-                        type="email"
-                        value={email}
-                        onChange={(e) => {
-                          setEmail(e.target.value);
-                          clearFieldError("email");
-                        }}
-                        placeholder="tenban@gmail.com"
-                        aria-invalid={Boolean(fieldErrors.email)}
-                        className={inputClass("email", "px-3.5")}
-                      />
-                      {renderFieldError("email")}
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-[#102848]/80 mb-1">
-                        Mật khẩu *
-                      </label>
-                      <div className="relative">
-                        <input
-                          ref={(el) => {
-                            fieldRefs.current.password = el;
-                          }}
-                          type={showPassword ? "text" : "password"}
-                          value={password}
-                          onChange={(e) => {
-                            setPassword(e.target.value);
-                            clearFieldError("password");
-                          }}
-                          placeholder="••••••••"
-                          aria-invalid={Boolean(fieldErrors.password)}
-                          className={inputClass("password", "pl-3.5 pr-10")}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((v) => !v)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#102848]/45 hover:text-[#102848] cursor-pointer"
-                          tabIndex={-1}
+                  {info && (
+                    <div className="rounded-2xl bg-[#4DC0C4]/20 border border-[#6CE8EC]/40 px-4 py-3 text-xs sm:text-sm text-white space-y-2">
+                      <div>{info}</div>
+                      {!sentToRealEmail && outboxPreviewUrl && (
+                        <a
+                          href={outboxPreviewUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#102848] bg-[#F4D03F] px-3 py-1.5 rounded-xl hover:bg-[#fae06b] transition"
                         >
-                          {showPassword ? (
-                            <EyeOff className="w-4 h-4" />
-                          ) : (
-                            <Eye className="w-4 h-4" />
-                          )}
-                        </button>
-                      </div>
-                      {renderFieldError("password")}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-[#102848]/80 mb-1">
-                      Vai trò *
-                    </label>
-                    <input
-                      ref={(el) => {
-                        fieldRefs.current.jobTitle = el;
-                      }}
-                      type="text"
-                      value={jobTitle}
-                      onChange={(e) => {
-                        setJobTitle(e.target.value);
-                        clearFieldError("jobTitle");
-                      }}
-                      placeholder="Editor, Cameraman, Designer, Content..."
-                      aria-invalid={Boolean(fieldErrors.jobTitle)}
-                      className={inputClass("jobTitle", "px-3.5")}
-                    />
-                    {renderFieldError("jobTitle")}
-                  </div>
-
-                  {requireInviteCode && (
-                    <div>
-                      <label className="block text-xs font-semibold text-[#102848]/80 mb-1">
-                        Mã mời nội bộ *
-                      </label>
-                      <input
-                        ref={(el) => {
-                          fieldRefs.current.inviteCode = el;
-                        }}
-                        type="text"
-                        value={inviteCode}
-                        onChange={(e) => {
-                          setInviteCode(e.target.value);
-                          clearFieldError("inviteCode");
-                        }}
-                        placeholder="Nhập mã mời"
-                        aria-invalid={Boolean(fieldErrors.inviteCode)}
-                        className={inputClass(
-                          "inviteCode",
-                          "px-3.5 font-semibold"
-                        )}
-                      />
-                      {renderFieldError("inviteCode")}
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          Mở thư kích hoạt
+                        </a>
+                      )}
                     </div>
                   )}
 
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full py-3 rounded-xl bg-[#102848] hover:bg-[#1A3B66] text-white font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                  {error && (
+                    <div className="rounded-2xl bg-rose-500/20 border border-rose-300/40 px-4 py-3 text-sm text-rose-100 flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 text-rose-300" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={handleVerify}
+                    noValidate
+                    className="space-y-5"
                   >
-                    <UserPlus className="w-4 h-4" />
-                    {loading ? "Đang gửi mã kích hoạt..." : "Đăng ký tài khoản"}
-                  </button>
-                </form>
-              )}
-            </>
-          ) : (
-            <div className="space-y-5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("login");
-                  setError(null);
-                  setInfo(null);
-                  setFieldErrors({});
-                }}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#102848]/65 hover:text-[#102848] cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" /> Quay lại
-              </button>
+                    <div className="flex items-center justify-between gap-2 max-w-sm">
+                      {otpDigits.map((digit, idx) => (
+                        <input
+                          key={idx}
+                          ref={(el) => {
+                            otpRefs.current[idx] = el;
+                          }}
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={digit}
+                          onChange={(e) => handleOtpChange(idx, e.target.value)}
+                          onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                          className={`w-12 h-14 text-center text-2xl font-extrabold text-white rounded-2xl border-2 transition focus:outline-none ${
+                            error && !digit
+                              ? "border-rose-400 bg-rose-950/40 focus:border-rose-300"
+                              : "border-white/20 bg-[#05162B]/55 focus:border-[#5DE2E7] focus:bg-[#061E3B]/80 focus:ring-2 focus:ring-[#4DC0C4]/35"
+                          }`}
+                        />
+                      ))}
+                    </div>
 
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-[#E6F7F8] flex items-center justify-center mb-3">
-                  <KeyRound className="w-6 h-6 text-[#4DC0C4]" />
-                </div>
-                <h2 className="text-xl font-extrabold text-[#102848]">
-                  Nhập mã kích hoạt
-                </h2>
-                <p className="text-xs sm:text-sm text-[#102848]/70 mt-1">
-                  Nhập mã 6 chữ số đã gửi về{" "}
-                  <b className="text-[#102848]">{pendingEmail}</b>
-                </p>
-              </div>
-
-              {info && (
-                <div className="rounded-xl bg-[#E6F7F8] border border-[#4DC0C4]/50 px-4 py-3 text-xs sm:text-sm text-[#102848] space-y-2">
-                  <div>{info}</div>
-                  {!sentToRealEmail && outboxPreviewUrl && (
-                    <a
-                      href={outboxPreviewUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#102848] bg-white px-3 py-1.5 rounded-lg border border-[#4DC0C4] hover:bg-[#4DC0C4] hover:text-white transition"
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="btn-water-shimmer w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#4DC0C4] via-[#34B1B7] to-[#238E9A] hover:brightness-110 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#4DC0C4]/30 transition cursor-pointer disabled:opacity-50"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      Mở thư kích hoạt
-                    </a>
-                  )}
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>
+                        {loading ? "Đang xác thực..." : "Kích hoạt tài khoản"}
+                      </span>
+                    </button>
+                  </form>
+
+                  <div className="flex items-center justify-between text-xs text-white/70 pt-3 border-t border-white/15">
+                    <span>Chưa nhận được mã?</span>
+                    <button
+                      type="button"
+                      disabled={resendCooldown > 0 || loading}
+                      onClick={handleResend}
+                      className="inline-flex items-center gap-1.5 font-bold text-[#7CF0F4] hover:underline disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      {resendCooldown > 0
+                        ? `Gửi lại (${resendCooldown}s)`
+                        : "Gửi lại mã"}
+                    </button>
+                  </div>
                 </div>
               )}
-
-              {error && (
-                <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleVerify} noValidate className="space-y-5">
-                <div className="flex items-center justify-between gap-2 max-w-sm">
-                  {otpDigits.map((digit, idx) => (
-                    <input
-                      key={idx}
-                      ref={(el) => {
-                        otpRefs.current[idx] = el;
-                      }}
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      value={digit}
-                      onChange={(e) => handleOtpChange(idx, e.target.value)}
-                      onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      className={`w-12 h-14 text-center text-2xl font-extrabold text-[#102848] rounded-2xl border-2 transition focus:outline-none ${
-                        error && !digit
-                          ? "border-red-400 bg-red-50/40 focus:border-red-500"
-                          : "border-[#DFF0F1] bg-[#F9FDFD] focus:border-[#4DC0C4] focus:bg-white"
-                      }`}
-                    />
-                  ))}
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-3 rounded-xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-[#4DC0C4]/25 transition cursor-pointer disabled:opacity-50"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  {loading ? "Đang xác thực..." : "Kích hoạt tài khoản"}
-                </button>
-              </form>
-
-              <div className="flex items-center justify-between text-xs text-[#102848]/65 pt-2 border-t border-[#EFF8F8]">
-                <span>Chưa nhận được mã?</span>
-                <button
-                  type="button"
-                  disabled={resendCooldown > 0 || loading}
-                  onClick={handleResend}
-                  className="inline-flex items-center gap-1.5 font-bold text-[#36A6AA] hover:underline disabled:opacity-50 cursor-pointer"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  {resendCooldown > 0
-                    ? `Gửi lại (${resendCooldown}s)`
-                    : "Gửi lại mã"}
-                </button>
-              </div>
             </div>
-          )}
+          </div>
         </div>
       </div>
     </div>
