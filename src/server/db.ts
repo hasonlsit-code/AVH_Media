@@ -285,6 +285,26 @@ const SCHEMA_STATEMENTS = [
     updated_at TEXT NOT NULL,
     PRIMARY KEY (user_id, play_date)
   )`,
+  `CREATE TABLE IF NOT EXISTS oracle_profiles (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    chronotype TEXT NOT NULL DEFAULT '',
+    work_style TEXT NOT NULL DEFAULT '',
+    core_priority TEXT NOT NULL DEFAULT '',
+    energy_trait TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS oracle_daily_sessions (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    fortune_date TEXT NOT NULL,
+    questions_json TEXT NOT NULL DEFAULT '[]',
+    answers_json TEXT NOT NULL DEFAULT '[]',
+    fortune_json TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, fortune_date)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_oracle_daily_user ON oracle_daily_sessions(user_id, fortune_date DESC)`,
   `CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

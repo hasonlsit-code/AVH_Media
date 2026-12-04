@@ -139,11 +139,42 @@ export interface AppNotification {
   createdAt: string;
 }
 
+export interface OracleProfile {
+  userId: string;
+  chronotype: string;
+  workStyle: string;
+  corePriority: string;
+  energyTrait: string;
+  updatedAt: string;
+}
+
+export interface OracleQuestion {
+  id: string;
+  pillar: string;
+  question: string;
+  options: string[];
+}
+
+export interface DailyFortune {
+  hexagramNumber: number;
+  hexagramName: string;
+  luckTier: string;
+  poem: string;
+  researchInsight: string;
+  workFortune: string;
+  connectionFortune: string;
+  luckyScore: number;
+  goldenHour: string;
+  luckyColor: string;
+  microAction: string;
+}
+
 export type NavTab =
   | "feed"
   | "gallery"
   | "chat"
   | "ai"
+  | "oracle"
   | "games"
   | "birthdays"
   | "members"

@@ -10,6 +10,7 @@ import { FeedView } from "@/components/FeedView";
 import { GalleryView } from "@/components/GalleryView";
 import { ChatView } from "@/components/ChatView";
 import { AiCompanionView } from "@/components/AiCompanionView";
+import { DailyOracleView } from "@/components/DailyOracleView";
 import { GamesView } from "@/components/GamesView";
 import { BirthdaysView } from "@/components/BirthdaysView";
 import { MembersView } from "@/components/MembersView";
@@ -21,10 +22,12 @@ import { QuickChatLauncher } from "@/components/QuickChatLauncher";
 import { ContactAdminModal } from "@/components/ContactAdminModal";
 import { MusicPlaylistWidget } from "@/components/MusicPlaylistWidget";
 import { ChickenBotMascot } from "@/components/ChickenBotMascot";
+import { MorningGreetingModal } from "@/components/MorningGreetingModal";
 import {
   Bell,
   Cake,
   ChevronDown,
+  Compass,
   Gamepad2,
   Hash,
   Headphones,
@@ -40,6 +43,7 @@ import {
   Shield,
   SkipForward,
   Sparkles,
+  Sun,
   User,
   UserCog,
   Users,
@@ -59,6 +63,12 @@ const BASE_NAV_ITEMS: NavItem[] = [
     label: "Trò chuyện với AI",
     mobileLabel: "Trợ lý AI",
     icon: Sparkles,
+  },
+  {
+    id: "oracle",
+    label: "Bói quẻ mỗi ngày",
+    mobileLabel: "Bói quẻ",
+    icon: Compass,
   },
   { id: "games", label: "Trò chơi", mobileLabel: "Game", icon: Gamepad2 },
   { id: "birthdays", label: "Sinh nhật", icon: Cake },
@@ -108,6 +118,7 @@ export function AppShell() {
 
   const [showNotifs, setShowNotifs] = useState(false);
   const [showMusicPopover, setShowMusicPopover] = useState(false);
+  const [showMorningModal, setShowMorningModal] = useState(false);
   const [showQuickChat, setShowQuickChat] = useState(false);
   const [showContactAdmin, setShowContactAdmin] = useState(false);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
@@ -282,8 +293,24 @@ export function AppShell() {
             </button>
           </nav>
 
-          {/* Góc Phải: Nút Nhạc Playlist + Messenger/Nhóm + Thông báo + Avatar Dropdown */}
+          {/* Góc Phải: Chào ngày mới + Nhạc Playlist + Messenger/Nhóm + Thông báo + Avatar Dropdown */}
           <div className="col-span-6 lg:col-span-3 flex items-center justify-end gap-2 shrink-0">
+            {/* Nút Chào ngày mới & Năng suất */}
+            <button
+              type="button"
+              onClick={() => {
+                setShowNotifs(false);
+                setShowQuickChat(false);
+                setShowMusicPopover(false);
+                setShowAccountMenu(false);
+                setShowMorningModal(true);
+              }}
+              title="Chào ngày mới & Mục tiêu năng suất"
+              className="hidden sm:flex w-10 h-10 rounded-full bg-[#FFF8DB] hover:bg-[#F4D03F]/45 text-amber-600 items-center justify-center transition cursor-pointer"
+            >
+              <Sun className="w-5 h-5" />
+            </button>
+
             {/* Nút Playlist Nhạc góc phải (mọi màn hình & mọi tab, kể cả Admin) */}
             <div ref={musicPopoverRef} className="relative">
               <button
@@ -832,6 +859,11 @@ export function AppShell() {
 
             {activeTab === "feed" && <FeedView />}
             {activeTab === "ai" && <AiCompanionView />}
+            {activeTab === "oracle" && (
+              <DailyOracleView
+                onOpenMorningPopup={() => setShowMorningModal(true)}
+              />
+            )}
             {activeTab === "games" && <GamesView />}
             {activeTab === "gallery" && <GalleryView />}
             {activeTab === "chat" && <ChatView />}
@@ -1080,6 +1112,12 @@ export function AppShell() {
         open={settingsModal.open}
         initialSection={settingsModal.section}
         onClose={() => setSettingsModal((s) => ({ ...s, open: false }))}
+      />
+
+      {/* Popup Chào Ngày Mới & Thúc Đẩy Năng Suất (tự mở 1 lần/ngày + mở thủ công) */}
+      <MorningGreetingModal
+        forceOpen={showMorningModal}
+        onCloseForce={() => setShowMorningModal(false)}
       />
     </div>
   );

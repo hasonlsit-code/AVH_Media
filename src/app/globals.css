@@ -287,3 +287,41 @@ body {
 .btn-water-shimmer:hover::after {
   animation: shimmerSlide 0.85s ease-in-out;
 }
+
+@keyframes oracleShake {
+  0%, 100% {
+    transform: rotate(0deg) translateY(0px);
+  }
+  15% {
+    transform: rotate(-11deg) translateY(-6px);
+  }
+  30% {
+    transform: rotate(10deg) translateY(-2px);
+  }
+  45% {
+    transform: rotate(-9deg) translateY(-7px);
+  }
+  60% {
+    transform: rotate(8deg) translateY(-3px);
+  }
+  75% {
+    transform: rotate(-5deg) translateY(-4px);
+  }
+}
+
+.animate-oracle-shake {
+  animation: oracleShake 0.65s ease-in-out infinite;
+}
+
+@keyframes sunSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-sun-spin {
+  animation: sunSpinSlow 28s linear infinite;
+}
