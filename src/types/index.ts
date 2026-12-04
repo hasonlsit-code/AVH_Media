@@ -169,12 +169,34 @@ export interface DailyFortune {
   microAction: string;
 }
 
+export interface TalismanScrollData {
+  scrollTitle: string;
+  luckRank: string;
+  hexagramLines: Array<0 | 1>; // 6 hào âm (0) / dương (1)
+  coins: Array<"Ngửa" | "Sấp">; // 3 đồng xu cổ
+  wishFocus: string;
+  poem: string;
+  masterVerdict: string;
+  timeHint: string;
+  sealText: string;
+}
+
+export interface SeerMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  waitLine?: string | null;
+  talisman?: TalismanScrollData | null;
+  createdAt: string;
+}
+
 export type NavTab =
   | "feed"
   | "gallery"
   | "chat"
   | "ai"
   | "oracle"
+  | "seer"
   | "games"
   | "birthdays"
   | "members"

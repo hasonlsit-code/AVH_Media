@@ -11,6 +11,7 @@ import { GalleryView } from "@/components/GalleryView";
 import { ChatView } from "@/components/ChatView";
 import { AiCompanionView } from "@/components/AiCompanionView";
 import { DailyOracleView } from "@/components/DailyOracleView";
+import { FortuneTellerChatView } from "@/components/FortuneTellerChatView";
 import { GamesView } from "@/components/GamesView";
 import { BirthdaysView } from "@/components/BirthdaysView";
 import { MembersView } from "@/components/MembersView";
@@ -39,6 +40,7 @@ import {
   Pause,
   Pin,
   Play,
+  ScrollText,
   Search,
   Shield,
   SkipForward,
@@ -53,6 +55,7 @@ interface NavItem {
   id: NavTab;
   label: string;
   mobileLabel?: string;
+  hideOnMobileBar?: boolean;
   icon: React.ComponentType<{ className?: string }>;
 }
 
@@ -69,6 +72,13 @@ const BASE_NAV_ITEMS: NavItem[] = [
     label: "Bói quẻ mỗi ngày",
     mobileLabel: "Bói quẻ",
     icon: Compass,
+  },
+  {
+    id: "seer",
+    label: "Nói chuyện với Thầy Bói",
+    mobileLabel: "Thầy Bói",
+    hideOnMobileBar: true,
+    icon: ScrollText,
   },
   { id: "games", label: "Trò chơi", mobileLabel: "Game", icon: Gamepad2 },
   { id: "birthdays", label: "Sinh nhật", icon: Cake },
@@ -864,6 +874,7 @@ export function AppShell() {
                 onOpenMorningPopup={() => setShowMorningModal(true)}
               />
             )}
+            {activeTab === "seer" && <FortuneTellerChatView />}
             {activeTab === "games" && <GamesView />}
             {activeTab === "gallery" && <GalleryView />}
             {activeTab === "chat" && <ChatView />}
@@ -1068,23 +1079,27 @@ export function AppShell() {
 
       {/* ================= MOBILE BOTTOM TAB BAR ================= */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#DFF0F1] px-2 py-1.5 flex items-center justify-around">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-bold transition cursor-pointer ${
-                active ? "text-[#4DC0C4]" : "text-[#102848]/60"
-              }`}
-            >
-              <Icon className="w-5 h-5" />
-              <span>{item.mobileLabel || item.label}</span>
-            </button>
-          );
-        })}
+        {navItems
+          .filter((item) => !item.hideOnMobileBar)
+          .map((item) => {
+            const Icon = item.icon;
+            const active =
+              activeTab === item.id ||
+              (item.id === "oracle" && activeTab === "seer");
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-bold transition cursor-pointer ${
+                  active ? "text-[#4DC0C4]" : "text-[#102848]/60"
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                <span>{item.mobileLabel || item.label}</span>
+              </button>
+            );
+          })}
       </nav>
 
       {/* Popover chọn thành viên Tạo nhóm / Chat riêng (mở từ nút Messenger góc trên phải) */}

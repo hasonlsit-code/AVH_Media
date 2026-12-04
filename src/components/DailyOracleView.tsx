@@ -17,6 +17,7 @@ import {
   History,
   Palette,
   RefreshCw,
+  ScrollText,
   Sparkles,
   Sun,
   UserCheck,
@@ -77,7 +78,7 @@ export function DailyOracleView({
 }: {
   onOpenMorningPopup?: () => void;
 }) {
-  const { currentUser } = useApp();
+  const { currentUser, setActiveTab } = useApp();
   const { toast } = useUi();
 
   const [loading, setLoading] = useState(true);
@@ -223,7 +224,27 @@ export function DailyOracleView({
     questions.every((_, idx) => Boolean(selectedAnswers[idx]));
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
+    <div className="max-w-4xl mx-auto space-y-4">
+      {/* Thanh chuyển đổi nhanh: Bói Quẻ Mỗi Ngày <-> Nói Chuyện Với Thầy Bói */}
+      <div className="bg-white rounded-2xl border border-[#DFF0F1] p-1.5 flex items-center gap-1.5 shadow-2xs">
+        <button
+          type="button"
+          onClick={() => setActiveTab("oracle")}
+          className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-gradient-to-r from-[#102848] to-[#277D8A] text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer"
+        >
+          <Compass className="w-4 h-4 text-[#F4D03F]" />
+          <span>Bói Quẻ Mỗi Ngày (1 quẻ)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("seer")}
+          className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-[#102848]/75 hover:bg-[#F4FAFA] hover:text-[#102848] text-xs sm:text-sm font-extrabold transition cursor-pointer"
+        >
+          <ScrollText className="w-4 h-4 text-[#B87A28]" />
+          <span>Nói Chuyện Với Thầy Bói (&lt;10 câu)</span>
+        </button>
+      </div>
+
       {/* Header Banner Bói Quẻ Mỗi Ngày */}
       <div className="bg-gradient-to-r from-[#102848] via-[#194560] to-[#277D8A] text-white rounded-3xl p-5 sm:p-6 shadow-md relative overflow-hidden">
         <div

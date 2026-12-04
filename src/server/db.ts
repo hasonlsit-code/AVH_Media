@@ -305,6 +305,17 @@ const SCHEMA_STATEMENTS = [
     PRIMARY KEY (user_id, fortune_date)
   )`,
   `CREATE INDEX IF NOT EXISTS idx_oracle_daily_user ON oracle_daily_sessions(user_id, fortune_date DESC)`,
+  `CREATE TABLE IF NOT EXISTS fortune_teller_messages (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    chat_date TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+    content TEXT NOT NULL,
+    wait_line TEXT,
+    talisman_json TEXT,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_fortune_teller_user_date ON fortune_teller_messages(user_id, chat_date, created_at ASC)`,
   `CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
