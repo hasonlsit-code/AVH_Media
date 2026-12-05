@@ -272,6 +272,8 @@ export function ChickenBotMascot() {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [configured, setConfigured] = useState(true);
   const [assistantName, setAssistantName] = useState("Gà Đồng Hành");
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [forceNewNext, setForceNewNext] = useState(false);
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -437,6 +439,8 @@ export function ChickenBotMascot() {
       const data = await res.json();
       setConfigured(Boolean(data.configured));
       if (data.assistantName) setAssistantName(data.assistantName);
+      setSessionId(data.activeSessionId || null);
+      setForceNewNext(Boolean(data.autoStartedNewSession));
       setMessages(data.messages || []);
       setHasLoaded(true);
     } finally {
@@ -556,7 +560,11 @@ export function ChickenBotMascot() {
       const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: content }),
+        body: JSON.stringify({
+          message: content,
+          sessionId,
+          newSession: forceNewNext || !sessionId,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -564,6 +572,11 @@ export function ChickenBotMascot() {
         setInput(content);
         toast(data.error || "Trợ lý AI không phản hồi.", "error");
         return;
+      }
+
+      if (data.session?.id) {
+        setSessionId(data.session.id);
+        setForceNewNext(false);
       }
 
       setMessages((prev) => [
@@ -583,17 +596,16 @@ export function ChickenBotMascot() {
   async function handleResetChat() {
     if (messages.length === 0) return;
     const ok = await confirm({
-      title: "Làm mới cuộc trò chuyện?",
-      message: "Lịch sử chat hiện tại với Gà Đồng Hành sẽ được xóa sạch.",
-      confirmText: "Làm mới",
-      tone: "danger",
+      title: "Bắt đầu phiên trò chuyện mới?",
+      message:
+        "Phiên hiện tại vẫn được lưu trong Lịch sử phiên ở mục Trợ lý AI để bạn xem lại bất kỳ lúc nào.",
+      confirmText: "Mở phiên mới",
     });
     if (!ok) return;
-    const res = await fetch("/api/ai/chat", { method: "DELETE" });
-    if (res.ok) {
-      setMessages([]);
-      toast("Đã bắt đầu cuộc trò chuyện mới!", "success");
-    }
+    setMessages([]);
+    setSessionId(null);
+    setForceNewNext(true);
+    toast("Đã mở phiên trò chuyện mới!", "success");
   }
 
   // Tính tọa độ Chatbox mở ngay phía trên chú gà

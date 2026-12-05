@@ -220,9 +220,20 @@ const SCHEMA_STATEMENTS = [
     expires_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_stories_created ON stories(created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS ai_chat_sessions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT 'Phiên trò chuyện mới',
+    session_date TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_ai_chat_sessions_user ON ai_chat_sessions(user_id, updated_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_ai_chat_sessions_date ON ai_chat_sessions(user_id, session_date DESC)`,
   `CREATE TABLE IF NOT EXISTS ai_chat_messages (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    session_id TEXT,
     role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
     content TEXT NOT NULL,
     interaction_id TEXT,
@@ -371,13 +382,25 @@ async function runInitialization(): Promise<void> {
     await rawRun(stmt);
   }
 
-  // Đảm bảo tương thích ngược với DB SQLite cũ chưa có cột last_seen_at
+  // Đảm bảo tương thích ngược với DB SQLite / Postgres cũ
   try {
     await rawRun(
       "ALTER TABLE users ADD COLUMN last_seen_at TEXT NOT NULL DEFAULT ''"
     );
   } catch {
     // Cột đã tồn tại
+  }
+  try {
+    await rawRun("ALTER TABLE ai_chat_messages ADD COLUMN session_id TEXT");
+  } catch {
+    // Cột đã tồn tại
+  }
+  try {
+    await rawRun(
+      "CREATE INDEX IF NOT EXISTS idx_ai_chat_messages_session ON ai_chat_messages(user_id, session_id, created_at ASC)"
+    );
+  } catch {
+    // Index đã tồn tại
   }
 
   // Khởi tạo DUY NHẤT 1 tài khoản Admin nếu chưa có Admin nào

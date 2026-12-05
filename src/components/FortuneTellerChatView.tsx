@@ -44,6 +44,33 @@ function getCountdownToVnMidnight(): string {
   ).padStart(2, "0")}`;
 }
 
+function formatSeerBubbleText(raw: string): string {
+  const t = (raw || "").trim();
+  if (
+    !t.startsWith("```") &&
+    !t.startsWith("{") &&
+    !/"reply"\s*:/.test(t)
+  ) {
+    return raw;
+  }
+  const cleaned = t
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  const m =
+    cleaned.match(
+      /"reply"\s*:\s*"([\s\S]*?)"\s*,\s*"(?:drawScroll|talisman|waitLine)"/
+    ) || cleaned.match(/"reply"\s*:\s*"([\s\S]*?)(?:"\s*\}|"\s*$|$)/);
+  if (m && m[1]) {
+    return m[1]
+      .replace(/\\n/g, "\n")
+      .replace(/\\"/g, '"')
+      .replace(/\\\\/g, "\\")
+      .trim();
+  }
+  return raw;
+}
+
 export function FortuneTellerChatView() {
   const { currentUser, setActiveTab } = useApp();
   const { toast } = useUi();
@@ -317,7 +344,7 @@ export function FortuneTellerChatView() {
                           : "bg-[#FFFDF8] text-[#2A160E] border border-[#DFC9A6] rounded-tl-sm"
                       }`}
                     >
-                      {msg.content}
+                      {isUser ? msg.content : formatSeerBubbleText(msg.content)}
                     </div>
 
                     {/* Ảnh Lá Xăm Giấy Dó được Thầy vẽ và gửi kèm */}

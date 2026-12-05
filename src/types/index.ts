@@ -190,6 +190,24 @@ export interface SeerMessage {
   createdAt: string;
 }
 
+export interface AiChatSession {
+  id: string;
+  title: string;
+  sessionDate: string; // YYYY-MM-DD (UTC+7)
+  messageCount: number;
+  preview: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiChatMessageItem {
+  id: string;
+  sessionId: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+}
+
 export type NavTab =
   | "feed"
   | "gallery"

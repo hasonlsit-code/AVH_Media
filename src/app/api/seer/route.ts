@@ -12,20 +12,160 @@ export const dynamic = "force-dynamic";
 // Yêu cầu: Mỗi ngày chỉ được hỏi < 10 câu => tối đa 9 câu / ngày
 const MAX_DAILY_QUESTIONS = 9;
 
-function extractJsonObject(raw: string): Record<string, unknown> | null {
+const SEER_RESPONSE_SCHEMA = {
+  type: "object",
+  properties: {
+    waitLine: {
+      type: "string",
+      description:
+        "Câu nhắn ngắn khi thầy chuẩn bị gieo xu vẽ giấy xăm (để chuỗi rỗng nếu drawScroll là false)",
+    },
+    reply: {
+      type: "string",
+      description:
+        "Lời luận giải sâu sắc và câu hỏi xoáy thẳng vào mong muốn thực sự của thí chủ, xưng thầy gọi con",
+    },
+    drawScroll: {
+      type: "boolean",
+      description:
+        "Đặt true khi cần gieo ba đồng xu họa lá xăm giấy dó, đặt false khi đang hỏi xoáy khơi mở tâm ý",
+    },
+    talisman: {
+      type: "object",
+      properties: {
+        scrollTitle: { type: "string" },
+        luckRank: { type: "string" },
+        hexagramLines: {
+          type: "array",
+          items: { type: "integer" },
+        },
+        coins: {
+          type: "array",
+          items: { type: "string" },
+        },
+        wishFocus: { type: "string" },
+        poem: { type: "string" },
+        masterVerdict: { type: "string" },
+        timeHint: { type: "string" },
+        sealText: { type: "string" },
+      },
+      required: [
+        "scrollTitle",
+        "luckRank",
+        "hexagramLines",
+        "coins",
+        "wishFocus",
+        "poem",
+        "masterVerdict",
+        "timeHint",
+        "sealText",
+      ],
+    },
+  },
+  required: ["waitLine", "reply", "drawScroll"],
+};
+
+function unescapeJsonText(str: string): string {
+  return str
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "")
+    .replace(/\\t/g, " ")
+    .replace(/\\"/g, '"')
+    .replace(/\\\\/g, "\\")
+    .trim();
+}
+
+function looksLikeJsonArtifact(raw: string): boolean {
+  const t = raw.trim();
+  if (!t) return false;
+  if (/^```(?:json)?/i.test(t)) return true;
+  if (t.startsWith("{") || t.startsWith("[")) return true;
+  if (/"(?:reply|waitLine|drawScroll|talisman)"\s*:/.test(t)) return true;
+  return false;
+}
+
+function parseOrSalvageSeerJson(raw: string): Record<string, unknown> | null {
   const cleaned = raw
-    .replace(/^```json\s*/i, "")
-    .replace(/^```\s*/i, "")
+    .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
+  if (!cleaned) return null;
+
   const start = cleaned.indexOf("{");
   const end = cleaned.lastIndexOf("}");
-  if (start === -1 || end === -1 || end <= start) return null;
-  try {
-    return JSON.parse(cleaned.slice(start, end + 1)) as Record<string, unknown>;
-  } catch {
+  if (start !== -1 && end > start) {
+    try {
+      return JSON.parse(cleaned.slice(start, end + 1)) as Record<string, unknown>;
+    } catch {
+      // Tiếp tục dùng bộ bóc tách an toàn nếu model lỡ gõ dấu " chưa escape hoặc cắt cụt JSON
+    }
+  }
+
+  if (!looksLikeJsonArtifact(raw)) {
     return null;
   }
+
+  const waitMatch = cleaned.match(
+    /"waitLine"\s*:\s*"([\s\S]*?)"\s*,\s*"(?:reply|drawScroll|talisman)"/
+  );
+  const replyBeforeNextKey = cleaned.match(
+    /"reply"\s*:\s*"([\s\S]*?)"\s*,\s*"(?:drawScroll|talisman|waitLine)"/
+  );
+  const replyAtEnd = !replyBeforeNextKey
+    ? cleaned.match(/"reply"\s*:\s*"([\s\S]*?)(?:"\s*\}|"\s*$|$)/)
+    : null;
+
+  const rawReply = replyBeforeNextKey?.[1] ?? replyAtEnd?.[1] ?? "";
+  const cleanReply = unescapeJsonText(
+    rawReply.replace(/"\s*,?\s*$/, "").replace(/\}\s*$/, "")
+  );
+  if (!cleanReply) {
+    return null;
+  }
+
+  const drawMatch = cleaned.match(/"drawScroll"\s*:\s*(true|false)/i);
+  const drawScroll = drawMatch ? drawMatch[1].toLowerCase() === "true" : false;
+
+  let talismanObj: Record<string, unknown> | null = null;
+  const talismanIdx = cleaned.search(/"talisman"\s*:\s*\{/);
+  if (talismanIdx !== -1) {
+    const sub = cleaned.slice(talismanIdx);
+    const bStart = sub.indexOf("{");
+    const bEnd = sub.lastIndexOf("}");
+    if (bStart !== -1 && bEnd > bStart) {
+      const candidate = sub.slice(bStart, bEnd + 1);
+      try {
+        talismanObj = JSON.parse(candidate) as Record<string, unknown>;
+      } catch {
+        const pick = (key: string) => {
+          const m = candidate.match(
+            new RegExp(`"${key}"\\s*:\\s*"([\\s\\S]*?)"(?=\\s*,\\s*"|\\s*\\})`)
+          );
+          return m ? unescapeJsonText(m[1]) : "";
+        };
+        const scrollTitle = pick("scrollTitle");
+        const masterVerdict = pick("masterVerdict");
+        if (scrollTitle || masterVerdict) {
+          talismanObj = {
+            scrollTitle,
+            luckRank: pick("luckRank") || "THƯỢNG CÁT",
+            wishFocus: pick("wishFocus"),
+            poem: pick("poem"),
+            masterVerdict,
+            timeHint: pick("timeHint"),
+            sealText: pick("sealText") || "HUYỀN CƠ ẤN",
+          };
+        }
+      }
+    }
+  }
+
+  return {
+    waitLine: waitMatch ? unescapeJsonText(waitMatch[1]) : "",
+    reply: cleanReply,
+    drawScroll,
+    talisman: talismanObj,
+  };
 }
 
 function buildSeerSystemPrompt({
@@ -50,7 +190,8 @@ function buildSeerSystemPrompt({
     `Đây là câu hỏi thứ ${usedCountAfterThis}/${MAX_DAILY_QUESTIONS} trong ngày của thí chủ.`,
     "",
     "NGHỆ THUẬT ĐỐI ĐÁP CỦA THẦY BÓI (BẮT BUỘC TUÂN THỦ):",
-    '- Xưng "thầy", gọi người hỏi là "con" hoặc "thí chủ". Giọng tự nhiên, huyền bí tinh tế (ví dụ: "Chà...", "Thầy bấm đốt ngón tay thấy...", "Nhìn qua lời con nói, bề ngoài thì hỏi vậy nhưng sâu trong tâm đang vướng một chữ...").',
+    '- Luôn xưng "thầy" (không xưng "ta" hay "tôi"), gọi người hỏi là "con" hoặc "thí chủ". Giọng tự nhiên, huyền bí tinh tế (ví dụ: "Chà...", "Thầy bấm đốt ngón tay thấy...", "Nhìn qua lời con nói, bề ngoài thì hỏi vậy nhưng sâu trong tâm đang vướng một chữ...").',
+    "- Trong câu văn nếu cần trích dẫn từ ngữ, hãy dùng dấu ngoặc kép cong “...” hoặc dấu nháy đơn '...' thay vì dấu \".",
     "- XOÁY SÂU VÀO MONG MUỐN THỰC SỰ: Đừng trả lời chung chung kiểu sách vở! Hãy đọc vị cảm xúc ẩn đằng sau câu hỏi (nỗi phân vân, khát khao được công nhận, mong cầu tài lộc, tình cảm hay sợ bước nhầm hướng), chỉ thẳng ra điều lòng họ thực sự mong mỏi rồi đặt 1 câu hỏi xoáy sâu sắc để họ giật mình mở lòng thêm.",
     "- Luôn giữ đạo đức tích cực: thấu hiểu, gỡ rối tâm tư, khích lệ hành động sáng suốt, tuyệt đối không hù dọa tai ương cực đoan hay mê tín độc hại.",
     "- KHÔNG viết code, không làm việc kỹ thuật ngoài vai thầy bói.",
@@ -157,7 +298,10 @@ function buildFallbackSeerResponse(
   };
 }
 
-function mapMessageRow(row: Record<string, unknown>): SeerMessage {
+function mapMessageRow(row: Record<string, unknown>): {
+  msg: SeerMessage;
+  healed: boolean;
+} {
   let talisman: TalismanScrollData | null = null;
   if (row.talisman_json) {
     try {
@@ -166,13 +310,37 @@ function mapMessageRow(row: Record<string, unknown>): SeerMessage {
       talisman = null;
     }
   }
+
+  const role = row.role === "user" ? "user" : "assistant";
+  let content = String(row.content || "");
+  let waitLine = row.wait_line ? String(row.wait_line) : null;
+  let healed = false;
+
+  // Tự động làm sạch các tin nhắn cũ từng bị lưu nhầm dạng chuỗi ```json {...}
+  if (role === "assistant" && looksLikeJsonArtifact(content)) {
+    const salvaged = parseOrSalvageSeerJson(content);
+    if (salvaged && typeof salvaged.reply === "string" && salvaged.reply.trim()) {
+      content = salvaged.reply.trim();
+      if (!waitLine && typeof salvaged.waitLine === "string" && salvaged.waitLine.trim()) {
+        waitLine = salvaged.waitLine.trim();
+      }
+      if (!talisman && salvaged.drawScroll && salvaged.talisman) {
+        talisman = normalizeTalisman(salvaged.talisman, "Tâm nguyện hanh thông");
+      }
+      healed = true;
+    }
+  }
+
   return {
-    id: String(row.id),
-    role: row.role === "user" ? "user" : "assistant",
-    content: String(row.content || ""),
-    waitLine: row.wait_line ? String(row.wait_line) : null,
-    talisman,
-    createdAt: String(row.created_at),
+    msg: {
+      id: String(row.id),
+      role,
+      content,
+      waitLine,
+      talisman,
+      createdAt: String(row.created_at),
+    },
+    healed,
   };
 }
 
@@ -191,7 +359,24 @@ export async function GET() {
     ),
   ]);
 
-  const messages = rows.map(mapMessageRow);
+  const mapped = rows.map(mapMessageRow);
+  const messages = mapped.map((item) => item.msg);
+
+  // Ghi nhận lại bản đã làm sạch vào DB để các lần tải sau sạch hoàn toàn
+  for (const item of mapped) {
+    if (item.healed) {
+      dbRun(
+        "UPDATE fortune_teller_messages SET content = ?, wait_line = ?, talisman_json = ? WHERE id = ?",
+        [
+          item.msg.content,
+          item.msg.waitLine || null,
+          item.msg.talisman ? JSON.stringify(item.msg.talisman) : null,
+          item.msg.id,
+        ]
+      ).catch(() => {});
+    }
+  }
+
   const usedToday = messages.filter((m) => m.role === "user").length;
 
   return NextResponse.json({
@@ -227,7 +412,7 @@ export async function POST(req: Request) {
       "SELECT * FROM fortune_teller_messages WHERE user_id = ? AND chat_date = ? ORDER BY created_at ASC",
       [user.id, today]
     );
-    const history = existingRows.map(mapMessageRow);
+    const history = existingRows.map((r) => mapMessageRow(r).msg);
     const usedToday = history.filter((m) => m.role === "user").length;
 
     if (usedToday >= MAX_DAILY_QUESTIONS) {
@@ -296,16 +481,35 @@ export async function POST(req: Request) {
         let rawOutput = "";
         if (cfg.provider === "gemini") {
           const ai = new GoogleGenAI({ apiKey: cfg.apiKey });
-          const res = await ai.interactions.create({
-            model: cfg.model,
-            system_instruction: systemPrompt,
-            input: fullUserPrompt,
-            generation_config: {
-              max_output_tokens: 680,
-              temperature: 0.85,
-            },
-          });
-          rawOutput = (res.output_text || "").trim();
+          try {
+            const res = await ai.interactions.create({
+              model: cfg.model,
+              system_instruction: systemPrompt,
+              input: fullUserPrompt,
+              response_format: {
+                type: "text",
+                mime_type: "application/json",
+                schema: SEER_RESPONSE_SCHEMA,
+              },
+              generation_config: {
+                max_output_tokens: 1600,
+                temperature: 0.85,
+              },
+            });
+            rawOutput = (res.output_text || "").trim();
+          } catch {
+            // Dự phòng nếu model tùy chỉnh không hỗ trợ schema
+            const retry = await ai.interactions.create({
+              model: cfg.model,
+              system_instruction: systemPrompt,
+              input: fullUserPrompt,
+              generation_config: {
+                max_output_tokens: 1600,
+                temperature: 0.85,
+              },
+            });
+            rawOutput = (retry.output_text || "").trim();
+          }
         } else {
           const endpoint = `${cfg.baseUrl.replace(/\/$/, "")}/chat/completions`;
           const res = await fetch(endpoint, {
@@ -320,7 +524,8 @@ export async function POST(req: Request) {
                 { role: "system", content: systemPrompt },
                 { role: "user", content: fullUserPrompt },
               ],
-              max_tokens: 680,
+              response_format: { type: "json_object" },
+              max_tokens: 1600,
               temperature: 0.85,
             }),
           });
@@ -330,7 +535,7 @@ export async function POST(req: Request) {
           }
         }
 
-        const parsed = extractJsonObject(rawOutput);
+        const parsed = parseOrSalvageSeerJson(rawOutput);
         if (parsed && parsed.reply) {
           replyText = String(parsed.reply).trim();
           const shouldDraw = Boolean(parsed.drawScroll) || keywordWantsScroll;
@@ -347,8 +552,8 @@ export async function POST(req: Request) {
               String(parsed.waitLine || "").trim() ||
               "Khoan đã con... Đợi thầy thắp nén trầm, gieo ba đồng tiền cổ rồi họa lá xăm lên giấy dó cho con xem tận mắt...";
           }
-        } else if (rawOutput) {
-          // Trường hợp model trả plain text không bọc JSON
+        } else if (rawOutput && !looksLikeJsonArtifact(rawOutput)) {
+          // Chỉ nhận trực tiếp khi thực sự là văn bản thuần (tuyệt đối không hiển thị chuỗi ```json thô)
           replyText = rawOutput;
           if (keywordWantsScroll) {
             const fb = buildFallbackSeerResponse(

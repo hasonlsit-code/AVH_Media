@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 async function callConfiguredAiJson(
   systemPrompt: string,
   userPrompt: string,
-  maxTokens = 600
+  maxTokens = 1200
 ): Promise<string | null> {
   const cfg = await getAiRuntimeConfig();
   if (!cfg.apiKey) return null;
@@ -19,16 +19,33 @@ async function callConfiguredAiJson(
   try {
     if (cfg.provider === "gemini") {
       const ai = new GoogleGenAI({ apiKey: cfg.apiKey });
-      const res = await ai.interactions.create({
-        model: cfg.model,
-        system_instruction: systemPrompt,
-        input: userPrompt,
-        generation_config: {
-          max_output_tokens: maxTokens,
-          temperature: 0.85,
-        },
-      });
-      return (res.output_text || "").trim() || null;
+      try {
+        const res = await ai.interactions.create({
+          model: cfg.model,
+          system_instruction: systemPrompt,
+          input: userPrompt,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+          },
+          generation_config: {
+            max_output_tokens: Math.max(maxTokens, 1100),
+            temperature: 0.85,
+          },
+        });
+        return (res.output_text || "").trim() || null;
+      } catch {
+        const retry = await ai.interactions.create({
+          model: cfg.model,
+          system_instruction: systemPrompt,
+          input: userPrompt,
+          generation_config: {
+            max_output_tokens: Math.max(maxTokens, 1100),
+            temperature: 0.85,
+          },
+        });
+        return (retry.output_text || "").trim() || null;
+      }
     }
 
     const endpoint = `${cfg.baseUrl.replace(/\/$/, "")}/chat/completions`;
