@@ -325,3 +325,52 @@ body {
 .animate-sun-spin {
   animation: sunSpinSlow 28s linear infinite;
 }
+
+/* Hoạt cảnh nghiêng ống & đổ đũa tre âm dương gieo quẻ */
+@keyframes tubePourTilt {
+  0% {
+    transform: rotate(0deg) translateY(0px);
+  }
+  20% {
+    transform: rotate(-14deg) translateY(-6px);
+  }
+  40% {
+    transform: rotate(12deg) translateY(-4px);
+  }
+  60% {
+    transform: rotate(-16deg) translateY(-8px);
+  }
+  80% {
+    transform: rotate(28deg) translateY(2px);
+  }
+  100% {
+    transform: rotate(34deg) translateY(4px);
+  }
+}
+
+.animate-tube-pour {
+  animation: tubePourTilt 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes chopstickTumble {
+  0% {
+    opacity: 0;
+    transform: translateY(-48px) scale(0.75) rotate(0deg);
+  }
+  62% {
+    opacity: 1;
+    transform: translateY(5px) scale(1.03) rotate(var(--stick-rot, 6deg));
+  }
+  82% {
+    transform: translateY(-2px) scale(0.99)
+      rotate(calc(var(--stick-rot, 6deg) * -0.4));
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px) scale(1) rotate(var(--stick-rot, 0deg));
+  }
+}
+
+.animate-chopstick-drop {
+  animation: chopstickTumble 520ms cubic-bezier(0.2, 0.85, 0.32, 1.15) both;
+}

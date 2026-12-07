@@ -160,6 +160,10 @@ export interface DailyFortune {
   hexagramName: string;
   luckTier: string;
   poem: string;
+  wishTopic?: string;
+  chopsticks?: Array<"Dương" | "Âm">;
+  castTimeSign?: string;
+  wishReading?: string;
   researchInsight: string;
   workFortune: string;
   connectionFortune: string;

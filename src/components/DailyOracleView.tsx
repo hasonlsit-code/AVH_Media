@@ -1,16 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import { useApp } from "@/context/AppContext";
 import { useUi } from "@/components/ui/Dialogs";
-import { DailyFortune, OracleProfile, OracleQuestion } from "@/types";
+import { DailyFortune } from "@/types";
 import {
-  ArrowLeft,
-  ArrowRight,
-  Brain,
   Briefcase,
-  CheckCircle2,
   Clock,
   Compass,
   Flame,
@@ -20,37 +16,19 @@ import {
   ScrollText,
   Sparkles,
   Sun,
-  UserCheck,
   Users,
   Zap,
 } from "lucide-react";
 
-const CHRONOTYPE_OPTIONS = [
-  "🌅 Sáng sớm minh mẫn (Chim sơn ca)",
-  "☀️ Ban ngày ổn định, đều nhịp",
-  "🌇 Chiều muộn bùng nổ năng lượng",
-  "🌙 Đêm khuya thăng hoa sáng tạo (Cú đêm)",
+const WISH_SUGGESTIONS = [
+  "Công việc & tiến độ dự án hôm nay có suôn sẻ không?",
+  "Tài lộc, hợp đồng & cơ hội mới trong hôm nay",
+  "Phối hợp đồng đội & gặp gỡ đối tác hôm nay",
+  "Sức khỏe, tinh thần & năng lượng trong ngày",
+  "Chuyện tình cảm, gia đạo & niềm vui cá nhân",
 ];
 
-const WORK_STYLE_OPTIONS = [
-  "🎨 Sáng tạo bay bổng & giàu cảm hứng",
-  "📐 Logic, kế hoạch & chỉn chu chi tiết",
-  "🤝 Kết nối con người & truyền năng lượng",
-  "⚡ Tốc độ, quyết đoán & thực chiến",
-];
-
-const PRIORITY_OPTIONS = [
-  "🚀 Bứt phá kỹ năng & sự nghiệp",
-  "💎 Tài lộc, dự án lớn & cơ hội mới",
-  "🌿 Cân bằng tinh thần & sức khỏe bền bỉ",
-  "💛 Gắn kết đồng đội & các mối quan hệ",
-];
-
-const TRAIT_OPTIONS = [
-  "🧘 Hướng nội sâu sắc — quan sát tinh tế",
-  "🌟 Hướng ngoại nhiệt huyết — lan tỏa niềm vui",
-  "⚖️ Linh hoạt cân bằng (Ambivert)",
-];
+const STICK_ANGLES = [-2.4, 1.8, -1.2, 2.6, -1.9, 1.3];
 
 function getCountdownToVnMidnight(): string {
   const now = new Date();
@@ -73,6 +51,258 @@ function getCountdownToVnMidnight(): string {
   ).padStart(2, "0")}`;
 }
 
+function rollSixChopsticksClient(): Array<"Dương" | "Âm"> {
+  const arr: Array<"Dương" | "Âm"> = [];
+  for (let i = 0; i < 6; i++) {
+    arr.push(Math.random() >= 0.5 ? "Dương" : "Âm");
+  }
+  return arr;
+}
+
+/**
+ * Hiển thị trực quan 1 chiếc đũa tre gieo quẻ (Mặt Son Vàng = Dương, Mặt Tre Mộc = Âm)
+ */
+function ChopstickBar({
+  side,
+  index,
+  animated = false,
+  compact = false,
+}: {
+  side: "Dương" | "Âm";
+  index: number;
+  animated?: boolean;
+  compact?: boolean;
+}) {
+  const isYang = side === "Dương";
+  const rot = STICK_ANGLES[index % STICK_ANGLES.length];
+
+  return (
+    <div
+      style={
+        {
+          "--stick-rot": `${rot}deg`,
+          animationDelay: animated ? `${index * 105}ms` : "0ms",
+          transform: !animated ? `rotate(${rot * 0.55}deg)` : undefined,
+        } as React.CSSProperties
+      }
+      className={`flex items-center gap-2.5 ${
+        animated ? "animate-chopstick-drop" : ""
+      }`}
+    >
+      <span
+        className={`text-[10px] font-extrabold w-12 text-right shrink-0 ${
+          compact ? "text-white/75" : "text-[#5C3A21]/75"
+        }`}
+      >
+        Đũa {index + 1}
+      </span>
+
+      {/* Thân đũa thuôn nhẹ từ đầu vuông chạm vàng tới mũi tròn */}
+      <div
+        className={`relative flex-1 ${
+          compact ? "h-4" : "h-5"
+        } rounded-r-full rounded-l-[4px] flex items-center overflow-hidden shadow-xs border ${
+          isYang
+            ? "bg-gradient-to-r from-[#9E2A2B] via-[#C43D33] to-[#E07A48] border-[#F4D03F]/75"
+            : "bg-gradient-to-r from-[#6E5034] via-[#A98458] to-[#CFAF82] border-[#8A6542]/60"
+        }`}
+      >
+        {/* Đầu đũa bọc kim nhũ khắc hoa văn */}
+        <div
+          className={`h-full w-6 shrink-0 flex items-center justify-center border-r ${
+            isYang
+              ? "bg-gradient-to-b from-[#FFE699] to-[#D49B2A] border-[#8E241F]/40 text-[#5C1916]"
+              : "bg-gradient-to-b from-[#E5CFA8] to-[#B59264] border-[#5C3A21]/30 text-[#4A2F1B]"
+          } text-[9px] font-black`}
+        >
+          {isYang ? "陽" : "陰"}
+        </div>
+
+        {/* Ký hiệu hào Âm / Dương giữa thân đũa */}
+        <div className="flex-1 px-3 flex items-center justify-center gap-2">
+          {isYang ? (
+            <span className="h-1 w-16 sm:w-24 rounded-full bg-[#FFF4C7]/95 shadow-2xs" />
+          ) : (
+            <>
+              <span className="h-1 w-7 sm:w-10 rounded-full bg-[#3E2613]/75" />
+              <span className="h-1 w-7 sm:w-10 rounded-full bg-[#3E2613]/75" />
+            </>
+          )}
+        </div>
+      </div>
+
+      <span
+        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+          isYang
+            ? "bg-[#FFF3C4] text-[#8E241F] border border-[#E6B84C]"
+            : "bg-[#EFE6D8] text-[#5C3A21] border border-[#CBB494]"
+        }`}
+      >
+        {isYang ? "Ngửa • Dương" : "Úp • Âm"}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Minh họa SVG Ống Đũa Tre Cổ Truyền
+ */
+function BambooChopstickCylinder({
+  phase,
+}: {
+  phase: "idle" | "shaking" | "pouring";
+}) {
+  const animClass =
+    phase === "shaking"
+      ? "animate-oracle-shake"
+      : phase === "pouring"
+      ? "animate-tube-pour"
+      : "animate-float-slow";
+
+  return (
+    <div className={`inline-flex flex-col items-center ${animClass}`}>
+      <svg
+        viewBox="0 0 140 160"
+        className="w-28 h-32 sm:w-32 sm:h-36 drop-shadow-[0_12px_20px_rgba(44,24,16,0.25)]"
+      >
+        {/* 6 đầu đũa tre nhô lên khỏi miệng ống */}
+        {phase !== "pouring" && (
+          <g>
+            <rect
+              x="44"
+              y="14"
+              width="7"
+              height="48"
+              rx="2.5"
+              transform="rotate(-9 47 50)"
+              fill="#B8332A"
+              stroke="#F4D03F"
+              strokeWidth="1"
+            />
+            <rect
+              x="54"
+              y="9"
+              width="7"
+              height="52"
+              rx="2.5"
+              transform="rotate(-4 57 50)"
+              fill="#C89F6D"
+              stroke="#7A5430"
+              strokeWidth="1"
+            />
+            <rect
+              x="64"
+              y="7"
+              width="7"
+              height="54"
+              rx="2.5"
+              fill="#B8332A"
+              stroke="#F4D03F"
+              strokeWidth="1"
+            />
+            <rect
+              x="74"
+              y="10"
+              width="7"
+              height="52"
+              rx="2.5"
+              transform="rotate(4 77 50)"
+              fill="#C89F6D"
+              stroke="#7A5430"
+              strokeWidth="1"
+            />
+            <rect
+              x="84"
+              y="13"
+              width="7"
+              height="49"
+              rx="2.5"
+              transform="rotate(8 87 50)"
+              fill="#B8332A"
+              stroke="#F4D03F"
+              strokeWidth="1"
+            />
+            <rect
+              x="92"
+              y="18"
+              width="6.5"
+              height="44"
+              rx="2.5"
+              transform="rotate(13 95 52)"
+              fill="#D4AF37"
+              stroke="#8E241F"
+              strokeWidth="1"
+            />
+          </g>
+        )}
+
+        {/* Miệng ống tre */}
+        <ellipse
+          cx="70"
+          cy="54"
+          rx="36"
+          ry="9"
+          fill="#3E1E14"
+          stroke="#D4A23F"
+          strokeWidth="2.2"
+        />
+
+        {/* Thân ống tre sơn mài đỏ nâu đai vàng */}
+        <defs>
+          <linearGradient id="tubeGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#4A1F16" />
+            <stop offset="35%" stopColor="#8E2A23" />
+            <stop offset="70%" stopColor="#6D201A" />
+            <stop offset="100%" stopColor="#3B160F" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M34,54 L38,136 C38,144 102,144 102,136 L106,54 C106,62 34,62 34,54 Z"
+          fill="url(#tubeGrad)"
+          stroke="#C8963E"
+          strokeWidth="2"
+        />
+
+        {/* Đai đồng hoa văn */}
+        <path
+          d="M35.5,74 Q70,81 104.5,74"
+          fill="none"
+          stroke="#F4D03F"
+          strokeWidth="2.5"
+          opacity="0.85"
+        />
+        <path
+          d="M37,118 Q70,125 103,118"
+          fill="none"
+          stroke="#F4D03F"
+          strokeWidth="2.5"
+          opacity="0.85"
+        />
+
+        {/* Ấn tròn chữ Lộc / Quẻ ở giữa thân ống */}
+        <circle
+          cx="70"
+          cy="97"
+          r="14"
+          fill="#F4D03F"
+          stroke="#FFF5CC"
+          strokeWidth="1.5"
+        />
+        <text
+          x="70"
+          y="102"
+          textAnchor="middle"
+          fontSize="14"
+          fontWeight="900"
+          fill="#5A1814"
+        >
+          卦
+        </text>
+      </svg>
+    </div>
+  );
+}
+
 export function DailyOracleView({
   onOpenMorningPopup,
 }: {
@@ -82,28 +312,21 @@ export function DailyOracleView({
   const { toast } = useUi();
 
   const [loading, setLoading] = useState(true);
-  const [profile, setProfile] = useState<OracleProfile | null>(null);
-  const [editingProfile, setEditingProfile] = useState(false);
+  const [wishInput, setWishInput] = useState("");
+  const [wishError, setWishError] = useState(false);
 
-  // State form hồ sơ 1 lần
-  const [chronotype, setChronotype] = useState(CHRONOTYPE_OPTIONS[0]);
-  const [workStyle, setWorkStyle] = useState(WORK_STYLE_OPTIONS[0]);
-  const [corePriority, setCorePriority] = useState(PRIORITY_OPTIONS[0]);
-  const [energyTrait, setEnergyTrait] = useState(TRAIT_OPTIONS[2]);
-  const [savingProfile, setSavingProfile] = useState(false);
-
-  // State câu hỏi dẫn dắt trong ngày & kết quả quẻ
-  const [questions, setQuestions] = useState<OracleQuestion[]>([]);
-  const [stepIdx, setStepIdx] = useState(0);
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, string>>(
-    {}
+  // Trạng thái nghi thức đổ đũa: idle -> shaking -> pouring
+  const [castPhase, setCastPhase] = useState<"idle" | "shaking" | "pouring">(
+    "idle"
   );
-  const [casting, setCasting] = useState(false);
+  const [previewSticks, setPreviewSticks] = useState<Array<"Dương" | "Âm">>([]);
   const [todayFortune, setTodayFortune] = useState<DailyFortune | null>(null);
   const [history, setHistory] = useState<
     Array<{ date: string; fortune: DailyFortune }>
   >([]);
   const [countdown, setCountdown] = useState(getCountdownToVnMidnight());
+
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const loadOracleData = useCallback(async () => {
     setLoading(true);
@@ -111,14 +334,6 @@ export function DailyOracleView({
       const res = await fetch("/api/oracle", { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
-      if (data.profile) {
-        setProfile(data.profile);
-        setChronotype(data.profile.chronotype || CHRONOTYPE_OPTIONS[0]);
-        setWorkStyle(data.profile.workStyle || WORK_STYLE_OPTIONS[0]);
-        setCorePriority(data.profile.corePriority || PRIORITY_OPTIONS[0]);
-        setEnergyTrait(data.profile.energyTrait || TRAIT_OPTIONS[2]);
-      }
-      setQuestions(data.todayQuestions || []);
       setTodayFortune(data.todayFortune || null);
       setHistory(data.history || []);
     } finally {
@@ -137,91 +352,76 @@ export function DailyOracleView({
     return () => clearInterval(id);
   }, []);
 
-  async function handleSaveProfile(e: React.FormEvent) {
-    e.preventDefault();
-    setSavingProfile(true);
-    try {
-      const res = await fetch("/api/oracle", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "save_profile",
-          chronotype,
-          workStyle,
-          corePriority,
-          energyTrait,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        toast(data.error || "Không thể lưu hồ sơ năng lượng.", "error");
-        return;
-      }
-      setProfile(data.profile);
-      if (data.todayQuestions?.length) {
-        setQuestions(data.todayQuestions);
-      }
-      setEditingProfile(false);
-      setStepIdx(0);
-      toast(
-        "Đã lưu hồ sơ bản sắc! Hệ thống đã ghi nhớ cho tất cả các ngày sau.",
-        "success"
-      );
-    } finally {
-      setSavingProfile(false);
-    }
-  }
+  async function handleCastChopsticks(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    if (castPhase !== "idle") return;
 
-  async function handleCastFortune() {
-    if (casting || questions.length < 3) return;
-    const answersPayload = questions.map((q, idx) => ({
-      question: q.question,
-      answer: selectedAnswers[idx] || "",
-    }));
-    if (answersPayload.some((a) => !a.answer)) {
-      toast("Vui lòng chọn câu trả lời cho cả 3 câu hỏi dẫn dắt.", "error");
+    const cleanWish = wishInput.trim();
+    if (!cleanWish) {
+      setWishError(true);
+      inputRef.current?.focus();
+      toast(
+        "Bạn hãy nhập điều muốn xin quẻ hôm nay trước khi xóc đổ đũa nhé!",
+        "info"
+      );
       return;
     }
 
-    setCasting(true);
+    setWishError(false);
+    const rolledSticks = rollSixChopsticksClient();
+    setPreviewSticks(rolledSticks);
+
+    // Pha 1 (0.85s): Lắc ống đũa tre
+    setCastPhase("shaking");
+
+    const apiPromise = fetch("/api/oracle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        wishTopic: cleanWish,
+        chopsticks: rolledSticks,
+      }),
+    });
+
+    await new Promise((r) => setTimeout(r, 850));
+
+    // Pha 2 (1.25s): Nghiêng ống & đổ 6 chiếc đũa xòa ra chiếu lụa
+    setCastPhase("pouring");
+
     try {
-      // Giữ nhịp lắc ống xăm tối thiểu 1.2s để tạo nghi thức hồi hộp đẹp mắt
       const [res] = await Promise.all([
-        fetch("/api/oracle", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "cast", answers: answersPayload }),
-        }),
+        apiPromise,
         new Promise((r) => setTimeout(r, 1250)),
       ]);
       const data = await res.json();
+
       if (!res.ok) {
-        if (data.todayFortune) setTodayFortune(data.todayFortune);
+        if (data.todayFortune) {
+          setTodayFortune(data.todayFortune);
+        }
         toast(data.error || "Không thể gieo quẻ lúc này.", "error");
         return;
       }
+
       setTodayFortune(data.todayFortune);
       try {
         confetti({
-          particleCount: 65,
+          particleCount: 60,
           spread: 70,
-          origin: { y: 0.6 },
-          colors: ["#F4D03F", "#4DC0C4", "#FF8C42", "#FFFFFF"],
+          origin: { y: 0.58 },
+          colors: ["#F4D03F", "#4DC0C4", "#C43D33", "#FFFFFF"],
         });
       } catch {
         // Ignore confetti errors
       }
-      toast("🔮 Quẻ lành hôm nay của bạn đã ứng hiện!", "success");
+      toast("🥢 Đã đổ đũa lập quẻ thành công!", "success");
       loadOracleData();
+    } catch {
+      toast("Kết nối gián đoạn, bạn thử đổ đũa lại nhé.", "error");
     } finally {
-      setCasting(false);
+      setCastPhase("idle");
     }
   }
-
-  const showProfileSetup = !loading && (!profile || editingProfile);
-  const allAnswered =
-    questions.length >= 3 &&
-    questions.every((_, idx) => Boolean(selectedAnswers[idx]));
 
   return (
     <div className="max-w-4xl mx-auto space-y-4">
@@ -233,7 +433,7 @@ export function DailyOracleView({
           className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-gradient-to-r from-[#102848] to-[#277D8A] text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer"
         >
           <Compass className="w-4 h-4 text-[#F4D03F]" />
-          <span>Bói Quẻ Mỗi Ngày (1 quẻ)</span>
+          <span>Gieo Quẻ Đổ Đũa (1 quẻ/ngày)</span>
         </button>
         <button
           type="button"
@@ -245,27 +445,28 @@ export function DailyOracleView({
         </button>
       </div>
 
-      {/* Header Banner Bói Quẻ Mỗi Ngày */}
-      <div className="bg-gradient-to-r from-[#102848] via-[#194560] to-[#277D8A] text-white rounded-3xl p-5 sm:p-6 shadow-md relative overflow-hidden">
+      {/* Header Banner */}
+      <div className="bg-gradient-to-r from-[#102848] via-[#1B4662] to-[#277D8A] text-white rounded-3xl p-5 sm:p-6 shadow-md relative overflow-hidden">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full bg-[#F4D03F]/15 blur-2xl"
         />
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-[#F4D03F] to-amber-500 text-[#102848] flex items-center justify-center shadow-lg shrink-0">
-              <Compass className="w-7 h-7" />
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#F4D03F] to-amber-500 text-[#102848] flex items-center justify-center shadow-lg shrink-0 text-2xl">
+              🥢
             </div>
             <div>
               <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#F4D03F]">
                 <Sparkles className="w-3.5 h-3.5" />
-                Tâm Lý Học Ứng Dụng × Kinh Dịch Hiện Đại
+                Nghi Thức Lục Đũa Âm Dương × 64 Quẻ Kinh Dịch
               </div>
               <h2 className="text-lg sm:text-xl font-extrabold mt-0.5">
-                Bói Quẻ Mỗi Ngày • {currentUser?.fullName}
+                Bói Quẻ Hôm Nay • {currentUser?.fullName}
               </h2>
-              <p className="text-xs text-white/75 mt-0.5">
-                Mỗi ngày 1 quẻ duy nhất — dẫn lối năng lượng & cảm hứng làm việc
+              <p className="text-xs text-white/80 mt-0.5">
+                Nhập điều bạn muốn cầu — đổ 6 chiếc đũa tre ra chiếu nhận lời
+                giải ngay (1 quẻ/ngày)
               </p>
             </div>
           </div>
@@ -275,14 +476,14 @@ export function DailyOracleView({
               <button
                 type="button"
                 onClick={onOpenMorningPopup}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition cursor-pointer"
-                title="Mở thiệp chào ngày mới"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition cursor-pointer"
+                title="Mở lời nhắc sức khỏe đầu ngày"
               >
-                <Sun className="w-4 h-4 text-[#F4D03F]" />
+                <Sun className="w-3.5 h-3.5 text-[#F4D03F]" />
                 <span className="hidden sm:inline">Chào ngày mới</span>
               </button>
             )}
-            <div className="px-3.5 py-2 rounded-xl bg-black/20 border border-white/15 text-xs font-bold">
+            <div className="px-3 py-1.5 rounded-full bg-black/20 border border-white/15 text-xs font-bold">
               Quẻ mới sau: <span className="text-[#F4D03F]">{countdown}</span>
             </div>
           </div>
@@ -291,162 +492,29 @@ export function DailyOracleView({
 
       {loading ? (
         <div className="bg-white rounded-3xl border border-[#DFF0F1] p-12 text-center space-y-3 shadow-xs">
-          <div className="w-12 h-12 rounded-2xl bg-[#E6F7F8] text-[#4DC0C4] flex items-center justify-center mx-auto animate-spin">
-            <RefreshCw className="w-6 h-6" />
+          <div className="w-11 h-11 rounded-2xl bg-[#E6F7F8] text-[#4DC0C4] flex items-center justify-center mx-auto animate-spin">
+            <RefreshCw className="w-5 h-5" />
           </div>
           <p className="text-xs font-bold text-[#102848]/65">
-            Đang kết nối thiên cơ & chuẩn bị câu hỏi trong ngày...
+            Đang trải chiếu lụa & chuẩn bị ống đũa quẻ...
           </p>
         </div>
-      ) : showProfileSetup ? (
-        /* ==================== BƯỚC 0: THU THẬP HỒ SƠ GỐC (CHỈ 1 LẦN DUY NHẤT) ==================== */
-        <form
-          onSubmit={handleSaveProfile}
-          className="bg-white rounded-3xl border border-[#DFF0F1] shadow-sm overflow-hidden"
-        >
-          <div className="px-6 py-5 bg-[#F6FBFB] border-b border-[#DFF0F1] flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="w-9 h-9 rounded-xl bg-[#E6F7F8] text-[#0E7490] flex items-center justify-center">
-                <UserCheck className="w-5 h-5" />
-              </span>
-              <div>
-                <h3 className="text-sm sm:text-base font-extrabold text-[#102848]">
-                  Khởi tạo Hồ sơ Bản sắc Năng lượng (Chỉ hỏi 1 lần)
-                </h3>
-                <p className="text-xs text-[#102848]/60">
-                  Hệ thống lưu vào dữ liệu cá nhân để cá nhân hóa các câu hỏi &
-                  quẻ hằng ngày cho riêng bạn
-                </p>
-              </div>
-            </div>
-            {profile && (
-              <button
-                type="button"
-                onClick={() => setEditingProfile(false)}
-                className="text-xs font-bold text-[#102848]/60 hover:text-[#102848] cursor-pointer"
-              >
-                Hủy sửa
-              </button>
-            )}
-          </div>
-
-          <div className="p-6 space-y-5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {/* 1. Nhịp sinh học */}
-              <div className="space-y-2">
-                <label className="block text-xs font-extrabold text-[#102848]">
-                  1. Nhịp năng lượng sinh học (Chronotype) của bạn?
-                </label>
-                <div className="space-y-1.5">
-                  {CHRONOTYPE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => setChronotype(opt)}
-                      className={`w-full px-3.5 py-2.5 rounded-xl border text-left text-xs font-bold transition cursor-pointer ${
-                        chronotype === opt
-                          ? "bg-[#E6F7F8] border-[#4DC0C4] text-[#102848] ring-1 ring-[#4DC0C4]"
-                          : "bg-[#F9FDFD] border-[#DFF0F1] text-[#102848]/75 hover:border-[#4DC0C4]"
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* 2. Phong cách làm việc */}
-              <div className="space-y-2">
-                <label className="block text-xs font-extrabold text-[#102848]">
-                  2. Phong cách làm việc tự nhiên nhất của bạn?
-                </label>
-                <div className="space-y-1.5">
-                  {WORK_STYLE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => setWorkStyle(opt)}
-                      className={`w-full px-3.5 py-2.5 rounded-xl border text-left text-xs font-bold transition cursor-pointer ${
-                        workStyle === opt
-                          ? "bg-[#E6F7F8] border-[#4DC0C4] text-[#102848] ring-1 ring-[#4DC0C4]"
-                          : "bg-[#F9FDFD] border-[#DFF0F1] text-[#102848]/75 hover:border-[#4DC0C4]"
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* 3. Ưu tiên giai đoạn này */}
-              <div className="space-y-2">
-                <label className="block text-xs font-extrabold text-[#102848]">
-                  3. Điều bạn đang ưu tiên hướng tới nhất hiện tại?
-                </label>
-                <div className="space-y-1.5">
-                  {PRIORITY_OPTIONS.map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => setCorePriority(opt)}
-                      className={`w-full px-3.5 py-2.5 rounded-xl border text-left text-xs font-bold transition cursor-pointer ${
-                        corePriority === opt
-                          ? "bg-[#E6F7F8] border-[#4DC0C4] text-[#102848] ring-1 ring-[#4DC0C4]"
-                          : "bg-[#F9FDFD] border-[#DFF0F1] text-[#102848]/75 hover:border-[#4DC0C4]"
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* 4. Xu hướng năng lượng */}
-              <div className="space-y-2">
-                <label className="block text-xs font-extrabold text-[#102848]">
-                  4. Tần số giao tiếp & tái tạo năng lượng của bạn?
-                </label>
-                <div className="space-y-1.5">
-                  {TRAIT_OPTIONS.map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => setEnergyTrait(opt)}
-                      className={`w-full px-3.5 py-2.5 rounded-xl border text-left text-xs font-bold transition cursor-pointer ${
-                        energyTrait === opt
-                          ? "bg-[#E6F7F8] border-[#4DC0C4] text-[#102848] ring-1 ring-[#4DC0C4]"
-                          : "bg-[#F9FDFD] border-[#DFF0F1] text-[#102848]/75 hover:border-[#4DC0C4]"
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button
-                type="submit"
-                disabled={savingProfile}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white text-sm font-extrabold shadow-md cursor-pointer disabled:opacity-50"
-              >
-                <span>
-                  {savingProfile
-                    ? "Đang lưu & tạo câu hỏi AI..."
-                    : "Lưu hồ sơ & Tiếp tục bói quẻ"}
-                </span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </form>
       ) : todayFortune ? (
-        /* ==================== KẾT QUẢ LÁ QUẺ ĐỘC BẢN TRONG NGÀY ==================== */
+        /* ==================== KẾT QUẢ QUẺ ĐŨA DUY NHẤT TRONG NGÀY ==================== */
         <div className="space-y-5">
           <div className="bg-white rounded-3xl border-2 border-[#F4D03F]/70 shadow-lg overflow-hidden">
             {/* Đầu thẻ quẻ Hoàng Kim - Xanh Navy */}
             <div className="p-6 sm:p-8 bg-gradient-to-br from-[#102848] via-[#183E59] to-[#236A78] text-white text-center relative overflow-hidden">
+              {todayFortune.wishTopic && (
+                <div className="mb-3">
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/12 border border-white/20 text-xs font-semibold text-[#FFF7DA] max-w-full">
+                    <span className="truncate">
+                      🙏 Cầu về: <b>{todayFortune.wishTopic}</b>
+                    </span>
+                  </span>
+                </div>
+              )}
+
               <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#F4D03F] text-[#102848] text-xs font-extrabold uppercase tracking-wider shadow-sm">
                 <Sparkles className="w-3.5 h-3.5" />
                 Quẻ số #{todayFortune.hexagramNumber} • {todayFortune.luckTier}
@@ -456,6 +524,29 @@ export function DailyOracleView({
                 {todayFortune.hexagramName}
               </h3>
 
+              {todayFortune.castTimeSign && (
+                <p className="text-[11px] text-white/75 mt-1 font-semibold">
+                  Ứng thời khắc đổ đũa: {todayFortune.castTimeSign}
+                </p>
+              )}
+
+              {/* Tượng 6 chiếc đũa tre vừa đổ ra (nếu có) */}
+              {todayFortune.chopsticks && todayFortune.chopsticks.length === 6 && (
+                <div className="mt-5 max-w-lg mx-auto rounded-2xl bg-black/25 backdrop-blur-xs border border-white/15 p-3.5 space-y-2 text-left">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#F4D03F] text-center mb-1">
+                    🥢 Tượng 6 chiếc đũa âm dương bạn đã đổ ra hôm nay
+                  </div>
+                  {todayFortune.chopsticks.map((side, idx) => (
+                    <ChopstickBar
+                      key={idx}
+                      side={side}
+                      index={idx}
+                      compact
+                    />
+                  ))}
+                </div>
+              )}
+
               {todayFortune.poem && (
                 <div className="mt-5 max-w-md mx-auto rounded-2xl bg-white/10 backdrop-blur-md border border-[#F4D03F]/40 px-5 py-4">
                   <p className="text-xs sm:text-sm italic leading-relaxed whitespace-pre-line text-[#FFF6D6] font-medium">
@@ -464,11 +555,11 @@ export function DailyOracleView({
                 </div>
               )}
 
-              {/* 3 Chỉ số may mắn & Giờ vàng */}
+              {/* 3 Chỉ số may mắn & Giờ đẹp */}
               <div className="mt-5 grid grid-cols-3 gap-2.5 max-w-xl mx-auto">
                 <div className="rounded-2xl bg-black/20 border border-white/15 p-3">
                   <div className="text-[10px] uppercase tracking-wider text-white/65 font-bold">
-                    Chỉ số vượng khí
+                    Độ cát tường
                   </div>
                   <div className="text-lg sm:text-xl font-extrabold text-[#F4D03F] mt-0.5 flex items-center justify-center gap-1">
                     <Flame className="w-4 h-4" />
@@ -477,7 +568,7 @@ export function DailyOracleView({
                 </div>
                 <div className="rounded-2xl bg-black/20 border border-white/15 p-3">
                   <div className="text-[10px] uppercase tracking-wider text-white/65 font-bold">
-                    Giờ vàng năng suất
+                    Giờ đẹp hành sự
                   </div>
                   <div className="text-xs sm:text-sm font-extrabold text-[#8AF3F7] mt-1 flex items-center justify-center gap-1">
                     <Clock className="w-3.5 h-3.5 shrink-0" />
@@ -486,7 +577,7 @@ export function DailyOracleView({
                 </div>
                 <div className="rounded-2xl bg-black/20 border border-white/15 p-3">
                   <div className="text-[10px] uppercase tracking-wider text-white/65 font-bold">
-                    Sắc màu hợp mệnh
+                    Sắc màu trợ vận
                   </div>
                   <div className="text-xs sm:text-sm font-extrabold text-white mt-1 flex items-center justify-center gap-1">
                     <Palette className="w-3.5 h-3.5 text-[#F4D03F] shrink-0" />
@@ -496,21 +587,29 @@ export function DailyOracleView({
               </div>
             </div>
 
-            {/* Chi tiết luận giải */}
+            {/* Chi tiết luận giải trực diện */}
             <div className="p-5 sm:p-7 space-y-4">
-              {todayFortune.researchInsight && (
-                <div className="rounded-2xl bg-[#F4FAFA] border border-[#CBE8EA] p-4 flex items-start gap-3">
-                  <span className="w-9 h-9 rounded-xl bg-[#E6F7F8] text-[#0E7490] flex items-center justify-center shrink-0 mt-0.5">
-                    <Brain className="w-5 h-5" />
-                  </span>
-                  <div>
-                    <div className="text-xs font-extrabold text-[#0E7490] uppercase tracking-wider">
-                      Góc nhìn Tâm lý học & Nhịp sinh học hôm nay
-                    </div>
-                    <p className="text-xs sm:text-sm text-[#102848]/85 mt-1 leading-relaxed">
-                      {todayFortune.researchInsight}
-                    </p>
+              {/* Lời giải trực tiếp cho điều người dùng vừa nhập */}
+              {todayFortune.wishReading && (
+                <div className="rounded-2xl bg-gradient-to-br from-[#FFFDF5] to-[#FFF6DE] border border-[#E7C97A] p-4 sm:p-5 space-y-1.5 shadow-2xs">
+                  <div className="text-xs font-extrabold text-[#8E241F] uppercase tracking-wider flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-[#C88A1E]" />
+                    <span>Lời giải trực tiếp cho điều bạn cầu</span>
                   </div>
+                  <p className="text-xs sm:text-sm font-semibold text-[#2B160E] leading-relaxed">
+                    {todayFortune.wishReading}
+                  </p>
+                </div>
+              )}
+
+              {todayFortune.researchInsight && (
+                <div className="rounded-2xl bg-[#F4FAFA] border border-[#CBE8EA] p-4 space-y-1">
+                  <div className="text-xs font-extrabold text-[#0E7490] uppercase tracking-wider">
+                    Căn cứ tượng đũa & thời khắc lập quẻ
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#102848]/85 leading-relaxed">
+                    {todayFortune.researchInsight}
+                  </p>
                 </div>
               )}
 
@@ -518,7 +617,7 @@ export function DailyOracleView({
                 <div className="rounded-2xl border border-[#DFF0F1] p-4 space-y-1.5">
                   <div className="text-xs font-extrabold text-[#102848] flex items-center gap-1.5">
                     <Briefcase className="w-4 h-4 text-[#4DC0C4]" />
-                    Công việc & Sáng tạo
+                    Công việc & Mục tiêu hôm nay
                   </div>
                   <p className="text-xs sm:text-sm text-[#102848]/80 leading-relaxed">
                     {todayFortune.workFortune}
@@ -528,7 +627,7 @@ export function DailyOracleView({
                 <div className="rounded-2xl border border-[#DFF0F1] p-4 space-y-1.5">
                   <div className="text-xs font-extrabold text-[#102848] flex items-center gap-1.5">
                     <Users className="w-4 h-4 text-amber-500" />
-                    Đồng đội & Cảm xúc
+                    Nhân duyên & Sức khỏe
                   </div>
                   <p className="text-xs sm:text-sm text-[#102848]/80 leading-relaxed">
                     {todayFortune.connectionFortune}
@@ -536,14 +635,14 @@ export function DailyOracleView({
                 </div>
               </div>
 
-              {/* Micro-action kích hoạt may mắn */}
-              <div className="rounded-2xl bg-gradient-to-r from-[#FFFDF2] to-[#FFF6D6] border border-[#F4D03F]/70 p-4 flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-[#F4D03F] text-[#102848] flex items-center justify-center shrink-0">
-                  <Zap className="w-5 h-5" />
+              {/* Hành động nhỏ kích hoạt may mắn */}
+              <div className="rounded-2xl bg-[#F4FBFB] border border-[#CBE8EA] p-4 flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-[#4DC0C4] text-white flex items-center justify-center shrink-0">
+                  <Zap className="w-4 h-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">
-                    Chìa khóa kích hoạt ngày mới (2 phút)
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0E7490]">
+                    Mẹo nhỏ đón lộc hôm nay (2 phút)
                   </div>
                   <p className="text-xs sm:text-sm font-bold text-[#102848] mt-0.5">
                     {todayFortune.microAction}
@@ -553,15 +652,15 @@ export function DailyOracleView({
 
               <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#102848]/55 border-t border-[#EFF8F8]">
                 <span>
-                  Bạn đã nhận quẻ duy nhất hôm nay • Lượt gieo quẻ mới mở sau{" "}
+                  Mỗi ngày chỉ đổ đũa 1 quẻ duy nhất • Lượt mới mở sau{" "}
                   <b>00:00</b> ({countdown})
                 </span>
                 <button
                   type="button"
-                  onClick={() => setEditingProfile(true)}
-                  className="font-bold text-[#36A6AA] hover:underline cursor-pointer"
+                  onClick={() => setActiveTab("seer")}
+                  className="font-extrabold text-[#8E241F] hover:underline cursor-pointer"
                 >
-                  Cập nhật hồ sơ gốc (áp dụng từ ngày mai)
+                  Muốn hỏi sâu thêm? Ghé hỏi Thầy Huyền Cơ →
                 </button>
               </div>
             </div>
@@ -572,7 +671,7 @@ export function DailyOracleView({
             <div className="bg-white rounded-3xl border border-[#DFF0F1] p-5 shadow-xs space-y-3">
               <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#102848]/70 flex items-center gap-1.5">
                 <History className="w-4 h-4 text-[#4DC0C4]" />
-                Hành trình quẻ gần đây của bạn
+                Lịch sử các quẻ gần đây của bạn
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {history.slice(1).map((item) => (
@@ -584,8 +683,11 @@ export function DailyOracleView({
                       <div className="text-xs font-extrabold text-[#102848] truncate">
                         {item.fortune.hexagramName}
                       </div>
-                      <div className="text-[11px] text-[#102848]/55">
-                        Ngày {item.date} • Vượng khí {item.fortune.luckyScore}%
+                      <div className="text-[11px] text-[#102848]/55 truncate">
+                        {item.date}
+                        {item.fortune.wishTopic
+                          ? ` • ${item.fortune.wishTopic}`
+                          : ` • Cát tường ${item.fortune.luckyScore}%`}
                       </div>
                     </div>
                     <span className="px-2.5 py-1 rounded-full bg-[#FFF8DB] text-amber-800 text-[10px] font-extrabold shrink-0">
@@ -598,173 +700,128 @@ export function DailyOracleView({
           )}
         </div>
       ) : (
-        /* ==================== BƯỚC 1: 3 CÂU HỎI DẪN DẮT TRONG NGÀY & LẮC QUẺ ==================== */
-        <div className="bg-white rounded-3xl border border-[#DFF0F1] shadow-sm overflow-hidden">
-          <div className="px-6 py-4 bg-[#F6FBFB] border-b border-[#DFF0F1] flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Brain className="w-4 h-4 text-[#4DC0C4]" />
-              <span className="text-xs font-extrabold text-[#102848]">
-                Khảo sát tần số tâm thức hôm nay ({Math.min(stepIdx + 1, 3)} /{" "}
-                {questions.length || 3})
+        /* ==================== MÀN NHẬP MONG CẦU & ĐỔ ĐŨA GIEO QUẺ NGAY ==================== */
+        <form
+          onSubmit={handleCastChopsticks}
+          className="bg-white rounded-3xl border border-[#E7DAC5] shadow-sm overflow-hidden"
+        >
+          {/* Phần 1: Nhập điều muốn gieo quẻ */}
+          <div className="p-5 sm:p-7 border-b border-[#EFE5D5] bg-gradient-to-b from-white to-[#FDFAF4] space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="daily-wish-input"
+                className="text-sm sm:text-base font-extrabold text-[#102848] flex items-center gap-2"
+              >
+                <span>🙏 Hôm nay bạn muốn gieo quẻ về điều gì?</span>
+              </label>
+              <span className="text-[11px] font-bold text-[#8E241F] bg-[#FFF4DC] border border-[#E8C982] px-2.5 py-0.5 rounded-full">
+                1 lượt đổ đũa / ngày
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setEditingProfile(true)}
-              className="text-[11px] font-bold text-[#36A6AA] hover:underline cursor-pointer"
-            >
-              Sửa hồ sơ gốc
-            </button>
-          </div>
 
-          {/* Thanh tiến độ 3 bước */}
-          <div className="px-6 pt-5">
-            <div className="grid grid-cols-3 gap-2">
-              {[0, 1, 2].map((i) => {
-                const done = Boolean(selectedAnswers[i]);
-                const active = stepIdx === i;
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => setStepIdx(i)}
-                    className={`h-2 rounded-full transition cursor-pointer ${
-                      active
-                        ? "bg-[#4DC0C4]"
-                        : done
-                        ? "bg-[#F4D03F]"
-                        : "bg-[#E6F3F4]"
-                    }`}
-                    title={`Câu ${i + 1}`}
-                  />
-                );
-              })}
-            </div>
-          </div>
+            <input
+              ref={inputRef}
+              id="daily-wish-input"
+              type="text"
+              value={wishInput}
+              disabled={castPhase !== "idle"}
+              onChange={(e) => {
+                setWishInput(e.target.value);
+                if (wishError && e.target.value.trim()) setWishError(false);
+              }}
+              placeholder="Nhập điều bạn đang mong cầu (VD: Dự án hôm nay, chốt hợp đồng, tài lộc, tình cảm, sức khỏe...)"
+              className={`w-full px-4 py-3 rounded-2xl bg-white border-2 text-sm font-medium text-[#102848] placeholder:text-[#102848]/40 focus:outline-none transition disabled:opacity-60 ${
+                wishError
+                  ? "border-rose-400 ring-2 ring-rose-100"
+                  : "border-[#DCECEE] focus:border-[#4DC0C4]"
+              }`}
+            />
 
-          {questions[stepIdx] && !allAnswered ? (
-            <div className="p-6 space-y-5">
-              <div>
-                <span className="inline-block px-3 py-1 rounded-full bg-[#E6F7F8] text-[#0E7490] text-[11px] font-extrabold">
-                  {questions[stepIdx].pillar}
-                </span>
-                <h3 className="text-base sm:text-lg font-extrabold text-[#102848] mt-2.5 leading-snug">
-                  {questions[stepIdx].question}
-                </h3>
+            {/* Gợi ý chọn nhanh 1 chạm */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold text-[#102848]/55">
+                Hoặc chạm chọn nhanh chủ đề gợi ý:
               </div>
-
-              <div className="grid grid-cols-1 gap-2.5">
-                {questions[stepIdx].options.map((opt) => {
-                  const chosen = selectedAnswers[stepIdx] === opt;
+              <div className="flex flex-wrap gap-1.5">
+                {WISH_SUGGESTIONS.map((s) => {
+                  const selected = wishInput === s;
                   return (
                     <button
-                      key={opt}
+                      key={s}
                       type="button"
+                      disabled={castPhase !== "idle"}
                       onClick={() => {
-                        setSelectedAnswers((prev) => ({
-                          ...prev,
-                          [stepIdx]: opt,
-                        }));
-                        if (stepIdx < questions.length - 1) {
-                          setTimeout(() => setStepIdx(stepIdx + 1), 180);
-                        }
+                        setWishInput(s);
+                        setWishError(false);
                       }}
-                      className={`p-4 rounded-2xl border-2 text-left text-xs sm:text-sm font-bold transition flex items-center justify-between gap-3 cursor-pointer ${
-                        chosen
-                          ? "bg-[#E6F7F8] border-[#4DC0C4] text-[#102848] shadow-xs"
-                          : "bg-[#F9FDFD] border-[#DFF0F1] text-[#102848]/85 hover:border-[#4DC0C4] hover:bg-white"
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                        selected
+                          ? "bg-[#102848] text-white border-[#102848]"
+                          : "bg-[#F6FBFB] hover:bg-[#E6F7F8] text-[#102848]/80 border-[#DFF0F1]"
                       }`}
                     >
-                      <span>{opt}</span>
-                      {chosen && (
-                        <CheckCircle2 className="w-4 h-4 text-[#0E7490] shrink-0" />
-                      )}
+                      {s}
                     </button>
                   );
                 })}
               </div>
+            </div>
+          </div>
 
-              {stepIdx > 0 && (
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setStepIdx((s) => Math.max(0, s - 1))}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#102848]/60 hover:text-[#102848] cursor-pointer"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    Câu trước
-                  </button>
+          {/* Phần 2: Chiếu lụa & Ống đũa tre cổ truyền */}
+          <div className="p-6 sm:p-8 bg-gradient-to-b from-[#FBF6EC] to-[#F4EAD6] text-center space-y-5">
+            <div className="max-w-xl mx-auto rounded-3xl bg-[#FFFDF8] border-2 border-[#DEC69B] p-5 sm:p-6 shadow-inner space-y-4">
+              <BambooChopstickCylinder phase={castPhase} />
+
+              {castPhase === "pouring" && previewSticks.length === 6 ? (
+                <div className="space-y-2 pt-1 text-left max-w-md mx-auto">
+                  <p className="text-xs font-extrabold text-[#8E241F] text-center mb-2">
+                    ✨ Sáu chiếc đũa tre đang xòa ra chiếu — đang đối chiếu 64
+                    quẻ Kinh Dịch...
+                  </p>
+                  {previewSticks.map((side, idx) => (
+                    <ChopstickBar
+                      key={idx}
+                      side={side}
+                      index={idx}
+                      animated
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-1 max-w-md mx-auto">
+                  <h3 className="text-base sm:text-lg font-extrabold text-[#2B160E]">
+                    {castPhase === "shaking"
+                      ? "Đang xóc đều 6 chiếc đũa tre trong ống..."
+                      : "Thành tâm nghĩ về điều vừa nhập rồi đổ đũa"}
+                  </h3>
+                  <p className="text-xs text-[#5C3A21]/80 leading-relaxed">
+                    Hệ thống dựa trên <b>tượng Âm/Dương của 6 chiếc đũa đổ ra</b>{" "}
+                    kết hợp <b>thời khắc Can Chi hiện tại</b> &{" "}
+                    <b>điều bạn vừa nhập</b> để luận quẻ ngay lập tức.
+                  </p>
                 </div>
               )}
             </div>
-          ) : (
-            /* Đã trả lời đủ 3 câu -> Màn Lắc Ống Xăm Gieo Quẻ */
-            <div className="p-6 sm:p-8 text-center space-y-5">
-              <div
-                className={`w-24 h-24 rounded-3xl bg-gradient-to-br from-[#102848] via-[#1C5168] to-[#F4D03F] text-white flex items-center justify-center mx-auto shadow-xl ${
-                  casting ? "animate-oracle-shake" : "animate-float-slow"
-                }`}
-              >
-                <span className="text-4xl" aria-hidden="true">
-                  🎋
-                </span>
-              </div>
 
-              <div className="max-w-md mx-auto space-y-1.5">
-                <h3 className="text-lg sm:text-xl font-extrabold text-[#102848]">
-                  {casting
-                    ? "Đang lắc ống xăm & luận giải thiên cơ..."
-                    : "Tâm thức đã hội tụ đủ 3 tầng năng lượng!"}
-                </h3>
-                <p className="text-xs text-[#102848]/65 leading-relaxed">
-                  Hít một hơi thật sâu và bấm nút bên dưới để mở lá quẻ duy nhất
-                  dành riêng cho bạn trong ngày hôm nay.
-                </p>
-              </div>
-
-              {/* Tóm tắt 3 lựa chọn vừa chọn (có thể bấm sửa nhanh) */}
-              <div className="max-w-lg mx-auto bg-[#F8FCFC] border border-[#DFF0F1] rounded-2xl p-3 text-left space-y-1.5">
-                {questions.map((q, idx) => (
-                  <div
-                    key={q.id}
-                    className="flex items-center justify-between gap-2 text-xs"
-                  >
-                    <span className="text-[#102848]/80 truncate">
-                      <b>Câu {idx + 1}:</b> {selectedAnswers[idx]}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={casting}
-                      onClick={() => {
-                        setSelectedAnswers((prev) => {
-                          const copy = { ...prev };
-                          delete copy[idx];
-                          return copy;
-                        });
-                        setStepIdx(idx);
-                      }}
-                      className="text-[11px] font-bold text-[#36A6AA] hover:underline shrink-0 cursor-pointer"
-                    >
-                      Đổi
-                    </button>
-                  </div>
-                ))}
-              </div>
-
+            <div className="flex justify-center">
               <button
-                type="button"
-                disabled={casting}
-                onClick={handleCastFortune}
-                className="btn-water-shimmer inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl bg-gradient-to-r from-[#102848] via-[#1E5B70] to-[#4DC0C4] text-white text-sm font-extrabold shadow-lg transition transform hover:scale-[1.02] cursor-pointer disabled:opacity-60"
+                type="submit"
+                disabled={castPhase !== "idle"}
+                className="btn-water-shimmer h-11 px-6 rounded-full bg-gradient-to-r from-[#8E241F] via-[#B43B2B] to-[#C87D28] hover:brightness-105 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-[#8E241F]/25 inline-flex items-center gap-2 transition transform active:scale-95 cursor-pointer disabled:opacity-60"
               >
-                <Sparkles className="w-4 h-4 text-[#F4D03F]" />
+                <Sparkles className="w-4 h-4 text-[#FFF1B8]" />
                 <span>
-                  {casting ? "Đang luận giải quẻ..." : "🔮 Gieo Quẻ Hôm Nay"}
+                  {castPhase === "shaking"
+                    ? "Đang xóc ống đũa..."
+                    : castPhase === "pouring"
+                    ? "Đang luận giải tượng đũa..."
+                    : "🥢 Xóc & Đổ Đũa Gieo Quẻ Ngay"}
                 </span>
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        </form>
       )}
     </div>
   );

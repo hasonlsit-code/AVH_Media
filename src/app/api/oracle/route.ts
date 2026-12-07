@@ -1,22 +1,240 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { dbAll, dbGet, dbRun } from "@/server/db";
 import { getSessionUser } from "@/server/auth";
 import { getAiRuntimeConfig } from "@/server/aiCompanion";
 import { getVietnamDateKey } from "@/lib/sudoku";
-import { DailyFortune, OracleProfile, OracleQuestion } from "@/types";
+import { DailyFortune } from "@/types";
 
 export const dynamic = "force-dynamic";
 
+const ORACLE_FORTUNE_SCHEMA = {
+  type: "object",
+  properties: {
+    luckTier: {
+      type: "string",
+      description: "Đại Cát, Thượng Cát hoặc Cát Lành",
+    },
+    poem: {
+      type: "string",
+      description:
+        "4 câu thơ lục bát hoặc thất ngôn vần điệu ứng với tượng đũa và mong cầu, ngăn cách bằng xuống dòng",
+    },
+    wishReading: {
+      type: "string",
+      description:
+        "Lời giải đáp trực diện, sâu sắc và ấm áp (2-3 câu) cho đúng điều người dùng vừa nhập muốn xin quẻ",
+    },
+    researchInsight: {
+      type: "string",
+      description:
+        "Giải nghĩa ngắn gọn vì sao tượng 6 chiếc đũa âm dương (Thượng quái - Hạ quái) và giờ gieo lại ứng với mong cầu này",
+    },
+    workFortune: {
+      type: "string",
+      description: "Lời khuyên thực tế cho công việc & dự án trong ngày (2 câu)",
+    },
+    connectionFortune: {
+      type: "string",
+      description:
+        "Lời khuyên về nhân duyên, đồng đội & tinh thần sức khỏe hôm nay (2 câu)",
+    },
+    luckyScore: {
+      type: "integer",
+      description: "Chỉ số cát tường từ 82 đến 99",
+    },
+    goldenHour: {
+      type: "string",
+      description: "Khung giờ đẹp nhất hôm nay, ví dụ 09:30 – 11:30",
+    },
+    luckyColor: {
+      type: "string",
+      description: "Màu sắc mang lại may mắn hôm nay",
+    },
+    microAction: {
+      type: "string",
+      description: "1 hành động nhỏ may mắn dễ làm ngay trong 2 phút",
+    },
+  },
+  required: [
+    "luckTier",
+    "poem",
+    "wishReading",
+    "researchInsight",
+    "workFortune",
+    "connectionFortune",
+    "luckyScore",
+    "goldenHour",
+    "luckyColor",
+    "microAction",
+  ],
+};
+
+interface TrigramInfo {
+  code: string;
+  symbol: string;
+  element: string;
+  trigramName: string;
+}
+
+const TRIGRAMS: Record<string, TrigramInfo> = {
+  "111": { code: "111", symbol: "☰", element: "Thiên", trigramName: "Càn" },
+  "110": { code: "110", symbol: "☱", element: "Trạch", trigramName: "Đoài" },
+  "101": { code: "101", symbol: "☲", element: "Hỏa", trigramName: "Ly" },
+  "100": { code: "100", symbol: "☳", element: "Lôi", trigramName: "Chấn" },
+  "011": { code: "011", symbol: "☴", element: "Phong", trigramName: "Tốn" },
+  "010": { code: "010", symbol: "☵", element: "Thủy", trigramName: "Khảm" },
+  "001": { code: "001", symbol: "☶", element: "Sơn", trigramName: "Cấn" },
+  "000": { code: "000", symbol: "☷", element: "Địa", trigramName: "Khôn" },
+};
+
+// Bảng tên chuẩn 64 quẻ Kinh Dịch theo khóa "Thượng_Hạ"
+const HEXAGRAM_TITLES: Record<string, { num: number; name: string }> = {
+  "111_111": { num: 1, name: "Quẻ Thuần Càn (Khởi Vận Hanh Thông)" },
+  "000_000": { num: 2, name: "Quẻ Thuần Khôn (Đất Lành Chở Che)" },
+  "010_100": { num: 3, name: "Quẻ Thủy Lôi Truân (Mầm Xanh Vươn Nắng)" },
+  "001_010": { num: 4, name: "Quẻ Sơn Thủy Mông (Khai Mở Trí Sáng)" },
+  "010_111": { num: 5, name: "Quẻ Thủy Thiên Nhu (Thời Cơ Chín Muồi)" },
+  "111_010": { num: 6, name: "Quẻ Thiên Thủy Tụng (Hóa Giải Thuận Hòa)" },
+  "000_010": { num: 7, name: "Quẻ Địa Thủy Sư (Vững Vàng Đội Ngũ)" },
+  "010_000": { num: 8, name: "Quẻ Thủy Địa Tỷ (Gắn Kết Tương Trợ)" },
+  "011_111": { num: 9, name: "Quẻ Phong Thiên Tiểu Súc (Tích Tiểu Thành Đại)" },
+  "111_110": { num: 10, name: "Quẻ Thiên Trạch Lý (Vững Bước Đường Xa)" },
+  "000_111": { num: 11, name: "Quẻ Địa Thiên Thái (Thiên Địa Giao Hòa)" },
+  "111_000": { num: 12, name: "Quẻ Thiên Địa Bĩ (Chuyển Mình Khai Sáng)" },
+  "111_101": { num: 13, name: "Quẻ Thiên Hỏa Đồng Nhân (Đồng Tâm Hiệp Lực)" },
+  "101_111": { num: 14, name: "Quẻ Hỏa Thiên Đại Hữu (Tài Lộc Rực Rỡ)" },
+  "000_001": { num: 15, name: "Quẻ Địa Sơn Khiêm (Khiêm Nhu Đắc Lộc)" },
+  "100_000": { num: 16, name: "Quẻ Lôi Địa Dự (Hứng Khởi Đón Tin Vui)" },
+  "110_100": { num: 17, name: "Quẻ Trạch Lôi Tùy (Thuận Dòng Đắc Lợi)" },
+  "001_011": { num: 18, name: "Quẻ Sơn Phong Cổ (Đổi Mới Thành Công)" },
+  "000_110": { num: 19, name: "Quẻ Địa Trạch Lâm (Phúc Khí Lâm Môn)" },
+  "011_000": { num: 20, name: "Quẻ Phong Địa Quan (Thấu Suốt Cơ Duyên)" },
+  "101_100": { num: 21, name: "Quẻ Hỏa Lôi Phệ Hạp (Quyết Đoán Khai Thông)" },
+  "001_101": { num: 22, name: "Quẻ Sơn Hỏa Bí (Sáng Tạo Thăng Hoa)" },
+  "001_000": { num: 23, name: "Quẻ Sơn Địa Bác (Buông Nhẹ Đón Mới)" },
+  "000_100": { num: 24, name: "Quẻ Địa Lôi Phục (Dương Khí Hồi Sinh)" },
+  "111_100": { num: 25, name: "Quẻ Thiên Lôi Vô Vọng (Chân Thành Đắc Phúc)" },
+  "001_111": { num: 26, name: "Quẻ Sơn Thiên Đại Súc (Nội Lực Sung Mãn)" },
+  "001_100": { num: 27, name: "Quẻ Sơn Lôi Di (Bồi Đắp Sức Khỏe)" },
+  "110_011": { num: 28, name: "Quẻ Trạch Phong Đại Quá (Bứt Phá Phi Thường)" },
+  "010_010": { num: 29, name: "Quẻ Thuần Khảm (Bền Chí Vượt Sóng)" },
+  "101_101": { num: 30, name: "Quẻ Thuần Ly (Hào Quang Tỏa Rạng)" },
+  "110_001": { num: 31, name: "Quẻ Trạch Sơn Hàm (Tâm Ý Tương Thông)" },
+  "100_011": { num: 32, name: "Quẻ Lôi Phong Hằng (Kiên Định Bền Lâu)" },
+  "111_001": { num: 33, name: "Quẻ Thiên Sơn Độn (Tĩnh Tâm Dưỡng Sức)" },
+  "100_111": { num: 34, name: "Quẻ Lôi Thiên Đại Tráng (Khí Thế Vươn Cao)" },
+  "101_000": { num: 35, name: "Quẻ Hỏa Địa Tấn (Thăng Tiến Rộng Mở)" },
+  "000_101": { num: 36, name: "Quẻ Địa Hỏa Minh Di (Giữ Lửa Nội Tâm)" },
+  "011_101": { num: 37, name: "Quẻ Phong Hỏa Gia Nhân (Ấm Êm Hòa Thuận)" },
+  "101_110": { num: 38, name: "Quẻ Hỏa Trạch Khuê (Dị Biệt Hóa Duyên)" },
+  "010_001": { num: 39, name: "Quẻ Thủy Sơn Kiển (Chuyển Khó Hóa Lành)" },
+  "100_010": { num: 40, name: "Quẻ Lôi Thủy Giải (Cởi Mở Hanh Thông)" },
+  "001_110": { num: 41, name: "Quẻ Sơn Trạch Tổn (Tinh Gọn Đắc Lộc)" },
+  "011_100": { num: 42, name: "Quẻ Phong Lôi Ích (Tài Vận Gia Tăng)" },
+  "110_111": { num: 43, name: "Quẻ Trạch Thiên Quải (Dứt Khoát Đón Lộc)" },
+  "111_011": { num: 44, name: "Quẻ Thiên Phong Cấu (Cơ Duyên Bất Ngờ)" },
+  "110_000": { num: 45, name: "Quẻ Trạch Địa Tụy (Quý Nhân Hội Tụ)" },
+  "000_011": { num: 46, name: "Quẻ Địa Phong Thăng (Vươn Lên Từng Bậc)" },
+  "110_010": { num: 47, name: "Quẻ Trạch Thủy Khốn (Vững Tâm Hóa Giải)" },
+  "010_011": { num: 48, name: "Quẻ Thủy Phong Tỉnh (Mạch Nguồn Dồi Dào)" },
+  "110_101": { num: 49, name: "Quẻ Trạch Hỏa Cách (Đổi Mới Đột Phá)" },
+  "101_011": { num: 50, name: "Quẻ Hỏa Phong Đỉnh (Vững Vàng Thành Tựu)" },
+  "100_100": { num: 51, name: "Quẻ Thuần Chấn (Khởi Động Mạnh Mẽ)" },
+  "001_001": { num: 52, name: "Quẻ Thuần Cấn (An Tĩnh Tự Tại)" },
+  "011_001": { num: 53, name: "Quẻ Phong Sơn Tiệm (Tiến Bước Vững Chắc)" },
+  "100_110": { num: 54, name: "Quẻ Lôi Trạch Quy Muội (Hài Hòa Nhân Duyên)" },
+  "100_101": { num: 55, name: "Quẻ Lôi Hỏa Phong (Đầy Đặn Thịnh Vượng)" },
+  "101_001": { num: 56, name: "Quẻ Hỏa Sơn Lữ (Trải Nghiệm Đắc Ý)" },
+  "011_011": { num: 57, name: "Quẻ Thuần Tốn (Gió Lành Đưa Lối)" },
+  "110_110": { num: 58, name: "Quẻ Thuần Đoài (Niềm Vui Lan Tỏa)" },
+  "011_010": { num: 59, name: "Quẻ Phong Thủy Hoán (Mây Tan Trời Sáng)" },
+  "010_110": { num: 60, name: "Quẻ Thủy Trạch Tiết (Điều Độ Vững Bền)" },
+  "011_110": { num: 61, name: "Quẻ Phong Trạch Trung Phu (Tín Nghĩa Viên Mãn)" },
+  "100_001": { num: 62, name: "Quẻ Lôi Sơn Tiểu Quá (Chăm Chút Chi Tiết)" },
+  "010_101": { num: 63, name: "Quẻ Thủy Hỏa Ký Tế (Mọi Sự Viên Thành)" },
+  "101_010": { num: 64, name: "Quẻ Hỏa Thủy Vị Tế (Khởi Mở Hành Trình Mới)" },
+};
+
+function getVietnamHourSign(now = new Date()): string {
+  const vnTime = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  const h = vnTime.getUTCHours();
+  const m = String(vnTime.getUTCMinutes()).padStart(2, "0");
+  const hh = String(h).padStart(2, "0");
+  const branches = [
+    "Giờ Tý",
+    "Giờ Sửu",
+    "Giờ Dần",
+    "Giờ Mão",
+    "Giờ Thìn",
+    "Giờ Tỵ",
+    "Giờ Ngọ",
+    "Giờ Mùi",
+    "Giờ Thân",
+    "Giờ Dậu",
+    "Giờ Tuất",
+    "Giờ Hợi",
+  ];
+  const branchIdx = Math.floor(((h + 1) % 24) / 2);
+  return `${branches[branchIdx]} (${hh}:${m})`;
+}
+
+function resolveHexagramFromChopsticks(chopsticks: Array<"Dương" | "Âm">) {
+  const bits = chopsticks.map((c) => (c === "Dương" ? "1" : "0"));
+  const lowerKey = `${bits[0]}${bits[1]}${bits[2]}`;
+  const upperKey = `${bits[3]}${bits[4]}${bits[5]}`;
+  const lower = TRIGRAMS[lowerKey] || TRIGRAMS["111"];
+  const upper = TRIGRAMS[upperKey] || TRIGRAMS["101"];
+  const found = HEXAGRAM_TITLES[`${upperKey}_${lowerKey}`] || {
+    num: 14,
+    name: "Quẻ Hỏa Thiên Đại Hữu",
+  };
+  const yangCount = chopsticks.filter((c) => c === "Dương").length;
+  const yinCount = 6 - yangCount;
+
+  return {
+    hexagramNumber: found.num,
+    hexagramName: found.name,
+    upper,
+    lower,
+    yangCount,
+    yinCount,
+  };
+}
+
+function generateRandomChopsticks(): Array<"Dương" | "Âm"> {
+  const sticks: Array<"Dương" | "Âm"> = [];
+  for (let i = 0; i < 6; i++) {
+    sticks.push(crypto.randomInt(0, 2) === 1 ? "Dương" : "Âm");
+  }
+  return sticks;
+}
+
+function parseJsonSafe(raw: string): Record<string, unknown> | null {
+  const cleaned = raw
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    return JSON.parse(cleaned.slice(start, end + 1)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 async function callConfiguredAiJson(
   systemPrompt: string,
-  userPrompt: string,
-  maxTokens = 1200
-): Promise<string | null> {
+  userPrompt: string
+): Promise<Record<string, unknown> | null> {
   const cfg = await getAiRuntimeConfig();
   if (!cfg.apiKey) return null;
 
   try {
+    let raw = "";
     if (cfg.provider === "gemini") {
       const ai = new GoogleGenAI({ apiKey: cfg.apiKey });
       try {
@@ -27,342 +245,184 @@ async function callConfiguredAiJson(
           response_format: {
             type: "text",
             mime_type: "application/json",
+            schema: ORACLE_FORTUNE_SCHEMA,
           },
           generation_config: {
-            max_output_tokens: Math.max(maxTokens, 1100),
+            max_output_tokens: 1350,
             temperature: 0.85,
           },
         });
-        return (res.output_text || "").trim() || null;
+        raw = (res.output_text || "").trim();
       } catch {
         const retry = await ai.interactions.create({
           model: cfg.model,
           system_instruction: systemPrompt,
           input: userPrompt,
           generation_config: {
-            max_output_tokens: Math.max(maxTokens, 1100),
+            max_output_tokens: 1350,
             temperature: 0.85,
           },
         });
-        return (retry.output_text || "").trim() || null;
+        raw = (retry.output_text || "").trim();
+      }
+    } else {
+      const endpoint = `${cfg.baseUrl.replace(/\/$/, "")}/chat/completions`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${cfg.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: cfg.model,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+          response_format: { type: "json_object" },
+          max_tokens: 1350,
+          temperature: 0.85,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        raw = String(data?.choices?.[0]?.message?.content || "").trim();
       }
     }
 
-    const endpoint = `${cfg.baseUrl.replace(/\/$/, "")}/chat/completions`;
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${cfg.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: cfg.model,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        max_tokens: maxTokens,
-        temperature: 0.85,
-      }),
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return String(data?.choices?.[0]?.message?.content || "").trim() || null;
+    return raw ? parseJsonSafe(raw) : null;
   } catch (err) {
     console.warn("[Oracle AI fallback]", err);
     return null;
   }
 }
 
-function extractJsonBlock(raw: string): unknown {
-  const cleaned = raw
-    .replace(/^```json\s*/i, "")
-    .replace(/^```\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
-  const firstBrace = cleaned.search(/[\[{]/);
-  if (firstBrace > 0) {
-    return JSON.parse(cleaned.slice(firstBrace));
-  }
-  return JSON.parse(cleaned);
-}
-
-function buildFallbackQuestions(dateKey: string): OracleQuestion[] {
-  const seed = dateKey
+function buildFallbackChopstickFortune({
+  firstName,
+  jobTitle,
+  wishTopic,
+  chopsticks,
+  castTimeSign,
+  dateKey,
+}: {
+  firstName: string;
+  jobTitle: string;
+  wishTopic: string;
+  chopsticks: Array<"Dương" | "Âm">;
+  castTimeSign: string;
+  dateKey: string;
+}): DailyFortune {
+  const hex = resolveHexagramFromChopsticks(chopsticks);
+  const seed = (firstName + dateKey + wishTopic + chopsticks.join(""))
     .split("")
     .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
 
-  const bank1: OracleQuestion[] = [
-    {
-      id: "q1",
-      pillar: "Nhịp sinh học & Cảm xúc (Affective Check-in)",
-      question:
-        "Khi vừa bắt đầu ngày hôm nay, nguồn năng lượng bên trong bạn giống với hình ảnh nào nhất?",
-      options: [
-        "☀️ Tia nắng sớm: Tỉnh táo, sẵn sàng bứt tốc ngay",
-        "🌊 Mặt hồ tĩnh: Điềm đạm, muốn làm từng việc chắc chắn",
-        "🔥 Ngọn lửa ấm: Đầy cảm hứng sáng tạo và muốn thử cái mới",
-        "🌿 Cơn gió nhẹ: Hơi chậm nhịp, cần khởi động từ tốn",
-      ],
-    },
-    {
-      id: "q1",
-      pillar: "Năng lượng nhận thức (Circadian Rhythm)",
-      question:
-        "Trạng thái tâm trí hiện tại của bạn đang nghiêng về tần số nào nhất?",
-      options: [
-        "⚡ Sắc bén & quyết đoán, muốn chốt nhanh đầu việc",
-        "🎨 Bay bổng & giàu trí tưởng tượng",
-        "🤝 Muốn trò chuyện, kết nối và lắng nghe mọi người",
-        "🧘 Cần không gian yên tĩnh để tập trung sâu",
-      ],
-    },
+  const colors = [
+    "Xanh Ngọc Lam",
+    "Vàng Hổ Phách",
+    "Đỏ Chu Sa",
+    "Xanh Lá Trúc",
+    "Trắng Ánh Kim",
   ];
-
-  const bank2: OracleQuestion[] = [
-    {
-      id: "q2",
-      pillar: "Trạng thái Dòng chảy (Flow State — Csikszentmihalyi)",
-      question:
-        "Đâu là thử thách hoặc mục tiêu chính bạn muốn hóa giải đẹp nhất trong hôm nay?",
-      options: [
-        "🎯 Hoàn thành xuất sắc một đầu việc quan trọng đang chờ",
-        "💡 Tìm ra ý tưởng đột phá cho dự án / sản phẩm",
-        "💬 Tháo gỡ nút thắt giao tiếp hoặc phối hợp nhóm mượt hơn",
-        "⚖️ Giữ cân bằng, không để bản thân bị quá tải",
-      ],
-    },
-    {
-      id: "q2",
-      pillar: "Động lực Mục tiêu (Goal Framing)",
-      question:
-        "Nếu tối nay nhìn lại ngày hôm nay, điều gì sẽ khiến bạn mỉm cười hài lòng nhất?",
-      options: [
-        "🏆 Vượt tiến độ công việc khó nhằn nhất",
-        "✨ Học hoặc tạo ra được một thành phẩm thật ưng ý",
-        "💛 Mang lại niềm vui và năng lượng tích cực cho đồng đội",
-        "🌱 Chăm sóc tốt tinh thần và giữ nhịp làm việc bền bỉ",
-      ],
-    },
+  const hours = [
+    "09:00 – 11:00",
+    "10:00 – 11:45",
+    "14:00 – 16:00",
+    "15:00 – 17:00",
   ];
-
-  const bank3: OracleQuestion[] = [
-    {
-      id: "q3",
-      pillar: "Trực giác phóng chiếu (Jungian Synchronicity)",
-      question:
-        "Hãy chọn ngay biểu tượng thu hút ánh nhìn của bạn ở giây đầu tiên để kết nối quẻ hôm nay:",
-      options: [
-        "🐉 Kim Long Vượt Mây — Biểu tượng của cơ hội & bứt phá",
-        "🪷 Liên Hoa Tỏa Sáng — Biểu tượng của sự minh mẫn & hài hòa",
-        "🧭 La Bàn Ánh Sao — Biểu tượng của định hướng chuẩn xác",
-        "🎋 Trúc Xanh Đón Gió — Biểu tượng của bản lĩnh & dẻo dai",
-      ],
-    },
-    {
-      id: "q3",
-      pillar: "Cộng hưởng biểu tượng (Projective Archetype)",
-      question:
-        "Trong khoảnh khắc này, cổ vật nào dưới đây gợi cho bạn cảm giác may mắn nhất?",
-      options: [
-        "🔔 Chuông Gió Bạch Ngọc — Tin vui và quý nhân tương trợ",
-        "📜 Cuộn Thư Vàng — Trí tuệ sáng suốt và lời giải thông suốt",
-        "💎 Thạch Anh Tím — Trực giác nhạy bén và cảm hứng nghệ thuật",
-        "🏮 Đèn Lồng Đỏ — Nhiệt huyết ấm áp và tài lộc hanh thông",
-      ],
-    },
-  ];
-
-  return [
-    bank1[seed % bank1.length],
-    bank2[(seed + 1) % bank2.length],
-    bank3[(seed + 2) % bank3.length],
-  ];
-}
-
-async function generateDailyQuestions(
-  profile: OracleProfile,
-  jobTitle: string,
-  dateKey: string
-): Promise<OracleQuestion[]> {
-  const sys = [
-    "Bạn là chuyên gia tâm lý học hành vi ứng dụng kết hợp nghệ thuật gieo quẻ phương Đông hiện đại.",
-    "Hãy tạo ĐÚNG 3 câu hỏi trắc nghiệm ngắn gọn, cuốn hút bằng tiếng Việt để khảo sát trạng thái trong ngày của người dùng trước khi gieo quẻ.",
-    "Dựa trên 3 nền tảng nghiên cứu: (1) Nhịp sinh học & Cảm xúc đầu ngày (Circadian/Affect), (2) Trạng thái Dòng chảy công việc (Flow State), (3) Trực giác biểu tượng phóng chiếu (Jungian Archetype).",
-    "CHỈ trả về JSON hợp lệ dạng mảng 3 phần tử, KHÔNG giải thích thêm:",
-    '[{"id":"q1","pillar":"...","question":"...","options":["...","...","...","..."]}, ...]',
-  ].join("\n");
-
-  const prompt = `Ngày: ${dateKey}. Vai trò công việc: ${jobTitle}. Hồ sơ nền: nhịp năng lượng "${profile.chronotype}", phong cách "${profile.workStyle}", ưu tiên "${profile.corePriority}", tính cách "${profile.energyTrait}". Tạo 3 câu hỏi mới mẻ, gần gũi, mỗi câu 4 lựa chọn có emoji sinh động.`;
-
-  const raw = await callConfiguredAiJson(sys, prompt, 520);
-  if (raw) {
-    try {
-      const parsed = extractJsonBlock(raw);
-      if (Array.isArray(parsed) && parsed.length >= 3) {
-        const normalized: OracleQuestion[] = parsed.slice(0, 3).map((item, idx) => ({
-          id: `q${idx + 1}`,
-          pillar: String(item?.pillar || ` Khía cạnh #${idx + 1}`).trim(),
-          question: String(item?.question || "").trim(),
-          options: Array.isArray(item?.options)
-            ? item.options.slice(0, 4).map((o: unknown) => String(o).trim()).filter(Boolean)
-            : [],
-        }));
-        if (
-          normalized.every(
-            (q) => q.question.length > 8 && q.options.length >= 3
-          )
-        ) {
-          return normalized;
-        }
-      }
-    } catch {
-      // Fallback bên dưới
-    }
-  }
-
-  return buildFallbackQuestions(dateKey);
-}
-
-function buildFallbackFortune(
-  fullName: string,
-  jobTitle: string,
-  profile: OracleProfile,
-  answers: { question: string; answer: string }[],
-  dateKey: string
-): DailyFortune {
-  const seed = (fullName + dateKey + answers.map((a) => a.answer).join(""))
-    .split("")
-    .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-
-  const hexagrams = [
-    {
-      num: 14,
-      name: "Quẻ Hỏa Thiên Đại Hữu",
-      tier: "Đại Cát",
-      poem: "Mặt trời tỏa rạng giữa trời cao,\nÝ sáng tâm thông lộc dạt dào.\nĐồng đội chung tay thêm vững bước,\nViệc khó hôm nay hóa nhẹ nhàng.",
-      color: "Vàng Hổ Phách",
-    },
-    {
-      num: 37,
-      name: "Quẻ Phong Hỏa Gia Nhân",
-      tier: "Thượng Cát",
-      poem: "Gió thổi lửa hồng ấm bốn phương,\nLời hay ý đẹp mở trăm đường.\nTập trung một đích đừng phân tán,\nThành quả chiều về rạng sắc hương.",
-      color: "Xanh Ngọc Lam",
-    },
-    {
-      num: 46,
-      name: "Quẻ Địa Phong Thăng",
-      tier: "Thượng Cát",
-      poem: "Mầm xanh vươn thẳng đón mây lành,\nTừng bước kiên trì nghiệp tất thành.\nQuý nhân bên cạnh trao gợi mở,\n Vững vàng tiến bước đón tin nhanh.",
-      color: "Xanh Lá Trúc",
-    },
-    {
-      num: 61,
-      name: "Quẻ Phong Trạch Trung Phu",
-      tier: "Cát Lành",
-      poem: "Tâm sáng như gương chiếu mặt hồ,\nChân thành kết nối vạn duyên phô.\nGiữ nhịp khoan thai mà chuẩn xác,\nÝ tưởng đơm hoa đẹp bất ngờ.",
-      color: "Trắng Ánh Kim",
-    },
-  ];
-
-  const picked = hexagrams[seed % hexagrams.length];
-  const goldenHour = profile.chronotype.includes("Sáng")
-    ? "08:45 – 11:00"
-    : profile.chronotype.includes("Đêm") || profile.chronotype.includes("Chiều")
-    ? "14:30 – 17:00"
-    : "09:30 – 11:30";
+  const luckTiers = ["Đại Cát", "Thượng Cát", "Cát Lành"];
 
   return {
-    hexagramNumber: picked.num,
-    hexagramName: picked.name,
-    luckTier: picked.tier,
-    poem: picked.poem,
-    researchInsight: `Dựa trên nhịp năng lượng (${profile.chronotype}) và phong cách "${profile.workStyle}", tâm trí bạn hôm nay đạt hiệu suất cao nhất khi gom các việc cùng nhóm lại thay vì chuyển ngữ cảnh liên tục.`,
-    workFortune: `Trong vai trò ${jobTitle || "thành viên"}, hôm nay rất thuận lợi để bạn chốt gọn đầu việc trọng tâm trong khung giờ vàng. Một chi tiết tinh tế bạn chăm chút sẽ tạo ấn tượng tốt bất ngờ.`,
+    hexagramNumber: hex.hexagramNumber,
+    hexagramName: hex.hexagramName,
+    luckTier: luckTiers[seed % luckTiers.length],
+    poem: `Sáu đũa gieo xuống chiếu lành,\n${hex.upper.element} trên ${hex.lower.element} dưới kết thành duyên may.\nTâm thành cầu chuyện hôm nay,\nVững lòng tiến bước lộc đầy trong tay.`,
+    wishTopic,
+    chopsticks,
+    castTimeSign,
+    wishReading: `Ứng theo điều ${firstName} vừa cầu về "${wishTopic}", tượng ${hex.yangCount} đũa Dương – ${hex.yinCount} đũa Âm cho thấy cơ hội đang mở ra theo chiều thuận. Chỉ cần bạn chủ động chốt bước đầu tiên rõ ràng, kết quả trong ngày sẽ êm xuôi vượt mong đợi.`,
+    researchInsight: `Bộ 6 chiếc đũa đổ ra gồm ${hex.yangCount} Dương • ${hex.yinCount} Âm vào ${castTimeSign}, kết thành Thượng quái ${hex.upper.trigramName} (${hex.upper.element}) và Hạ quái ${hex.lower.trigramName} (${hex.lower.element}) — chủ về sự thông suốt và quý nhân đồng hành.`,
+    workFortune: `Trong công việc (${jobTitle || "thành viên"}), hôm nay thuận lợi để giải quyết dứt điểm việc quan trọng nhất thay vì ôm đồm nhiều đầu việc lẻ.`,
     connectionFortune:
-      "Sự cởi mở và một lời khen đúng lúc dành cho đồng nghiệp sẽ giúp không khí làm việc nhóm hôm nay cực kỳ ăn ý và suôn sẻ.",
-    luckyScore: 84 + (seed % 15),
-    goldenHour,
-    luckyColor: picked.color,
+      "Sự cởi mở, nhẹ nhàng khi trao đổi với đồng nghiệp hôm nay sẽ mang lại sự phối hợp ăn ý, đồng thời nhớ ăn uống đúng bữa để giữ nền sức khỏe bền bỉ.",
+    luckyScore: 85 + (seed % 14),
+    goldenHour: hours[seed % hours.length],
+    luckyColor: colors[seed % colors.length],
     microAction:
-      "Dành 2 phút viết ra 1 đầu việc quan trọng nhất hôm nay và hoàn thành nó trước khi mở mạng xã hội.",
+      "Uống một ngụm nước ấm, hít sâu 3 nhịp và bắt tay ngay vào việc đầu tiên liên quan đến điều bạn vừa cầu.",
   };
 }
 
-async function castFortune(
-  fullName: string,
-  jobTitle: string,
-  birthday: string,
-  profile: OracleProfile,
-  answers: { question: string; answer: string }[],
-  dateKey: string
-): Promise<DailyFortune> {
-  const sys = [
-    "Bạn là bậc thầy luận quẻ Kinh Dịch hiện đại kết hợp Tâm lý học Năng suất (Flow & Chronobiology) dành cho thành viên An Viet Media.",
-    "Dựa vào hồ sơ nền của thành viên và 3 câu trả lời hôm nay, hãy gieo 1 quẻ tích cực, sâu sắc, truyền cảm hứng và cá nhân hóa sát thực tế.",
-    "TUYỆT ĐỐI không phán xui xẻo tiêu cực gây hoang mang; luôn hướng tới giải pháp chủ động, may mắn và khích lệ.",
-    "CHỈ trả về đúng 1 object JSON hợp lệ (KHÔNG kèm markdown hay lời dẫn):",
-    '{"hexagramNumber":14,"hexagramName":"Quẻ ...","luckTier":"Đại Cát | Thượng Cát | Trung Cát","poem":"4 câu thơ ngắn vần điệu xuống dòng bằng \\n","researchInsight":"1-2 câu phân tích tâm lý học ứng dụng từ câu trả lời hôm nay","workFortune":"Lời khuyên công việc cụ thể hôm nay (2-3 câu)","connectionFortune":"Lời khuyên giao tiếp đồng đội & cảm xúc (1-2 câu)","luckyScore":92,"goldenHour":"09:30 - 11:30","luckyColor":"Xanh Ngọc Lam","microAction":"1 hành động nhỏ 2 phút kích hoạt may mắn & năng suất"}',
-  ].join("\n");
+async function castChopstickFortune({
+  firstName,
+  jobTitle,
+  wishTopic,
+  chopsticks,
+  castTimeSign,
+  dateKey,
+}: {
+  firstName: string;
+  jobTitle: string;
+  wishTopic: string;
+  chopsticks: Array<"Dương" | "Âm">;
+  castTimeSign: string;
+  dateKey: string;
+}): Promise<DailyFortune> {
+  const hex = resolveHexagramFromChopsticks(chopsticks);
+  const fallback = buildFallbackChopstickFortune({
+    firstName,
+    jobTitle,
+    wishTopic,
+    chopsticks,
+    castTimeSign,
+    dateKey,
+  });
 
-  const birthMonthDay = birthday ? birthday.slice(5) : "ẩn";
-  const qaText = answers
-    .map((a, idx) => `${idx + 1}. ${a.question} -> Chọn: ${a.answer}`)
-    .join("\n");
+  const sys = [
+    "Bạn là bậc thầy giải quẻ Đổ Đũa Âm Dương cổ truyền kết hợp Kinh Dịch ứng dụng dành cho thành viên An Viet Media.",
+    "Người dùng đã thành tâm nhập điều muốn cầu xin hôm nay và xóc đổ 6 chiếc đũa tre âm dương (tương ứng 6 hào từ dưới lên tạo thành Thượng quái & Hạ quái).",
+    "Hãy luận giải TRỰC DIỆN, SÁT VỚI MONG CẦU người dùng vừa nhập, văn phong ấm áp, sâu sắc, tích cực, khích lệ hành động và giữ gìn sức khỏe.",
+    "TUYỆT ĐỐI không hù dọa xui rủi tiêu cực. Trong câu chữ dùng dấu nháy đơn '...' thay vì dấu ngoặc kép thẳng.",
+  ].join("\n");
 
   const prompt = [
-    `Ngày gieo quẻ: ${dateKey}`,
-    `Tên gọi: ${fullName} | Vai trò: ${jobTitle} | Sinh nhật (MM-DD): ${birthMonthDay}`,
-    `Hồ sơ gốc: Nhịp sinh học="${profile.chronotype}", Phong cách làm việc="${profile.workStyle}", Ưu tiên="${profile.corePriority}", Năng lượng="${profile.energyTrait}"`,
-    `Câu trả lời hôm nay:\n${qaText}`,
+    `Ngày gieo: ${dateKey} | Thời khắc đổ đũa: ${castTimeSign}`,
+    `Người gieo: ${firstName} (${jobTitle})`,
+    `ĐIỀU MUỐN XIN QUẺ HÔM NAY: "${wishTopic}"`,
+    `KẾT QUẢ 6 ĐŨA ÂM DƯƠNG ĐỔ RA: [${chopsticks.join(", ")}] (${hex.yangCount} đũa Dương, ${hex.yinCount} đũa Âm)`,
+    `TƯỢNG QUẺ ỨNG HIỆN: Quẻ số #${hex.hexagramNumber} - ${hex.hexagramName} (Thượng quái ${hex.upper.trigramName}/${hex.upper.element} ${hex.upper.symbol}, Hạ quái ${hex.lower.trigramName}/${hex.lower.element} ${hex.lower.symbol})`,
+    "Hãy luận giải thật cuốn hút và bám sát mong cầu trên.",
   ].join("\n");
 
-  const raw = await callConfiguredAiJson(sys, prompt, 620);
-  if (raw) {
-    try {
-      const p = extractJsonBlock(raw) as Record<string, unknown>;
-      if (p && p.hexagramName && p.workFortune) {
-        return {
-          hexagramNumber: Math.max(
-            1,
-            Math.min(64, Number(p.hexagramNumber) || 14)
-          ),
-          hexagramName: String(p.hexagramName),
-          luckTier: String(p.luckTier || "Thượng Cát"),
-          poem: String(p.poem || ""),
-          researchInsight: String(p.researchInsight || ""),
-          workFortune: String(p.workFortune || ""),
-          connectionFortune: String(p.connectionFortune || ""),
-          luckyScore: Math.max(
-            78,
-            Math.min(99, Math.round(Number(p.luckyScore) || 90))
-          ),
-          goldenHour: String(p.goldenHour || "09:30 – 11:30"),
-          luckyColor: String(p.luckyColor || "Xanh Ngọc Lam"),
-          microAction: String(
-            p.microAction ||
-              "Uống một ngụm nước ấm và chọn 1 việc quan trọng nhất để bắt đầu ngay."
-          ),
-        };
-      }
-    } catch {
-      // Fallback bên dưới
-    }
+  const parsed = await callConfiguredAiJson(sys, prompt);
+  if (parsed && parsed.wishReading && parsed.workFortune) {
+    return {
+      hexagramNumber: hex.hexagramNumber,
+      hexagramName: hex.hexagramName,
+      luckTier: String(parsed.luckTier || fallback.luckTier).trim(),
+      poem: String(parsed.poem || fallback.poem).trim(),
+      wishTopic,
+      chopsticks,
+      castTimeSign,
+      wishReading: String(parsed.wishReading).trim(),
+      researchInsight: String(
+        parsed.researchInsight || fallback.researchInsight
+      ).trim(),
+      workFortune: String(parsed.workFortune).trim(),
+      connectionFortune: String(
+        parsed.connectionFortune || fallback.connectionFortune
+      ).trim(),
+      luckyScore: Math.max(
+        80,
+        Math.min(99, Math.round(Number(parsed.luckyScore) || fallback.luckyScore))
+      ),
+      goldenHour: String(parsed.goldenHour || fallback.goldenHour).trim(),
+      luckyColor: String(parsed.luckyColor || fallback.luckyColor).trim(),
+      microAction: String(parsed.microAction || fallback.microAction).trim(),
+    };
   }
 
-  return buildFallbackFortune(fullName, jobTitle, profile, answers, dateKey);
-}
-
-function mapProfileRow(row: Record<string, unknown>): OracleProfile {
-  return {
-    userId: String(row.user_id),
-    chronotype: String(row.chronotype || ""),
-    workStyle: String(row.work_style || ""),
-    corePriority: String(row.core_priority || ""),
-    energyTrait: String(row.energy_trait || ""),
-    updatedAt: String(row.updated_at || ""),
-  };
+  return fallback;
 }
 
 export async function GET() {
@@ -372,64 +432,24 @@ export async function GET() {
   }
 
   const today = getVietnamDateKey();
-  const [profileRow, todaySession, historyRows] = await Promise.all([
-    dbGet<Record<string, unknown>>(
-      "SELECT * FROM oracle_profiles WHERE user_id = ?",
-      [user.id]
-    ),
+  const [todaySession, historyRows] = await Promise.all([
     dbGet<Record<string, unknown>>(
       "SELECT * FROM oracle_daily_sessions WHERE user_id = ? AND fortune_date = ?",
       [user.id, today]
     ),
     dbAll<Record<string, unknown>>(
-      "SELECT fortune_date, fortune_json FROM oracle_daily_sessions WHERE user_id = ? AND fortune_json IS NOT NULL ORDER BY fortune_date DESC LIMIT 7",
+      "SELECT fortune_date, fortune_json FROM oracle_daily_sessions WHERE user_id = ? AND fortune_json IS NOT NULL ORDER BY fortune_date DESC LIMIT 8",
       [user.id]
     ),
   ]);
 
-  const profile = profileRow ? mapProfileRow(profileRow) : null;
   let todayFortune: DailyFortune | null = null;
-  let todayQuestions: OracleQuestion[] = [];
-
-  if (todaySession) {
-    if (todaySession.fortune_json) {
-      try {
-        todayFortune = JSON.parse(String(todaySession.fortune_json));
-      } catch {
-        todayFortune = null;
-      }
+  if (todaySession?.fortune_json) {
+    try {
+      todayFortune = JSON.parse(String(todaySession.fortune_json));
+    } catch {
+      todayFortune = null;
     }
-    if (todaySession.questions_json) {
-      try {
-        todayQuestions = JSON.parse(String(todaySession.questions_json));
-      } catch {
-        todayQuestions = [];
-      }
-    }
-  }
-
-  // Nếu đã có hồ sơ 1 lần & hôm nay chưa bói quẻ mà chưa sinh câu hỏi -> sinh và lưu câu hỏi hôm nay
-  if (profile && !todayFortune && todayQuestions.length === 0) {
-    todayQuestions = await generateDailyQuestions(
-      profile,
-      user.jobTitle,
-      today
-    );
-    const now = new Date().toISOString();
-    await dbRun(
-      `INSERT INTO oracle_daily_sessions (user_id, fortune_date, questions_json, answers_json, fortune_json, created_at, updated_at)
-       VALUES (?, ?, ?, '[]', NULL, ?, ?)
-       ON CONFLICT (user_id, fortune_date) DO UPDATE SET questions_json = ?, updated_at = ?`,
-      [
-        user.id,
-        today,
-        JSON.stringify(todayQuestions),
-        now,
-        now,
-        JSON.stringify(todayQuestions),
-        now,
-      ]
-    );
   }
 
   const history = historyRows
@@ -447,8 +467,6 @@ export async function GET() {
 
   return NextResponse.json({
     today,
-    profile,
-    todayQuestions,
     todayFortune,
     history,
   });
@@ -462,195 +480,80 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const action = String(body.action || "");
     const today = getVietnamDateKey();
     const now = new Date().toISOString();
 
-    // 1. Lưu hồ sơ nền tảng (chỉ hỏi 1 lần duy nhất, có thể cập nhật lại nếu muốn)
-    if (action === "save_profile") {
-      const chronotype = String(body.chronotype || "").trim();
-      const workStyle = String(body.workStyle || "").trim();
-      const corePriority = String(body.corePriority || "").trim();
-      const energyTrait = String(body.energyTrait || "").trim();
-
-      if (!chronotype || !workStyle || !corePriority || !energyTrait) {
-        return NextResponse.json(
-          { error: "Vui lòng chọn đầy đủ 4 thông tin bản sắc năng lượng." },
-          { status: 400 }
-        );
-      }
-
-      await dbRun(
-        `INSERT INTO oracle_profiles (user_id, chronotype, work_style, core_priority, energy_trait, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (user_id) DO UPDATE SET
-           chronotype = ?, work_style = ?, core_priority = ?, energy_trait = ?, updated_at = ?`,
-        [
-          user.id,
-          chronotype,
-          workStyle,
-          corePriority,
-          energyTrait,
-          now,
-          now,
-          chronotype,
-          workStyle,
-          corePriority,
-          energyTrait,
-          now,
-        ]
-      );
-
-      const profile: OracleProfile = {
-        userId: user.id,
-        chronotype,
-        workStyle,
-        corePriority,
-        energyTrait,
-        updatedAt: now,
-      };
-
-      // Kiểm tra phiên hôm nay, nếu chưa có câu hỏi thì sinh ngay bằng AI
-      const existingSession = await dbGet<Record<string, unknown>>(
-        "SELECT * FROM oracle_daily_sessions WHERE user_id = ? AND fortune_date = ?",
-        [user.id, today]
-      );
-
-      let todayQuestions: OracleQuestion[] = [];
-      let todayFortune: DailyFortune | null = null;
-
-      if (existingSession?.fortune_json) {
-        try {
-          todayFortune = JSON.parse(String(existingSession.fortune_json));
-        } catch {
-          todayFortune = null;
-        }
-      }
-
-      if (!todayFortune) {
-        todayQuestions = await generateDailyQuestions(
-          profile,
-          user.jobTitle,
-          today
-        );
-        await dbRun(
-          `INSERT INTO oracle_daily_sessions (user_id, fortune_date, questions_json, answers_json, fortune_json, created_at, updated_at)
-           VALUES (?, ?, ?, '[]', NULL, ?, ?)
-           ON CONFLICT (user_id, fortune_date) DO UPDATE SET questions_json = ?, updated_at = ?`,
-          [
-            user.id,
-            today,
-            JSON.stringify(todayQuestions),
-            now,
-            now,
-            JSON.stringify(todayQuestions),
-            now,
-          ]
-        );
-      }
-
-      return NextResponse.json({
-        ok: true,
-        profile,
-        todayQuestions,
-        todayFortune,
-      });
-    }
-
-    // 2. Gieo quẻ trong ngày (giới hạn nghiêm ngặt 1 quẻ / ngày)
-    if (action === "cast") {
-      const profileRow = await dbGet<Record<string, unknown>>(
-        "SELECT * FROM oracle_profiles WHERE user_id = ?",
-        [user.id]
-      );
-      if (!profileRow) {
-        return NextResponse.json(
-          { error: "Vui lòng hoàn thành hồ sơ năng lượng lần đầu trước khi bói quẻ." },
-          { status: 400 }
-        );
-      }
-
-      const existingSession = await dbGet<Record<string, unknown>>(
-        "SELECT * FROM oracle_daily_sessions WHERE user_id = ? AND fortune_date = ?",
-        [user.id, today]
-      );
-
-      if (existingSession?.fortune_json) {
-        return NextResponse.json(
-          {
-            error:
-              "Hôm nay bạn đã gieo quẻ duy nhất trong ngày rồi! Hẹn gặp lại sau 00:00 ngày mai nhé.",
-            todayFortune: JSON.parse(String(existingSession.fortune_json)),
-          },
-          { status: 400 }
-        );
-      }
-
-      const rawAnswers = Array.isArray(body.answers) ? body.answers : [];
-      const answers = rawAnswers
-        .slice(0, 4)
-        .map((a: Record<string, unknown>) => ({
-          question: String(a?.question || "").trim(),
-          answer: String(a?.answer || "").trim(),
-        }))
-        .filter((a: { question: string; answer: string }) => a.question && a.answer);
-
-      if (answers.length < 3) {
-        return NextResponse.json(
-          { error: "Vui lòng trả lời đủ 3 câu hỏi dẫn dắt trước khi gieo quẻ." },
-          { status: 400 }
-        );
-      }
-
-      const profile = mapProfileRow(profileRow);
-      const displayFirstName =
-        user.fullName.trim().split(/\s+/).slice(-1)[0] || user.fullName;
-
-      const fortune = await castFortune(
-        displayFirstName,
-        user.jobTitle,
-        user.birthday || "",
-        profile,
-        answers,
-        today
-      );
-
-      await dbRun(
-        `INSERT INTO oracle_daily_sessions (user_id, fortune_date, questions_json, answers_json, fortune_json, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (user_id, fortune_date) DO UPDATE SET
-           answers_json = ?, fortune_json = ?, updated_at = ?`,
-        [
-          user.id,
-          today,
-          existingSession?.questions_json
-            ? String(existingSession.questions_json)
-            : "[]",
-          JSON.stringify(answers),
-          JSON.stringify(fortune),
-          now,
-          now,
-          JSON.stringify(answers),
-          JSON.stringify(fortune),
-          now,
-        ]
-      );
-
-      return NextResponse.json({
-        ok: true,
-        today,
-        todayFortune: fortune,
-      });
-    }
-
-    return NextResponse.json(
-      { error: "Hành động không hợp lệ." },
-      { status: 400 }
+    const existingSession = await dbGet<Record<string, unknown>>(
+      "SELECT * FROM oracle_daily_sessions WHERE user_id = ? AND fortune_date = ?",
+      [user.id, today]
     );
+
+    if (existingSession?.fortune_json) {
+      return NextResponse.json(
+        {
+          error:
+            "Mỗi ngày chỉ gieo 1 quẻ duy nhất! Bạn hãy xem lại lời quẻ hôm nay bên dưới, hẹn sau 00:00 lại đổ đũa gieo quẻ mới nhé.",
+          todayFortune: JSON.parse(String(existingSession.fortune_json)),
+        },
+        { status: 400 }
+      );
+    }
+
+    const rawWish = String(body.wishTopic || "").trim();
+    const wishTopic =
+      rawWish.slice(0, 180) ||
+      "Vận trình công việc, tài lộc & bình an trong ngày hôm nay";
+
+    // Nhận kết quả 6 chiếc đũa vừa đổ trên giao diện (hoặc tự tung ngẫu nhiên an toàn)
+    let chopsticks: Array<"Dương" | "Âm">;
+    if (Array.isArray(body.chopsticks) && body.chopsticks.length === 6) {
+      chopsticks = body.chopsticks.map((s: unknown) =>
+        s === "Âm" ? "Âm" : "Dương"
+      );
+    } else {
+      chopsticks = generateRandomChopsticks();
+    }
+
+    const castTimeSign = getVietnamHourSign();
+    const displayFirstName =
+      user.fullName.trim().split(/\s+/).slice(-1)[0] || user.fullName;
+
+    const fortune = await castChopstickFortune({
+      firstName: displayFirstName,
+      jobTitle: user.jobTitle,
+      wishTopic,
+      chopsticks,
+      castTimeSign,
+      dateKey: today,
+    });
+
+    await dbRun(
+      `INSERT INTO oracle_daily_sessions (user_id, fortune_date, questions_json, answers_json, fortune_json, created_at, updated_at)
+       VALUES (?, ?, '[]', ?, ?, ?, ?)
+       ON CONFLICT (user_id, fortune_date) DO UPDATE SET
+         answers_json = ?, fortune_json = ?, updated_at = ?`,
+      [
+        user.id,
+        today,
+        JSON.stringify([{ wishTopic, chopsticks, castTimeSign }]),
+        JSON.stringify(fortune),
+        now,
+        now,
+        JSON.stringify([{ wishTopic, chopsticks, castTimeSign }]),
+        JSON.stringify(fortune),
+        now,
+      ]
+    );
+
+    return NextResponse.json({
+      ok: true,
+      today,
+      todayFortune: fortune,
+    });
   } catch (err) {
     console.error("[POST /api/oracle]", err);
     return NextResponse.json(
-      { error: "Không thể xử lý quẻ hôm nay, vui lòng thử lại." },
+      { error: "Không thể gieo quẻ lúc này, vui lòng thử lại." },
       { status: 500 }
     );
   }

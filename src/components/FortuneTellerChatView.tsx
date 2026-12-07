@@ -206,7 +206,7 @@ export function FortuneTellerChatView() {
           className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-[#102848]/75 hover:bg-[#FBF6EC] hover:text-[#102848] text-xs sm:text-sm font-extrabold transition cursor-pointer"
         >
           <Compass className="w-4 h-4 text-[#277D8A]" />
-          <span>Bói Quẻ Mỗi Ngày (1 quẻ)</span>
+          <span>Gieo Quẻ Đổ Đũa (1 quẻ/ngày)</span>
         </button>
         <button
           type="button"
