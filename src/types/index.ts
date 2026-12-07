@@ -212,6 +212,47 @@ export interface AiChatMessageItem {
   createdAt: string;
 }
 
+export interface HanoiHourlyPoint {
+  timeLabel: string;
+  temp: number;
+  weatherCode: number;
+  rainChance: number;
+}
+
+export interface HanoiEnvironmentData {
+  city: string;
+  districtHint: string;
+  updatedAt: string;
+  source: "live" | "cache" | "fallback";
+  weather: {
+    temp: number;
+    feelsLike: number;
+    tempMin: number;
+    tempMax: number;
+    humidity: number;
+    windKmh: number;
+    cloudCover: number;
+    uvIndex: number;
+    precipitation: number;
+    weatherCode: number;
+    conditionLabel: string;
+    skyTheme: "sunny" | "partly_cloudy" | "cloudy" | "rainy" | "storm" | "night";
+    isDay: boolean;
+  };
+  air: {
+    aqi: number;
+    levelKey: "good" | "moderate" | "sensitive" | "unhealthy" | "very_unhealthy";
+    levelLabel: string;
+    advice: string;
+    pm25: number;
+    pm10: number;
+    no2: number;
+    o3: number;
+    co: number;
+  };
+  hourly: HanoiHourlyPoint[];
+}
+
 export type NavTab =
   | "feed"
   | "gallery"

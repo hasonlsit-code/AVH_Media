@@ -322,17 +322,21 @@ export function FeedView() {
         </div>
       ))}
 
-      {/* Khung đăng bài nhanh & Up nhiều ảnh */}
+      {/* Khung đăng bài nhanh & Up nhiều ảnh (Bento Glass) */}
       <form
         onSubmit={handlePublish}
-        className={`rounded-2xl border p-4 sm:p-5 shadow-sm transition ${
+        className={`relative overflow-hidden rounded-3xl p-4 sm:p-5 transition-all duration-300 ${
           postMode === ADMIN_POST_TYPES.MAINTENANCE
-            ? "bg-[#FFFDF5] border-amber-300 ring-1 ring-amber-200"
+            ? "bg-[#FFFDF5] border border-amber-300 ring-1 ring-amber-200 shadow-sm"
             : postMode === ADMIN_POST_TYPES.UPDATE
-            ? "bg-[#F4FCFD] border-[#4DC0C4] ring-1 ring-[#4DC0C4]/30"
-            : "bg-white border-[#DFF0F1]"
+            ? "bg-[#F4FCFD] border border-[#4DC0C4] ring-1 ring-[#4DC0C4]/30 shadow-sm"
+            : "bento-card"
         }`}
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-[#102848] via-[#4DC0C4] to-[#F4D03F] opacity-75"
+        />
         {/* Chỉ Admin mới có lựa chọn Loại bài đăng đặc biệt */}
         {isAdmin && (
           <div className="mb-3 pb-3 border-b border-[#EFF8F8] flex flex-wrap items-center gap-2">
@@ -455,10 +459,10 @@ export function FeedView() {
               <button
                 type="submit"
                 disabled={posting || (!content.trim() && files.length === 0)}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs sm:text-sm font-bold shadow-sm transition disabled:opacity-50 cursor-pointer ${
+                className={`btn-water-shimmer inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-white text-xs sm:text-sm font-extrabold shadow-sm transition transform active:scale-95 disabled:opacity-50 cursor-pointer ${
                   postMode === ADMIN_POST_TYPES.MAINTENANCE
                     ? "bg-amber-500 hover:bg-amber-600 shadow-amber-500/25"
-                    : "bg-[#4DC0C4] hover:bg-[#36A6AA] shadow-[#4DC0C4]/25"
+                    : "bg-gradient-to-r from-[#188B93] to-[#4DC0C4] hover:brightness-105 shadow-[#4DC0C4]/30"
                 }`}
               >
                 <Send className="w-3.5 h-3.5" />
@@ -688,12 +692,12 @@ function PostCard({
 
   return (
     <article
-      className={`rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition border ${
+      className={`rounded-3xl overflow-hidden animate-card-enter ${
         isMaintenance
-          ? "bg-gradient-to-b from-[#FFFDF2] to-white border-amber-300 border-l-4 border-l-amber-500 shadow-amber-500/8"
+          ? "bg-gradient-to-b from-[#FFFDF2] to-white border border-amber-300 border-l-4 border-l-amber-500 shadow-md shadow-amber-500/8"
           : isUpdate
-          ? "bg-gradient-to-b from-[#F2FBFC] to-white border-[#B9E6E8] border-l-4 border-l-[#4DC0C4] shadow-[#4DC0C4]/10"
-          : "bg-white border-[#DFF0F1] hover:shadow-[#102848]/5"
+          ? "bg-gradient-to-b from-[#F2FBFC] to-white border border-[#B9E6E8] border-l-4 border-l-[#4DC0C4] shadow-md shadow-[#4DC0C4]/10"
+          : "bento-card bento-card-hover"
       }`}
     >
       {/* Dải banner hiển thị riêng biệt cho Thông báo cập nhật (Admin) */}
@@ -908,13 +912,13 @@ function PostCard({
                   key={r.key}
                   type="button"
                   onClick={() => onToggleReaction(post.id, r.key)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all duration-200 active:scale-115 cursor-pointer ${
                     active
-                      ? "bg-[#E6F7F8] text-[#102848] ring-1 ring-[#4DC0C4]"
-                      : "bg-[#F8FDFD] text-[#102848]/70 hover:bg-[#E6F7F8]/60"
+                      ? "bg-gradient-to-r from-[#E2F6F7] to-[#D2F0F2] text-[#0E7490] ring-1 ring-[#4DC0C4] shadow-2xs"
+                      : "bg-[#F5FBFB] text-[#102848]/70 hover:bg-[#E6F7F8] hover:-translate-y-0.5"
                   }`}
                 >
-                  <span>{r.icon}</span>
+                  <span className="text-sm leading-none">{r.icon}</span>
                   {count > 0 && <span>{count}</span>}
                 </button>
               );

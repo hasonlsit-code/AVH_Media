@@ -174,17 +174,17 @@ export function StoriesReelStrip() {
         <button
           type="button"
           onClick={() => setShowCreate(true)}
-          className="relative shrink-0 w-[116px] sm:w-[126px] h-[196px] sm:h-[208px] rounded-2xl overflow-hidden bg-white border border-[#DFF0F1] shadow-sm hover:shadow-md transition flex flex-col cursor-pointer group"
+          className="relative shrink-0 w-[116px] sm:w-[126px] h-[196px] sm:h-[208px] rounded-3xl overflow-hidden bento-card hover:-translate-y-1 hover:shadow-lg transition-all duration-300 flex flex-col cursor-pointer group"
         >
           <div className="h-[72%] w-full overflow-hidden bg-[#E6F7F8]">
             <img
               src={currentUser?.avatarUrl || "/logo-mark.png"}
               alt={currentUser?.fullName || "Tạo tin"}
-              className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+              className="w-full h-full object-cover group-hover:scale-108 transition duration-500"
             />
           </div>
           <div className="relative flex-1 bg-white flex flex-col items-center justify-end pb-3 px-2">
-            <span className="absolute -top-5 w-10 h-10 rounded-full bg-[#4DC0C4] group-hover:bg-[#36A6AA] text-white border-4 border-white shadow-md flex items-center justify-center transition">
+            <span className="absolute -top-5 w-10 h-10 rounded-full bg-gradient-to-br from-[#198E96] to-[#4DC0C4] group-hover:scale-110 text-white border-4 border-white shadow-md flex items-center justify-center transition-transform duration-200">
               <Plus className="w-5 h-5 stroke-[2.5]" />
             </span>
             <span className="text-xs font-extrabold text-[#102848]">
@@ -201,7 +201,7 @@ export function StoriesReelStrip() {
               key={item.id}
               type="button"
               onClick={() => setViewerIndex(idx)}
-              className="relative shrink-0 w-[116px] sm:w-[126px] h-[196px] sm:h-[208px] rounded-2xl overflow-hidden bg-[#102848] border border-[#DFF0F1] shadow-sm hover:shadow-md transition cursor-pointer group text-left"
+              className="relative shrink-0 w-[116px] sm:w-[126px] h-[196px] sm:h-[208px] rounded-3xl overflow-hidden bg-[#102848] border border-white/80 shadow-sm hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer group text-left"
             >
               {item.mediaType === "video" ? (
                 <video

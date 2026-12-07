@@ -25,6 +25,11 @@ import { MusicPlaylistWidget } from "@/components/MusicPlaylistWidget";
 import { ChickenBotMascot } from "@/components/ChickenBotMascot";
 import { MorningGreetingModal } from "@/components/MorningGreetingModal";
 import {
+  HanoiCompactFeedBanner,
+  HanoiHeaderLivePill,
+  HanoiWeatherWidget,
+} from "@/components/HanoiWeatherWidget";
+import {
   Bell,
   Cake,
   ChevronDown,
@@ -128,6 +133,7 @@ export function AppShell() {
 
   const [showNotifs, setShowNotifs] = useState(false);
   const [showMusicPopover, setShowMusicPopover] = useState(false);
+  const [showWeatherPopover, setShowWeatherPopover] = useState(false);
   const [showMorningModal, setShowMorningModal] = useState(false);
   const [showQuickChat, setShowQuickChat] = useState(false);
   const [showContactAdmin, setShowContactAdmin] = useState(false);
@@ -139,6 +145,7 @@ export function AppShell() {
 
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const musicPopoverRef = useRef<HTMLDivElement | null>(null);
+  const weatherPopoverRef = useRef<HTMLDivElement | null>(null);
   const hoverCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -155,11 +162,18 @@ export function AppShell() {
       ) {
         setShowMusicPopover(false);
       }
+      if (
+        weatherPopoverRef.current &&
+        !weatherPopoverRef.current.contains(e.target as Node)
+      ) {
+        setShowWeatherPopover(false);
+      }
     }
     function handleEsc(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setShowAccountMenu(false);
         setShowMusicPopover(false);
+        setShowWeatherPopover(false);
         setShowNotifs(false);
         setShowQuickChat(false);
       }
@@ -242,16 +256,20 @@ export function AppShell() {
   }
 
   const showRightSidebar =
-    activeTab === "feed" || activeTab === "members" || activeTab === "profile";
+    activeTab === "feed" ||
+    activeTab === "members" ||
+    activeTab === "profile" ||
+    activeTab === "birthdays" ||
+    activeTab === "gallery";
   const isFeedOrProfile = activeTab === "feed" || activeTab === "profile";
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F0F7F8] text-[#102848]">
-      {/* ================= TOP BAR CHUẨN FACEBOOK (XANH – TRẮNG) ================= */}
-      <header className="sticky top-0 z-30 h-15 bg-white/95 backdrop-blur-md border-b border-[#DFF0F1] shadow-xs">
-        <div className="max-w-[1520px] mx-auto h-full px-3 sm:px-5 grid grid-cols-12 items-center gap-2">
+    <div className="min-h-screen flex flex-col text-[#102848]">
+      {/* ================= TOP BAR KÍNH MỜ HIỆN ĐẠI ================= */}
+      <header className="sticky top-0 z-30 h-15 glass-header">
+        <div className="max-w-[1540px] mx-auto h-full px-3 sm:px-5 grid grid-cols-12 items-center gap-2">
           {/* Góc Trái: Logo xóa nền + Ô tìm kiếm tròn */}
-          <div className="col-span-6 lg:col-span-3 flex items-center gap-2.5 min-w-0">
+          <div className="col-span-5 lg:col-span-3 flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setActiveTab("feed")}
@@ -261,64 +279,87 @@ export function AppShell() {
               <img
                 src="/logo-mark.png"
                 alt="An Viet Media"
-                className="w-10 h-10 object-contain group-hover:scale-105 transition"
+                className="w-10 h-10 object-contain group-hover:scale-108 transition-transform duration-200"
               />
             </button>
 
             <div className="relative flex-1 max-w-[240px]">
-              <Search className="w-4 h-4 text-[#4DC0C4] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#36A6AA] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm trên An Viet Media"
-                className="w-full pl-9 pr-3 py-2 rounded-full bg-[#F0F7F8] border border-transparent focus:border-[#4DC0C4] focus:bg-white text-xs sm:text-sm focus:outline-none transition"
+                placeholder="Tìm trên An Viet Media..."
+                className="w-full pl-9 pr-3 py-2 rounded-full bg-[#EFF7F8]/90 border border-[#D8ECEE]/70 focus:border-[#4DC0C4] focus:ring-2 focus:ring-[#4DC0C4]/20 focus:bg-white text-xs sm:text-sm focus:outline-none transition-all duration-200"
               />
             </div>
           </div>
 
           {/* Chính Giữa: Thanh đầu chỉ hiển thị Bảng tin */}
-          <nav className="hidden lg:flex lg:col-span-6 items-center justify-center h-full">
+          <nav className="hidden lg:flex lg:col-span-5 items-center justify-center h-full">
             <button
               type="button"
               onClick={() => setActiveTab("feed")}
               title="Bảng tin"
-              className={`relative h-full px-10 flex items-center justify-center transition cursor-pointer group ${
+              className={`relative h-full px-8 flex items-center justify-center transition cursor-pointer group ${
                 activeTab === "feed"
-                  ? "text-[#4DC0C4]"
-                  : "text-[#102848]/55 hover:text-[#102848]"
+                  ? "text-[#0E7490]"
+                  : "text-[#102848]/60 hover:text-[#102848]"
               }`}
             >
               <span
-                className={`px-5 py-2 rounded-xl transition flex items-center gap-2 text-sm font-bold ${
-                  activeTab === "feed" ? "" : "group-hover:bg-[#F0F7F8]"
+                className={`px-5 py-2 rounded-full transition-all duration-200 flex items-center gap-2 text-sm font-extrabold ${
+                  activeTab === "feed"
+                    ? "bg-[#E5F7F8] shadow-2xs"
+                    : "group-hover:bg-white/80"
                 }`}
               >
-                <Home className="w-5 h-5 stroke-[2.2]" />
+                <Home className="w-4.5 h-4.5 stroke-[2.3]" />
                 <span>Bảng tin</span>
               </span>
               {activeTab === "feed" && (
-                <span className="absolute bottom-0 inset-x-4 h-[3px] rounded-t-full bg-[#4DC0C4]" />
+                <span className="absolute bottom-0 inset-x-6 h-[3px] rounded-t-full bg-gradient-to-r from-[#102848] via-[#4DC0C4] to-[#102848]" />
               )}
             </button>
           </nav>
 
-          {/* Góc Phải: Chào ngày mới + Nhạc Playlist + Messenger/Nhóm + Thông báo + Avatar Dropdown */}
-          <div className="col-span-6 lg:col-span-3 flex items-center justify-end gap-2 shrink-0">
-            {/* Nút Chào ngày mới & Năng suất */}
+          {/* Góc Phải: Thời tiết & AQI Hà Nội + Chào ngày mới + Nhạc + Messenger + Thông báo + Avatar */}
+          <div className="col-span-7 lg:col-span-4 flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
+            {/* Huy hiệu Thời tiết & AQI Hà Nội Realtime + Popover xem chi tiết */}
+            <div ref={weatherPopoverRef} className="relative">
+              <HanoiHeaderLivePill
+                onClick={() => {
+                  setShowNotifs(false);
+                  setShowQuickChat(false);
+                  setShowMusicPopover(false);
+                  setShowAccountMenu(false);
+                  setShowWeatherPopover((v) => !v);
+                }}
+              />
+              {showWeatherPopover && (
+                <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-auto sm:mt-2.5 w-[calc(100vw-1.5rem)] sm:w-84 max-w-sm z-50 drop-shadow-2xl animate-[popIn_180ms_ease-out]">
+                  <HanoiWeatherWidget
+                    onClose={() => setShowWeatherPopover(false)}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Nút Chào ngày mới & Sức khỏe */}
             <button
               type="button"
               onClick={() => {
                 setShowNotifs(false);
                 setShowQuickChat(false);
                 setShowMusicPopover(false);
+                setShowWeatherPopover(false);
                 setShowAccountMenu(false);
                 setShowMorningModal(true);
               }}
-              title="Chào ngày mới & Mục tiêu năng suất"
-              className="hidden sm:flex w-10 h-10 rounded-full bg-[#FFF8DB] hover:bg-[#F4D03F]/45 text-amber-600 items-center justify-center transition cursor-pointer"
+              title="Nhắc nhở sức khỏe & Chào ngày mới"
+              className="hidden sm:flex w-9 h-9 rounded-full bg-[#FFF8DB] hover:bg-[#F4D03F]/45 text-amber-600 items-center justify-center transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
             >
-              <Sun className="w-5 h-5" />
+              <Sun className="w-4.5 h-4.5" />
             </button>
 
             {/* Nút Playlist Nhạc góc phải (mọi màn hình & mọi tab, kể cả Admin) */}
@@ -328,6 +369,7 @@ export function AppShell() {
                 onClick={() => {
                   setShowNotifs(false);
                   setShowQuickChat(false);
+                  setShowWeatherPopover(false);
                   setShowAccountMenu(false);
                   setShowMusicPopover((v) => !v);
                 }}
@@ -336,7 +378,7 @@ export function AppShell() {
                     ? `Nhạc: ${currentTrack.title}`
                     : "Playlist nhạc chung"
                 }
-                className={`relative w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${
+                className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${
                   showMusicPopover || musicIsPlaying
                     ? "bg-[#4DC0C4] text-white shadow-sm"
                     : "bg-[#EFF7F8] hover:bg-[#E1F3F4] text-[#102848]"
@@ -366,6 +408,7 @@ export function AppShell() {
               onClick={() => {
                 setShowNotifs(false);
                 setShowMusicPopover(false);
+                setShowWeatherPopover(false);
                 setShowAccountMenu(false);
                 if (typeof window !== "undefined" && window.innerWidth < 768) {
                   setShowQuickChat(false);
@@ -380,7 +423,7 @@ export function AppShell() {
                   ? `${totalUnreadMessages} tin nhắn mới chưa đọc`
                   : "Tin nhắn & Tạo nhóm chat"
               }
-              className={`relative w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${
+              className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${
                 showQuickChat || activeTab === "chat"
                   ? "bg-[#4DC0C4] text-white shadow-sm"
                   : totalUnreadMessages > 0
@@ -408,10 +451,12 @@ export function AppShell() {
                 type="button"
                 onClick={() => {
                   setShowQuickChat(false);
+                  setShowMusicPopover(false);
+                  setShowWeatherPopover(false);
                   setShowAccountMenu(false);
                   setShowNotifs((v) => !v);
                 }}
-                className={`relative w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${
+                className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${
                   showNotifs
                     ? "bg-[#4DC0C4] text-white shadow-sm"
                     : "bg-[#EFF7F8] hover:bg-[#E1F3F4] text-[#102848]"
@@ -665,87 +710,91 @@ export function AppShell() {
         </div>
       </header>
 
-      {/* ================= BỐ CỤC 3 CỘT CHUẨN FACEBOOK ================= */}
-      <div className="flex-1 max-w-[1520px] w-full mx-auto px-3 sm:px-5 py-4 pb-24 lg:pb-8 flex gap-6 items-start">
-        {/* Cột Trái: Profile + Lối tắt chức năng + Lối tắt kênh/nhóm */}
-        <aside className="hidden lg:flex flex-col w-64 shrink-0 sticky top-[76px] max-h-[calc(100vh-92px)] overflow-y-auto pr-1 space-y-1">
-          {/* Avatar + Tên mở Trang cá nhân */}
+      {/* ================= BỐ CỤC 3 CỘT BENTO HIỆN ĐẠI ================= */}
+      <div className="flex-1 max-w-[1540px] w-full mx-auto px-3 sm:px-5 py-4 pb-24 lg:pb-8 flex gap-5 xl:gap-6 items-start">
+        {/* Cột Trái: Profile Bento + Điều hướng chức năng + Lối tắt kênh/nhóm */}
+        <aside className="hidden lg:flex flex-col w-64 shrink-0 sticky top-[74px] max-h-[calc(100vh-88px)] overflow-y-auto pr-1 space-y-3">
+          {/* Thẻ Hồ sơ cá nhân nổi bật */}
           <button
             type="button"
             onClick={() => openUserProfile(currentUser.id)}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition cursor-pointer ${
+            className={`bento-card bento-card-hover w-full flex items-center gap-3 p-3 rounded-2xl text-left cursor-pointer ${
               activeTab === "profile"
-                ? "bg-[#E2F4F5] text-[#102848]"
-                : "hover:bg-white/80 text-[#102848]"
+                ? "ring-2 ring-[#4DC0C4] bg-[#EAF8F9]"
+                : ""
             }`}
           >
-            <img
-              src={currentUser.avatarUrl}
-              alt={currentUser.fullName}
-              className="w-9 h-9 rounded-full object-cover ring-2 ring-[#4DC0C4]/45 shrink-0"
-            />
-            <div className="min-w-0">
-              <div className="text-sm font-bold truncate">
+            <div className="relative shrink-0">
+              <img
+                src={currentUser.avatarUrl}
+                alt={currentUser.fullName}
+                className="w-10 h-10 rounded-full object-cover ring-2 ring-[#4DC0C4]/55"
+              />
+              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-extrabold text-[#102848] truncate">
                 {currentUser.fullName}
               </div>
-              <div className="text-[11px] text-[#36A6AA] font-semibold truncate">
+              <div className="text-[11px] text-[#29969D] font-bold truncate">
                 {currentUser.jobTitle}
               </div>
             </div>
           </button>
 
-          {/* Danh sách chức năng chính kiểu Facebook sidebar */}
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                  active
-                    ? "bg-white text-[#102848] shadow-xs border border-[#DFF0F1]"
-                    : "text-[#102848]/80 hover:bg-white/75 hover:text-[#102848]"
-                }`}
-              >
-                <span
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+          {/* Khối chức năng chính Bento */}
+          <div className="bento-card rounded-2xl p-2 space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-[13px] font-bold transition-all duration-200 cursor-pointer group ${
                     active
-                      ? "bg-[#4DC0C4] text-white"
-                      : "bg-white text-[#4DC0C4] shadow-2xs"
+                      ? "bg-gradient-to-r from-[#E6F7F8] to-[#F4FCFC] text-[#102848] shadow-2xs ring-1 ring-[#4DC0C4]/45"
+                      : "text-[#102848]/78 hover:bg-[#F3FAFA] hover:text-[#102848] hover:translate-x-0.5"
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <span
+                    className={`w-8.5 h-8.5 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 ${
+                      active
+                        ? "bg-gradient-to-br from-[#102848] to-[#2B9DA4] text-white shadow-xs"
+                        : "bg-[#F2FAFA] text-[#2D9CA2] group-hover:bg-[#E2F5F6]"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                  {item.id === "birthdays" &&
+                    upcomingBirthdays.some((b) => b.daysUntil <= 1) && (
+                      <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-[#F4D03F] text-[#102848] font-extrabold">
+                        Sắp tới
+                      </span>
+                    )}
+                </button>
+              );
+            })}
+
+            {currentUser.role !== "admin" && (
+              <button
+                type="button"
+                onClick={() => setShowContactAdmin(true)}
+                className="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-[13px] font-bold text-[#102848] bg-[#EFF9FA] hover:bg-[#4DC0C4] hover:text-white transition-all duration-200 cursor-pointer group mt-1"
+              >
+                <span className="w-8.5 h-8.5 rounded-xl bg-white text-[#36A6AA] group-hover:text-[#102848] flex items-center justify-center shrink-0 shadow-2xs">
+                  <Headphones className="w-4 h-4" />
                 </span>
-                <span>{item.label}</span>
-                {item.id === "birthdays" &&
-                  upcomingBirthdays.some((b) => b.daysUntil <= 1) && (
-                    <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-[#F4D03F] text-[#102848] font-extrabold">
-                      Sắp tới
-                    </span>
-                  )}
+                <span className="truncate">Liên hệ Quản trị viên</span>
               </button>
-            );
-          })}
+            )}
+          </div>
 
-          {/* Nút Liên hệ Quản trị viên nổi bật cho thành viên */}
-          {currentUser.role !== "admin" && (
-            <button
-              type="button"
-              onClick={() => setShowContactAdmin(true)}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-[#102848] bg-[#E6F7F8]/80 hover:bg-[#4DC0C4] hover:text-white transition cursor-pointer group"
-            >
-              <span className="w-9 h-9 rounded-xl bg-white text-[#36A6AA] group-hover:text-[#102848] flex items-center justify-center shrink-0 shadow-2xs">
-                <Headphones className="w-4 h-4" />
-              </span>
-              <span className="truncate">Liên hệ Quản trị viên</span>
-            </button>
-          )}
-
-          {/* Đường kẻ + Lối tắt của bạn (Kênh chung & Nhóm riêng) */}
-          <div className="pt-3 mt-2 border-t border-[#D7EBED]">
-            <div className="text-xs font-bold text-[#102848]/50 px-3 mb-2">
+          {/* Lối tắt của bạn (Kênh chung & Nhóm riêng) */}
+          <div className="bento-card rounded-2xl p-2.5">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#102848]/45 px-2.5 py-1">
               Lối tắt của bạn
             </div>
             <div className="space-y-1">
@@ -817,6 +866,9 @@ export function AppShell() {
         {/* Cột Giữa: Nội dung chính */}
         <main className="flex-1 min-w-0">
           <div className={isFeedOrProfile ? "max-w-[680px] mx-auto" : ""}>
+            {/* Dải Thời tiết & Mật độ không khí Hà Nội gọn nhẹ cho màn < xl */}
+            {activeTab === "feed" && <HanoiCompactFeedBanner />}
+
             {/* Mini Music Bar gọn đẹp cho Mobile/Tablet ngay ngoài Bảng tin */}
             {activeTab === "feed" && currentTrack && (
               <div className="xl:hidden mb-3 bg-gradient-to-r from-[#102848] via-[#17465D] to-[#297E8B] text-white rounded-2xl px-3 py-2.5 shadow-sm flex items-center gap-3">
@@ -867,32 +919,37 @@ export function AppShell() {
               </div>
             )}
 
-            {activeTab === "feed" && <FeedView />}
-            {activeTab === "ai" && <AiCompanionView />}
-            {activeTab === "oracle" && (
-              <DailyOracleView
-                onOpenMorningPopup={() => setShowMorningModal(true)}
-              />
-            )}
-            {activeTab === "seer" && <FortuneTellerChatView />}
-            {activeTab === "games" && <GamesView />}
-            {activeTab === "gallery" && <GalleryView />}
-            {activeTab === "chat" && <ChatView />}
-            {activeTab === "birthdays" && <BirthdaysView />}
-            {activeTab === "members" && <MembersView />}
-            {activeTab === "profile" && <ProfileView />}
-            {activeTab === "admin" && <AdminView />}
+            <div key={activeTab} className="animate-tab-glide">
+              {activeTab === "feed" && <FeedView />}
+              {activeTab === "ai" && <AiCompanionView />}
+              {activeTab === "oracle" && (
+                <DailyOracleView
+                  onOpenMorningPopup={() => setShowMorningModal(true)}
+                />
+              )}
+              {activeTab === "seer" && <FortuneTellerChatView />}
+              {activeTab === "games" && <GamesView />}
+              {activeTab === "gallery" && <GalleryView />}
+              {activeTab === "chat" && <ChatView />}
+              {activeTab === "birthdays" && <BirthdaysView />}
+              {activeTab === "members" && <MembersView />}
+              {activeTab === "profile" && <ProfileView />}
+              {activeTab === "admin" && <AdminView />}
+            </div>
           </div>
         </main>
 
-        {/* Cột Phải: Playlist Nhạc, Đã ghim, Sinh nhật sắp tới, Người liên hệ & Hỗ trợ */}
+        {/* Cột Phải: Thời tiết & Mật độ không khí Hà Nội Realtime, Playlist Nhạc, Đã ghim, Sinh nhật, Liên hệ */}
         {showRightSidebar && (
-          <aside className="hidden xl:flex flex-col gap-4 w-76 shrink-0 sticky top-[76px] max-h-[calc(100vh-92px)] overflow-y-auto pr-0.5 pb-4">
+          <aside className="hidden xl:flex flex-col gap-4 w-[312px] shrink-0 sticky top-[74px] max-h-[calc(100vh-88px)] overflow-y-auto pr-0.5 pb-4">
+            {/* Widget Thời tiết & Mật độ không khí Hà Nội cập nhật tự động realtime */}
+            <HanoiWeatherWidget />
+
             {/* Playlist Nhạc Chill ngay ngoài giao diện social chung */}
             <MusicPlaylistWidget />
             {/* Thông báo đã ghim */}
             {pinnedPosts.length > 0 && (
-              <div className="bg-white rounded-2xl border border-[#DFF0F1] p-4 shadow-xs">
+              <div className="bento-card rounded-3xl p-4">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#102848]/70 flex items-center gap-1.5 mb-3">
                   <Pin className="w-3.5 h-3.5 text-[#D4A000]" />
                   Đã ghim
@@ -924,7 +981,7 @@ export function AppShell() {
 
             {/* Sinh nhật sắp tới */}
             {upcomingBirthdays.length > 0 && (
-              <div className="bg-white rounded-2xl border border-[#DFF0F1] p-4 shadow-xs">
+              <div className="bento-card rounded-3xl p-4">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#102848]/70 flex items-center gap-1.5">
                     <Cake className="w-4 h-4 text-[#4DC0C4]" />
@@ -978,7 +1035,7 @@ export function AppShell() {
             )}
 
             {/* Người liên hệ đang hoạt động */}
-            <div className="bg-white rounded-2xl border border-[#DFF0F1] p-4 shadow-xs">
+            <div className="bento-card rounded-3xl p-4">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#102848]/70">
                   Người liên hệ ({onlineTeammates.length})
@@ -1077,8 +1134,8 @@ export function AppShell() {
         )}
       </div>
 
-      {/* ================= MOBILE BOTTOM TAB BAR ================= */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#DFF0F1] px-2 py-1.5 flex items-center justify-around">
+      {/* ================= MOBILE FLOATING GLASS DOCK ================= */}
+      <nav className="lg:hidden fixed bottom-2 inset-x-2.5 z-30 rounded-2xl bg-white/88 backdrop-blur-xl border border-white/95 shadow-[0_12px_34px_rgba(16,40,72,0.16)] px-1.5 py-1.5 flex items-center justify-around">
         {navItems
           .filter((item) => !item.hideOnMobileBar)
           .map((item) => {
@@ -1091,11 +1148,13 @@ export function AppShell() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-bold transition cursor-pointer ${
-                  active ? "text-[#4DC0C4]" : "text-[#102848]/60"
+                className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-extrabold transition-all duration-200 cursor-pointer ${
+                  active
+                    ? "bg-[#E6F7F8] text-[#0E7490] shadow-2xs -translate-y-0.5"
+                    : "text-[#102848]/60 hover:text-[#102848]"
                 }`}
               >
-                <Icon className="w-5 h-5" />
+                <Icon className="w-4.5 h-4.5" />
                 <span>{item.mobileLabel || item.label}</span>
               </button>
             );
