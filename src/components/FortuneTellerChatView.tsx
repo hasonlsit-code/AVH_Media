@@ -14,6 +14,7 @@ import {
   Send,
   Settings,
   Sparkles,
+  WandSparkles,
 } from "lucide-react";
 
 const SEER_STARTERS = [
@@ -198,23 +199,31 @@ export function FortuneTellerChatView() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-3">
-      {/* Thanh chuyển đổi nhanh: Bói Quẻ Mỗi Ngày <-> Nói Chuyện Với Thầy Bói */}
-      <div className="bg-white rounded-2xl border border-[#E4D5BE] p-1.5 flex items-center gap-1.5 shadow-2xs">
+      {/* Thanh chuyển đổi nhanh 3 không gian Huyền học */}
+      <div className="bg-white rounded-2xl border border-[#E4D5BE] p-1.5 grid grid-cols-3 gap-1.5 shadow-2xs">
         <button
           type="button"
           onClick={() => setActiveTab("oracle")}
-          className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-[#102848]/75 hover:bg-[#FBF6EC] hover:text-[#102848] text-xs sm:text-sm font-extrabold transition cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[#102848]/75 hover:bg-[#FBF6EC] hover:text-[#102848] text-[11px] sm:text-xs font-extrabold transition cursor-pointer"
         >
-          <Compass className="w-4 h-4 text-[#277D8A]" />
-          <span>Gieo Quẻ Đổ Đũa (1 quẻ/ngày)</span>
+          <Compass className="w-3.5 h-3.5 text-[#277D8A] shrink-0" />
+          <span className="truncate">Đổ Đũa (1/ngày)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("tarot")}
+          className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[#102848]/75 hover:bg-[#F5F3FF] hover:text-[#4C1D95] text-[11px] sm:text-xs font-extrabold transition cursor-pointer"
+        >
+          <WandSparkles className="w-3.5 h-3.5 text-[#7C3AED] shrink-0" />
+          <span className="truncate">Tarot (1 bài + 5 câu)</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("seer")}
-          className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#3A1C16] via-[#5E281E] to-[#1A2D42] text-[#FCECC9] text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-gradient-to-r from-[#3A1C16] via-[#5E281E] to-[#1A2D42] text-[#FCECC9] text-[11px] sm:text-xs font-extrabold shadow-xs cursor-pointer"
         >
-          <ScrollText className="w-4 h-4 text-[#F4D03F]" />
-          <span>Nói Chuyện Với Thầy Bói (&lt;10 câu)</span>
+          <ScrollText className="w-3.5 h-3.5 text-[#F4D03F] shrink-0" />
+          <span className="truncate">Thầy Bói (&lt;10 câu)</span>
         </button>
       </div>
 

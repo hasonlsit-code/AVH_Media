@@ -253,12 +253,56 @@ export interface HanoiEnvironmentData {
   hourly: HanoiHourlyPoint[];
 }
 
+export interface TarotDrawnCard {
+  arcanaId: number;
+  roman: string;
+  nameEn: string;
+  nameVi: string;
+  element: string;
+  motif: string;
+  gradientFrom: string;
+  gradientTo: string;
+  accentHex: string;
+  positionKey: "root" | "challenge" | "outcome";
+  positionLabel: string;
+  isReversed: boolean;
+  keywords: string[];
+  cardInterpretation: string;
+}
+
+export interface TarotReadingSynthesis {
+  overview: string;
+  deepAdvice: string;
+  energyKeyword: string;
+  luckyElement: string;
+}
+
+export interface TarotFollowupItem {
+  id: string;
+  question: string;
+  answer: string;
+  createdAt: string;
+}
+
+export interface TarotDailySession {
+  id: string;
+  sessionDate: string;
+  topic: string;
+  cards: TarotDrawnCard[];
+  reading: TarotReadingSynthesis;
+  followupCount: number;
+  maxFollowups: number;
+  followups: TarotFollowupItem[];
+  createdAt: string;
+}
+
 export type NavTab =
   | "feed"
   | "gallery"
   | "chat"
   | "ai"
   | "oracle"
+  | "tarot"
   | "seer"
   | "games"
   | "birthdays"

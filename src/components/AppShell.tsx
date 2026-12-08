@@ -11,6 +11,7 @@ import { GalleryView } from "@/components/GalleryView";
 import { ChatView } from "@/components/ChatView";
 import { AiCompanionView } from "@/components/AiCompanionView";
 import { DailyOracleView } from "@/components/DailyOracleView";
+import { TarotView } from "@/components/TarotView";
 import { FortuneTellerChatView } from "@/components/FortuneTellerChatView";
 import { GamesView } from "@/components/GamesView";
 import { BirthdaysView } from "@/components/BirthdaysView";
@@ -54,6 +55,7 @@ import {
   User,
   UserCog,
   Users,
+  WandSparkles,
 } from "lucide-react";
 
 interface NavItem {
@@ -77,6 +79,13 @@ const BASE_NAV_ITEMS: NavItem[] = [
     label: "Bói quẻ mỗi ngày",
     mobileLabel: "Bói quẻ",
     icon: Compass,
+  },
+  {
+    id: "tarot",
+    label: "Trải bài Tarot",
+    mobileLabel: "Tarot",
+    hideOnMobileBar: true,
+    icon: WandSparkles,
   },
   {
     id: "seer",
@@ -927,6 +936,7 @@ export function AppShell() {
                   onOpenMorningPopup={() => setShowMorningModal(true)}
                 />
               )}
+              {activeTab === "tarot" && <TarotView />}
               {activeTab === "seer" && <FortuneTellerChatView />}
               {activeTab === "games" && <GamesView />}
               {activeTab === "gallery" && <GalleryView />}
@@ -1139,7 +1149,8 @@ export function AppShell() {
             const Icon = item.icon;
             const active =
               activeTab === item.id ||
-              (item.id === "oracle" && activeTab === "seer");
+              (item.id === "oracle" &&
+                (activeTab === "seer" || activeTab === "tarot"));
             return (
               <button
                 key={item.id}

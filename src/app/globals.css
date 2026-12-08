@@ -452,3 +452,70 @@ body {
 .animate-cloud-drift {
   animation: cloudDrift 7s ease-in-out infinite;
 }
+
+/* ==================== TAROT SHUFFLE, FAN DEAL & ASTROLABE ANIMATIONS ==================== */
+@keyframes tarotRiffleLeft {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px) rotate(0deg);
+  }
+  22% {
+    transform: translate3d(-64px, -6px, 0px) rotate(-14deg);
+  }
+  48% {
+    transform: translate3d(14px, -12px, 0px) rotate(5deg);
+  }
+  74% {
+    transform: translate3d(-28px, 4px, 0px) rotate(-7deg);
+  }
+}
+
+@keyframes tarotRiffleRight {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px) rotate(0deg);
+  }
+  24% {
+    transform: translate3d(64px, -8px, 0px) rotate(14deg);
+  }
+  50% {
+    transform: translate3d(-14px, -4px, 0px) rotate(-5deg);
+  }
+  76% {
+    transform: translate3d(28px, 5px, 0px) rotate(7deg);
+  }
+}
+
+.animate-tarot-riffle-left {
+  animation: tarotRiffleLeft 0.92s cubic-bezier(0.36, 0, 0.24, 1) infinite;
+}
+
+.animate-tarot-riffle-right {
+  animation: tarotRiffleRight 0.92s cubic-bezier(0.36, 0, 0.24, 1) infinite;
+}
+
+@keyframes tarotDealIn {
+  from {
+    opacity: 0;
+    transform: translateY(36px) scale(0.75) rotate(0deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(var(--fan-y, 0px)) scale(1) rotate(var(--fan-rot, 0deg));
+  }
+}
+
+.animate-tarot-deal {
+  animation: tarotDealIn 460ms cubic-bezier(0.2, 0.88, 0.3, 1.08) both;
+}
+
+@keyframes astrolabeRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-astrolabe-slow {
+  animation: astrolabeRotate 46s linear infinite;
+}

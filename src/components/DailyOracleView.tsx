@@ -17,6 +17,7 @@ import {
   Sparkles,
   Sun,
   Users,
+  WandSparkles,
   Zap,
 } from "lucide-react";
 
@@ -425,23 +426,31 @@ export function DailyOracleView({
 
   return (
     <div className="max-w-4xl mx-auto space-y-4">
-      {/* Thanh chuyển đổi nhanh: Bói Quẻ Mỗi Ngày <-> Nói Chuyện Với Thầy Bói */}
-      <div className="bg-white rounded-2xl border border-[#DFF0F1] p-1.5 flex items-center gap-1.5 shadow-2xs">
+      {/* Thanh chuyển đổi nhanh 3 không gian Huyền học */}
+      <div className="bg-white rounded-2xl border border-[#DFF0F1] p-1.5 grid grid-cols-3 gap-1.5 shadow-2xs">
         <button
           type="button"
           onClick={() => setActiveTab("oracle")}
-          className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-gradient-to-r from-[#102848] to-[#277D8A] text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl bg-gradient-to-r from-[#102848] to-[#277D8A] text-white text-[11px] sm:text-xs font-extrabold shadow-xs cursor-pointer"
         >
-          <Compass className="w-4 h-4 text-[#F4D03F]" />
-          <span>Gieo Quẻ Đổ Đũa (1 quẻ/ngày)</span>
+          <Compass className="w-3.5 h-3.5 text-[#F4D03F] shrink-0" />
+          <span className="truncate">Đổ Đũa (1/ngày)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("tarot")}
+          className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-[#102848]/75 hover:bg-[#F5F3FF] hover:text-[#4C1D95] text-[11px] sm:text-xs font-extrabold transition cursor-pointer"
+        >
+          <WandSparkles className="w-3.5 h-3.5 text-[#7C3AED] shrink-0" />
+          <span className="truncate">Tarot (1 bài + 5 câu)</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("seer")}
-          className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-[#102848]/75 hover:bg-[#F4FAFA] hover:text-[#102848] text-xs sm:text-sm font-extrabold transition cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-[#102848]/75 hover:bg-[#F4FAFA] hover:text-[#102848] text-[11px] sm:text-xs font-extrabold transition cursor-pointer"
         >
-          <ScrollText className="w-4 h-4 text-[#B87A28]" />
-          <span>Nói Chuyện Với Thầy Bói (&lt;10 câu)</span>
+          <ScrollText className="w-3.5 h-3.5 text-[#B87A28] shrink-0" />
+          <span className="truncate">Thầy Bói (&lt;10 câu)</span>
         </button>
       </div>
 

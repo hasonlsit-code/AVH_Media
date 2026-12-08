@@ -335,6 +335,20 @@ const SCHEMA_STATEMENTS = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_fortune_teller_user_date ON fortune_teller_messages(user_id, chat_date, created_at ASC)`,
+  `CREATE TABLE IF NOT EXISTS tarot_daily_sessions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    session_date TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    cards_json TEXT NOT NULL,
+    reading_json TEXT NOT NULL,
+    followup_count INTEGER NOT NULL DEFAULT 0,
+    followups_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (user_id, session_date)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_tarot_daily_user ON tarot_daily_sessions(user_id, session_date DESC)`,
   `CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
