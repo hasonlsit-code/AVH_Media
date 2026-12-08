@@ -8,6 +8,7 @@ import { makeDmRoomKey } from "@/types";
 import {
   ArrowLeft,
   Check,
+  CheckCheck,
   ChevronRight,
   Hash,
   ImagePlus,
@@ -27,9 +28,11 @@ export function ChatView() {
     channels,
     groups,
     messages,
+    roomReads,
     unreadByRoom,
     totalUnreadMessages,
     markRoomRead,
+    markAllRoomsRead,
     activeChatRoom,
     setActiveChatRoom,
     sendMessage,
@@ -83,12 +86,24 @@ export function ChatView() {
     [messages, activeChatRoom]
   );
 
+  // Tự chuyển sang chi tiết phòng chat trên mobile khi được mở từ thông báo / thanh bên
+  useEffect(() => {
+    if (
+      activeChatRoom.startsWith("dm:") ||
+      activeChatRoom.startsWith("group:")
+    ) {
+      setMobileShowDetail(true);
+    }
+  }, [activeChatRoom]);
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-    // Đánh dấu đã đọc khi đang xem chi tiết phòng chat (trên desktop luôn hiện chi tiết, trên mobile khi đã bấm vào phòng)
+    // Đánh dấu đã đọc khi đang xem chi tiết phòng chat
     const isDesktop =
       typeof window !== "undefined" && window.innerWidth >= 768;
-    if (activeChatRoom && (isDesktop || mobileShowDetail)) {
+    const isVisible =
+      typeof document === "undefined" || document.visibilityState !== "hidden";
+    if (activeChatRoom && (isDesktop || mobileShowDetail) && isVisible) {
       markRoomRead(activeChatRoom);
     }
   }, [roomMessages.length, activeChatRoom, mobileShowDetail, markRoomRead]);
@@ -261,18 +276,31 @@ export function ChatView() {
               </span>
             )}
           </h2>
-          <button
-            type="button"
-            onClick={() => {
-              setNewGroupName("");
-              setSelectedNewMembers([]);
-              setShowCreateGroup(true);
-            }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#E6F7F8] hover:bg-[#4DC0C4] text-[#102848] hover:text-white text-[11px] font-bold transition cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Tạo nhóm
-          </button>
+          <div className="flex items-center gap-1.5">
+            {totalUnreadMessages > 0 && (
+              <button
+                type="button"
+                onClick={markAllRoomsRead}
+                title="Đánh dấu đã xem toàn bộ tin nhắn"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-white hover:bg-[#E6F7F8] border border-[#DFF0F1] text-[#0E7490] text-[10px] font-extrabold transition cursor-pointer"
+              >
+                <CheckCheck className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Đọc hết</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setNewGroupName("");
+                setSelectedNewMembers([]);
+                setShowCreateGroup(true);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#E6F7F8] hover:bg-[#4DC0C4] text-[#102848] hover:text-white text-[11px] font-bold transition cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Tạo nhóm
+            </button>
+          </div>
         </div>
 
         {/* Kênh chung */}
@@ -447,6 +475,11 @@ export function ChatView() {
               const showOnlineDot =
                 u.isOnline &&
                 (u.role !== "admin" || currentUser?.role === "admin");
+              const peerReadAt = roomReads[roomKey]?.[u.id] || "";
+              const lastIsMine = lastMsg?.senderId === currentUser?.id;
+              const lastSeenByPeer = Boolean(
+                lastMsg && lastIsMine && peerReadAt && peerReadAt >= lastMsg.createdAt
+              );
 
               return (
                 <button
@@ -482,24 +515,57 @@ export function ChatView() {
                       {u.fullName}
                     </div>
                     <div
-                      className={`text-[11px] truncate ${
+                      className={`text-[11px] truncate flex items-center gap-1 ${
                         active
-                          ? "text-white/75"
+                          ? "text-white/80"
                           : unread > 0
                           ? "font-bold text-[#0E7490]"
-                          : "text-[#102848]/50"
+                          : "text-[#102848]/55"
                       }`}
                     >
-                      {lastMsg
-                        ? lastMsg.content || "📷 Đã gửi một ảnh"
-                        : u.jobTitle}
+                      <span className="truncate">
+                        {lastMsg
+                          ? `${lastIsMine ? "Bạn: " : ""}${
+                              lastMsg.content || "📷 Đã gửi một ảnh"
+                            }`
+                          : u.jobTitle}
+                      </span>
                     </div>
                   </div>
-                  {unread > 0 && (
+                  {unread > 0 ? (
                     <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 shadow-xs">
                       {unread > 99 ? "99+" : unread}
                     </span>
-                  )}
+                  ) : lastMsg && lastIsMine ? (
+                    <span
+                      title={
+                        lastSeenByPeer
+                          ? `${u.fullName} đã xem`
+                          : `${u.fullName} chưa xem`
+                      }
+                      className={`shrink-0 inline-flex items-center gap-0.5 text-[10px] font-bold ${
+                        active
+                          ? lastSeenByPeer
+                            ? "text-[#8AF3F7]"
+                            : "text-white/60"
+                          : lastSeenByPeer
+                          ? "text-[#0E7490]"
+                          : "text-[#102848]/40"
+                      }`}
+                    >
+                      {lastSeenByPeer ? (
+                        <>
+                          <CheckCheck className="w-3.5 h-3.5" />
+                          <span className="hidden xl:inline">Đã xem</span>
+                        </>
+                      ) : (
+                        <>
+                          <Check className="w-3 h-3" />
+                          <span className="hidden xl:inline">Chưa xem</span>
+                        </>
+                      )}
+                    </span>
+                  ) : null}
                   <ChevronRight
                     className={`w-4 h-4 shrink-0 md:hidden ${
                       active ? "text-white/75" : "text-[#102848]/35"
@@ -593,9 +659,32 @@ export function ChatView() {
               </p>
             </div>
           ) : (
-            roomMessages.map((msg) => {
+            roomMessages.map((msg, idx) => {
               const isMine = msg.senderId === currentUser?.id;
               const sender = userMap.get(msg.senderId);
+              const isLastInRoom = idx === roomMessages.length - 1;
+
+              // Tính danh sách người đã xem tin nhắn này (ngoài người gửi)
+              const activeReads = roomReads[activeChatRoom] || {};
+              const readerIds = Object.entries(activeReads)
+                .filter(
+                  ([uid, readAt]) =>
+                    uid !== msg.senderId && Boolean(readAt && readAt >= msg.createdAt)
+                )
+                .map(([uid]) => uid);
+
+              const seenByOthers = readerIds.length > 0;
+              const seenByMe =
+                !isMine &&
+                Boolean(
+                  currentUser?.id &&
+                    activeReads[currentUser.id] &&
+                    activeReads[currentUser.id] >= msg.createdAt
+                );
+              const readerNames = readerIds
+                .map((uid) => userMap.get(uid)?.fullName || "Thành viên")
+                .join(", ");
+
               return (
                 <div
                   key={msg.id}
@@ -646,9 +735,53 @@ export function ChatView() {
                         </p>
                       )}
                     </div>
-                    <span className="text-[10px] text-[#102848]/45 mt-1 px-1">
-                      {formatChatTime(msg.createdAt)}
-                    </span>
+                    <div className="flex items-center gap-1.5 mt-1 px-1 text-[10px]">
+                      <span className="text-[#102848]/45">
+                        {formatChatTime(msg.createdAt)}
+                      </span>
+
+                      {isMine ? (
+                        seenByOthers ? (
+                          <span
+                            title={`Đã xem bởi: ${readerNames}`}
+                            className="inline-flex items-center gap-1 font-bold text-[#0E7490]"
+                          >
+                            <CheckCheck className="w-3.5 h-3.5" />
+                            <span>
+                              {activeRoomMeta.kind === "dm"
+                                ? "Đã xem"
+                                : `Đã xem (${readerIds.length})`}
+                            </span>
+                            {isLastInRoom && (
+                              <span className="inline-flex -space-x-1 ml-0.5">
+                                {readerIds.slice(0, 3).map((uid) => {
+                                  const ru = userMap.get(uid);
+                                  if (!ru) return null;
+                                  return (
+                                    <img
+                                      key={uid}
+                                      src={ru.avatarUrl}
+                                      alt={ru.fullName}
+                                      className="w-3.5 h-3.5 rounded-full object-cover ring-1 ring-white"
+                                    />
+                                  );
+                                })}
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-0.5 font-semibold text-[#102848]/45">
+                            <Check className="w-3 h-3" />
+                            <span>Chưa xem</span>
+                          </span>
+                        )
+                      ) : seenByMe ? (
+                        <span className="inline-flex items-center gap-0.5 font-semibold text-[#0E7490]/75">
+                          <CheckCheck className="w-3 h-3" />
+                          <span>Đã xem</span>
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               );

@@ -6,6 +6,7 @@ import { errorMessage, useUi } from "@/components/ui/Dialogs";
 import { makeDmRoomKey } from "@/types";
 import {
   Check,
+  CheckCheck,
   Headphones,
   MessageSquare,
   Search,
@@ -29,8 +30,12 @@ export function QuickChatLauncher({
     currentUser,
     users,
     groups,
+    messages,
+    roomReads,
     unreadByRoom,
     totalUnreadMessages,
+    markRoomRead,
+    markAllRoomsRead,
     setMiniChatRoom,
     setActiveChatRoom,
     setActiveTab,
@@ -67,6 +72,7 @@ export function QuickChatLauncher({
   function handleOpenDm(targetId: string) {
     if (!currentUser) return;
     const roomKey = makeDmRoomKey(currentUser.id, targetId);
+    markRoomRead(roomKey);
     if (typeof window !== "undefined" && window.innerWidth < 768) {
       setActiveChatRoom(roomKey);
       setActiveTab("chat");
@@ -115,18 +121,31 @@ export function QuickChatLauncher({
       {open && (
         <div className="fixed top-16 right-4 sm:right-5 z-40 w-[calc(100vw-2rem)] sm:w-96 bg-white rounded-3xl shadow-2xl border border-[#DFF0F1] overflow-hidden flex flex-col">
           {/* Header */}
-          <div className="px-4 py-3.5 bg-gradient-to-r from-[#102848] to-[#1E5670] text-white flex items-center justify-between">
+          <div className="px-4 py-3.5 bg-gradient-to-r from-[#102848] to-[#1E5670] text-white flex items-center justify-between gap-2">
             <div className="font-extrabold text-sm flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-[#4DC0C4]" />
-              Tin nhắn & Nhóm chat
+              <span>Tin nhắn & Nhóm chat</span>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1 rounded-lg hover:bg-white/15 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              {totalUnreadMessages > 0 && (
+                <button
+                  type="button"
+                  onClick={markAllRoomsRead}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[10px] font-bold cursor-pointer"
+                  title="Đánh dấu tất cả tin nhắn là đã xem"
+                >
+                  <CheckCheck className="w-3.5 h-3.5 text-[#8AF3F7]" />
+                  <span>Đọc hết</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1 rounded-lg hover:bg-white/15 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {/* 2 Tab chuyển nhanh: Chat riêng | Tạo nhóm */}
@@ -192,7 +211,9 @@ export function QuickChatLauncher({
                       key={grp.id}
                       type="button"
                       onClick={() => {
-                        setActiveChatRoom(`group:${grp.id}`);
+                        const gk = `group:${grp.id}`;
+                        markRoomRead(gk);
+                        setActiveChatRoom(gk);
                         setActiveTab("chat");
                         onClose();
                       }}
@@ -231,8 +252,16 @@ export function QuickChatLauncher({
             ) : (
               otherUsers.map((u) => {
                 const checked = selectedIds.includes(u.id);
-                const dmUnread =
-                  unreadByRoom[makeDmRoomKey(currentUser.id, u.id)] || 0;
+                const dmKey = makeDmRoomKey(currentUser.id, u.id);
+                const dmUnread = unreadByRoom[dmKey] || 0;
+                const lastDm = [...messages]
+                  .reverse()
+                  .find((m) => m.roomKey === dmKey);
+                const lastIsMine = lastDm?.senderId === currentUser.id;
+                const peerReadAt = roomReads[dmKey]?.[u.id] || "";
+                const seenByPeer = Boolean(
+                  lastDm && lastIsMine && peerReadAt && peerReadAt >= lastDm.createdAt
+                );
                 const showOnlineDot =
                   u.isOnline &&
                   (u.role !== "admin" || currentUser.role === "admin");
@@ -280,6 +309,10 @@ export function QuickChatLauncher({
                       >
                         {dmUnread > 0
                           ? `${dmUnread} tin nhắn mới`
+                          : lastDm
+                          ? `${lastIsMine ? "Bạn: " : ""}${
+                              lastDm.content || "📷 Đã gửi ảnh"
+                            }`
                           : u.jobTitle}
                       </div>
                     </div>
@@ -296,6 +329,24 @@ export function QuickChatLauncher({
                     ) : dmUnread > 0 ? (
                       <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 shadow-xs">
                         {dmUnread > 99 ? "99+" : dmUnread}
+                      </span>
+                    ) : lastDm && lastIsMine ? (
+                      <span
+                        className={`inline-flex items-center gap-0.5 text-[10px] font-bold shrink-0 ${
+                          seenByPeer ? "text-[#0E7490]" : "text-[#102848]/40"
+                        }`}
+                      >
+                        {seenByPeer ? (
+                          <>
+                            <CheckCheck className="w-3.5 h-3.5" />
+                            <span>Đã xem</span>
+                          </>
+                        ) : (
+                          <>
+                            <Check className="w-3 h-3" />
+                            <span>Chưa xem</span>
+                          </>
+                        )}
                       </span>
                     ) : (
                       <MessageSquare className="w-4 h-4 text-[#4DC0C4]" />

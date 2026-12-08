@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { formatRelativeTime, getBirthdayInfo } from "@/lib/birthdays";
 import {
@@ -9,11 +9,14 @@ import {
 } from "@/lib/hashtags";
 import { errorMessage, useUi } from "@/components/ui/Dialogs";
 import { ProfileSettingsModal } from "@/components/ProfileSettingsModal";
-import { makeDmRoomKey, ReactionType } from "@/types";
+import { makeDmRoomKey, ReactionType, StoryItem } from "@/types";
 import {
   AlertTriangle,
+  Archive,
   Briefcase,
   Cake,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Edit3,
   FileText,
@@ -23,6 +26,7 @@ import {
   MessageCircle,
   MessageSquare,
   Pin,
+  Play,
   Send,
   Shield,
   Trash2,
@@ -42,6 +46,8 @@ export function ProfileView() {
     currentUser,
     users,
     posts,
+    myStories,
+    deleteStory,
     selectedProfileUserId,
     openUserProfile,
     createPost,
@@ -55,7 +61,11 @@ export function ProfileView() {
   } = useApp();
   const { confirm, toast } = useUi();
 
-  const [subTab, setSubTab] = useState<"posts" | "photos">("posts");
+  const [subTab, setSubTab] = useState<"posts" | "photos" | "stories">("posts");
+  const [storyFilter, setStoryFilter] = useState<"all" | "active" | "archived">(
+    "all"
+  );
+  const [storyViewerIdx, setStoryViewerIdx] = useState<number | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
@@ -76,6 +86,12 @@ export function ProfileView() {
 
   const isMe = Boolean(profileUser && currentUser && profileUser.id === currentUser.id);
   const isViewerAdmin = currentUser?.role === "admin";
+
+  useEffect(() => {
+    if (!isMe && subTab === "stories") {
+      setSubTab("posts");
+    }
+  }, [isMe, subTab]);
 
   const userPosts = useMemo(() => {
     if (!profileUser) return [];
@@ -299,7 +315,7 @@ export function ProfileView() {
               </div>
             </div>
 
-            <div className="inline-flex rounded-xl bg-[#F4FAFA] p-1 border border-[#DFF0F1]">
+            <div className="inline-flex flex-wrap rounded-xl bg-[#F4FAFA] p-1 border border-[#DFF0F1] gap-1">
               <button
                 type="button"
                 onClick={() => setSubTab("posts")}
@@ -324,6 +340,20 @@ export function ProfileView() {
                 <Images className="w-3.5 h-3.5" />
                 Ảnh ({userPhotos.length})
               </button>
+              {isMe && (
+                <button
+                  type="button"
+                  onClick={() => setSubTab("stories")}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    subTab === "stories"
+                      ? "bg-[#102848] text-white shadow-xs"
+                      : "text-[#102848]/70 hover:text-[#102848]"
+                  }`}
+                >
+                  <Archive className="w-3.5 h-3.5 text-[#4DC0C4]" />
+                  Kho tin đã đăng ({myStories.length})
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -426,6 +456,31 @@ export function ProfileView() {
             ))
           )}
         </div>
+      ) : subTab === "stories" && isMe ? (
+        /* Tab Kho tin 24h đã đăng của cá nhân (cả tin đang hiển thị & tin đã hết hạn 24h) */
+        <PersonalStoryArchiveSection
+          stories={myStories}
+          filter={storyFilter}
+          onChangeFilter={setStoryFilter}
+          viewerIdx={storyViewerIdx}
+          onChangeViewerIdx={setStoryViewerIdx}
+          onDeleteStory={async (storyId) => {
+            const ok = await confirm({
+              title: "Xóa vĩnh viễn tin này?",
+              message: "Tin sẽ bị xóa khỏi Kho tin cá nhân của bạn.",
+              confirmText: "Xóa tin",
+              tone: "danger",
+            });
+            if (!ok) return;
+            try {
+              await deleteStory(storyId);
+              setStoryViewerIdx(null);
+              toast("Đã xóa tin khỏi kho.", "success");
+            } catch (err) {
+              toast(errorMessage(err, "Không thể xóa tin."), "error");
+            }
+          }}
+        />
       ) : (
         /* Tab Ảnh đã đăng */
         <div>
@@ -744,5 +799,233 @@ function ProfilePostCard({
         )}
       </div>
     </article>
+  );
+}
+
+const STORY_TTL_MS_PROFILE = 24 * 60 * 60 * 1000;
+
+function isStoryStillActive(s: StoryItem, nowMs: number): boolean {
+  const createdMs = Date.parse(s.createdAt);
+  if (!Number.isFinite(createdMs)) return false;
+  const expMs = Math.min(
+    createdMs + STORY_TTL_MS_PROFILE,
+    Date.parse(s.expiresAt) || createdMs + STORY_TTL_MS_PROFILE
+  );
+  return expMs > nowMs;
+}
+
+function PersonalStoryArchiveSection({
+  stories,
+  filter,
+  onChangeFilter,
+  viewerIdx,
+  onChangeViewerIdx,
+  onDeleteStory,
+}: {
+  stories: StoryItem[];
+  filter: "all" | "active" | "archived";
+  onChangeFilter: (f: "all" | "active" | "archived") => void;
+  viewerIdx: number | null;
+  onChangeViewerIdx: (idx: number | null) => void;
+  onDeleteStory: (id: string) => void | Promise<void>;
+}) {
+  const nowMs = Date.now();
+  const activeCount = stories.filter((s) => isStoryStillActive(s, nowMs)).length;
+  const archivedCount = stories.length - activeCount;
+
+  const list = stories.filter((s) => {
+    const active = isStoryStillActive(s, nowMs);
+    if (filter === "active") return active;
+    if (filter === "archived") return !active;
+    return true;
+  });
+
+  const current = viewerIdx !== null ? list[viewerIdx] || null : null;
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl border border-[#DFF0F1] p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-extrabold text-[#102848] flex items-center gap-1.5">
+            <Archive className="w-4 h-4 text-[#4DC0C4]" />
+            Kho tin đã đăng
+          </h3>
+          <p className="text-[11px] text-[#102848]/55 mt-0.5">
+            Tin hiển thị công khai 24 giờ, sau đó tự lưu tại đây — chỉ mình bạn xem lại được.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              { id: "all", label: `Tất cả (${stories.length})` },
+              { id: "active", label: `Đang hiện 24h (${activeCount})` },
+              { id: "archived", label: `Đã lưu kho (${archivedCount})` },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                onChangeFilter(t.id);
+                onChangeViewerIdx(null);
+              }}
+              className={`px-3 py-1.5 rounded-full text-xs font-extrabold transition cursor-pointer ${
+                filter === t.id
+                  ? "bg-[#102848] text-white"
+                  : "bg-[#F4FAFA] border border-[#DFF0F1] text-[#102848]/70 hover:border-[#4DC0C4]"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {list.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-[#DFF0F1] p-10 text-center">
+          <Archive className="w-8 h-8 text-[#4DC0C4]/60 mx-auto mb-2" />
+          <p className="text-sm text-[#102848]/60">Chưa có tin nào trong mục này.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          {list.map((s, idx) => {
+            const active = isStoryStillActive(s, nowMs);
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => onChangeViewerIdx(idx)}
+                className="relative aspect-[9/14] rounded-2xl overflow-hidden bg-[#102848] border border-[#DFF0F1] group text-left cursor-pointer shadow-xs hover:shadow-md transition"
+              >
+                {s.mediaType === "video" ? (
+                  <video
+                    src={s.mediaUrl}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                  />
+                ) : (
+                  <img
+                    src={s.mediaUrl}
+                    alt={s.caption || "Tin đã đăng"}
+                    className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                  />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/80" />
+                <span
+                  className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9.5px] font-extrabold ${
+                    active
+                      ? "bg-emerald-500 text-white"
+                      : "bg-black/65 text-amber-200 border border-amber-300/30"
+                  }`}
+                >
+                  {active ? "Đang hiện 24h" : "Đã lưu kho"}
+                </span>
+                {s.mediaType === "video" && (
+                  <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/50 text-white flex items-center justify-center">
+                    <Play className="w-3 h-3 fill-current ml-0.5" />
+                  </span>
+                )}
+                <div className="absolute bottom-2 inset-x-2 text-white">
+                  {s.caption && (
+                    <p className="text-[11px] font-semibold line-clamp-1">{s.caption}</p>
+                  )}
+                  <p className="text-[9.5px] text-white/75">
+                    {new Date(s.createdAt).toLocaleString("vi-VN", {
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {current && viewerIdx !== null && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0B1C33]/92 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => onChangeViewerIdx(null)}
+        >
+          <div
+            className="relative w-full max-w-md h-[82vh] max-h-[760px] rounded-3xl overflow-hidden bg-black shadow-2xl border border-white/10 flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="absolute top-4 inset-x-4 z-20 flex items-center justify-between gap-2">
+              <span className="px-2.5 py-1 rounded-full bg-black/50 text-white text-[11px] font-bold">
+                {formatRelativeTime(current.createdAt)} •{" "}
+                {isStoryStillActive(current, nowMs) ? "Đang hiện 24h" : "Đã lưu kho"}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onDeleteStory(current.id)}
+                  className="p-2 rounded-full bg-black/45 text-white hover:bg-red-500 transition cursor-pointer"
+                  title="Xóa tin"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeViewerIdx(null)}
+                  className="p-2 rounded-full bg-black/45 text-white hover:bg-white/20 transition cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 flex items-center justify-center bg-black">
+              {current.mediaType === "video" ? (
+                <video
+                  key={current.id}
+                  src={current.mediaUrl}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <img
+                  src={current.mediaUrl}
+                  alt={current.caption}
+                  className="w-full h-full object-contain"
+                />
+              )}
+            </div>
+
+            {current.caption && (
+              <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 to-transparent p-5 pt-10 text-white text-xs sm:text-sm">
+                {current.caption}
+              </div>
+            )}
+
+            {viewerIdx > 0 && (
+              <button
+                type="button"
+                onClick={() => onChangeViewerIdx(viewerIdx - 1)}
+                className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/20 hover:bg-white/35 text-white flex items-center justify-center cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+            {viewerIdx < list.length - 1 && (
+              <button
+                type="button"
+                onClick={() => onChangeViewerIdx(viewerIdx + 1)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/20 hover:bg-white/35 text-white flex items-center justify-center cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

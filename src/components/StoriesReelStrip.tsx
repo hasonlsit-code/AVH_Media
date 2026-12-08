@@ -1,12 +1,15 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { formatRelativeTime } from "@/lib/birthdays";
 import { errorMessage, useUi } from "@/components/ui/Dialogs";
+import { StoryItem } from "@/types";
 import {
+  Archive,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Film,
   ImagePlus,
   Play,
@@ -16,14 +19,26 @@ import {
   X,
 } from "lucide-react";
 
-interface ReelDisplayItem {
-  id: string;
-  isRealStory: boolean;
-  authorId: string;
-  mediaUrl: string;
-  mediaType: "image" | "video";
-  caption: string;
-  createdAt: string;
+const STORY_TTL_MS = 24 * 60 * 60 * 1000;
+
+function getRemainingStoryBadge(
+  story: StoryItem,
+  nowMs: number
+): { active: boolean; label: string } {
+  const createdMs = Date.parse(story.createdAt);
+  const expMs = Number.isFinite(createdMs)
+    ? Math.min(createdMs + STORY_TTL_MS, Date.parse(story.expiresAt) || createdMs + STORY_TTL_MS)
+    : Date.parse(story.expiresAt);
+
+  if (!Number.isFinite(expMs) || expMs <= nowMs) {
+    return { active: false, label: "Đã lưu kho" };
+  }
+
+  const diffMin = Math.max(1, Math.ceil((expMs - nowMs) / 60000));
+  if (diffMin >= 60) {
+    return { active: true, label: `Còn ${Math.floor(diffMin / 60)}h` };
+  }
+  return { active: true, label: `Còn ${diffMin}p` };
 }
 
 export function StoriesReelStrip() {
@@ -31,7 +46,7 @@ export function StoriesReelStrip() {
     currentUser,
     users,
     stories,
-    posts,
+    myStories,
     createStory,
     deleteStory,
     openUserProfile,
@@ -41,63 +56,53 @@ export function StoriesReelStrip() {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [showCreate, setShowCreate] = useState(false);
+  const [showMyArchive, setShowMyArchive] = useState(false);
+  const [archiveFilter, setArchiveFilter] = useState<
+    "all" | "active" | "expired"
+  >("all");
+
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewType, setPreviewType] = useState<"image" | "video">("image");
   const [caption, setCaption] = useState("");
   const [uploading, setUploading] = useState(false);
 
+  // Viewer chung cho cả dải Tin 24h ngoài Bảng tin lẫn Kho tin cá nhân
+  const [viewerList, setViewerList] = useState<StoryItem[]>([]);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+
+  // Kiểm tra thời hạn 24 tiếng liên tục để tin quá 24h tự động rời khỏi Bảng tin
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   const userMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
 
-  // Kết hợp Story/Reel thật + các khoảnh khắc ảnh/video nổi bật gần đây từ bài viết
-  const reelItems = useMemo<ReelDisplayItem[]>(() => {
-    const items: ReelDisplayItem[] = stories.map((s) => ({
-      id: s.id,
-      isRealStory: true,
-      authorId: s.authorId,
-      mediaUrl: s.mediaUrl,
-      mediaType: s.mediaType,
-      caption: s.caption,
-      createdAt: s.createdAt,
-    }));
+  // Chỉ hiển thị các Tin đang còn trong hạn 24 tiếng
+  const activePublicStories = useMemo(
+    () => stories.filter((s) => getRemainingStoryBadge(s, nowMs).active),
+    [stories, nowMs]
+  );
 
-    const seenUrls = new Set(items.map((i) => i.mediaUrl));
-
-    for (const p of posts) {
-      if (items.length >= 14) break;
-      if (p.birthdayVideoUrl && !seenUrls.has(p.birthdayVideoUrl)) {
-        seenUrls.add(p.birthdayVideoUrl);
-        items.push({
-          id: `post-vid-${p.id}`,
-          isRealStory: false,
-          authorId: p.authorId,
-          mediaUrl: p.birthdayVideoUrl,
-          mediaType: "video",
-          caption: p.content,
-          createdAt: p.createdAt,
-        });
-      } else if (p.images[0] && !seenUrls.has(p.images[0])) {
-        seenUrls.add(p.images[0]);
-        items.push({
-          id: `post-img-${p.id}`,
-          isRealStory: false,
-          authorId: p.authorId,
-          mediaUrl: p.images[0],
-          mediaType: "image",
-          caption: p.content,
-          createdAt: p.createdAt,
-        });
-      }
-    }
-
-    return items;
-  }, [stories, posts]);
+  const filteredMyArchive = useMemo(() => {
+    return myStories.filter((s) => {
+      const state = getRemainingStoryBadge(s, nowMs);
+      if (archiveFilter === "active") return state.active;
+      if (archiveFilter === "expired") return !state.active;
+      return true;
+    });
+  }, [myStories, archiveFilter, nowMs]);
 
   function scrollByDir(dir: -1 | 1) {
     scrollerRef.current?.scrollBy({ left: dir * 320, behavior: "smooth" });
+  }
+
+  function openStoryViewer(list: StoryItem[], idx: number) {
+    setViewerList(list);
+    setViewerIndex(idx);
   }
 
   function handlePickFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -133,7 +138,10 @@ export function StoriesReelStrip() {
     setUploading(true);
     try {
       await createStory(selectedFile, caption);
-      toast("Đã đăng tin lên bảng Reel!", "success");
+      toast(
+        "Đã đăng tin 24h! Sau 24 tiếng tin sẽ tự lưu vào Kho tin của bạn.",
+        "success"
+      );
       closeCreateModal();
     } catch (err) {
       toast(errorMessage(err, "Không thể đăng tin."), "error");
@@ -142,10 +150,10 @@ export function StoriesReelStrip() {
     }
   }
 
-  async function handleDeleteActiveStory(storyId: string) {
+  async function handleDeleteStory(storyId: string) {
     const ok = await confirm({
-      title: "Xóa tin này?",
-      message: "Tin sẽ bị gỡ khỏi thanh Reel ngay lập tức.",
+      title: "Xóa vĩnh viễn tin này?",
+      message: "Tin sẽ bị xóa khỏi cả Bảng tin 24h và Kho lưu trữ cá nhân của bạn.",
       confirmText: "Xóa tin",
       tone: "danger",
     });
@@ -160,118 +168,156 @@ export function StoriesReelStrip() {
   }
 
   const activeItem =
-    viewerIndex !== null ? reelItems[viewerIndex] || null : null;
+    viewerIndex !== null ? viewerList[viewerIndex] || null : null;
   const activeAuthor = activeItem ? userMap.get(activeItem.authorId) : null;
 
   return (
-    <div className="relative group/strip">
-      {/* Thanh cuộn ngang kiểu Facebook Stories / Reels */}
-      <div
-        ref={scrollerRef}
-        className="flex gap-2.5 overflow-x-auto pb-1.5 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {/* Thẻ đầu tiên: Tạo tin mới */}
+    <div className="space-y-2">
+      {/* Thanh tiêu đề nhỏ + Nút mở nhanh Kho lưu trữ tin đã đăng */}
+      <div className="flex items-center justify-between px-1">
+        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#102848]/75">
+          <Clock className="w-3.5 h-3.5 text-[#36A6AA]" />
+          <span>Tin nhanh 24 giờ ({activePublicStories.length})</span>
+        </span>
+
         <button
           type="button"
-          onClick={() => setShowCreate(true)}
-          className="relative shrink-0 w-[116px] sm:w-[126px] h-[196px] sm:h-[208px] rounded-3xl overflow-hidden bento-card hover:-translate-y-1 hover:shadow-lg transition-all duration-300 flex flex-col cursor-pointer group"
+          onClick={() => setShowMyArchive(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/90 hover:bg-[#E6F7F8] border border-[#D8ECEE] text-[11px] font-extrabold text-[#0E7490] shadow-2xs transition cursor-pointer"
         >
-          <div className="h-[72%] w-full overflow-hidden bg-[#E6F7F8]">
-            <img
-              src={currentUser?.avatarUrl || "/logo-mark.png"}
-              alt={currentUser?.fullName || "Tạo tin"}
-              className="w-full h-full object-cover group-hover:scale-108 transition duration-500"
-            />
-          </div>
-          <div className="relative flex-1 bg-white flex flex-col items-center justify-end pb-3 px-2">
-            <span className="absolute -top-5 w-10 h-10 rounded-full bg-gradient-to-br from-[#198E96] to-[#4DC0C4] group-hover:scale-110 text-white border-4 border-white shadow-md flex items-center justify-center transition-transform duration-200">
-              <Plus className="w-5 h-5 stroke-[2.5]" />
-            </span>
-            <span className="text-xs font-extrabold text-[#102848]">
-              Tạo tin
-            </span>
-          </div>
+          <Archive className="w-3.5 h-3.5" />
+          <span>Kho tin của tôi ({myStories.length})</span>
         </button>
-
-        {/* Các thẻ Reel / Story dọc */}
-        {reelItems.map((item, idx) => {
-          const author = userMap.get(item.authorId);
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setViewerIndex(idx)}
-              className="relative shrink-0 w-[116px] sm:w-[126px] h-[196px] sm:h-[208px] rounded-3xl overflow-hidden bg-[#102848] border border-white/80 shadow-sm hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer group text-left"
-            >
-              {item.mediaType === "video" ? (
-                <video
-                  src={item.mediaUrl}
-                  muted
-                  playsInline
-                  preload="metadata"
-                  className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                />
-              ) : (
-                <img
-                  src={item.mediaUrl}
-                  alt={item.caption || "Reel"}
-                  className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                />
-              )}
-
-              {/* Gradient phủ tối nhẹ để chữ & avatar nổi bật */}
-              <div className="absolute inset-0 bg-gradient-to-b from-[#102848]/35 via-transparent to-[#102848]/85" />
-
-              {/* Avatar góc trên trái có vòng xanh đặc trưng */}
-              <div className="absolute top-2.5 left-2.5">
-                <img
-                  src={author?.avatarUrl || "/logo-mark.png"}
-                  alt={author?.fullName || "User"}
-                  className="w-9 h-9 rounded-full object-cover ring-[3px] ring-[#4DC0C4] bg-white shadow"
-                />
-              </div>
-
-              {/* Icon Play nếu là Video Reel */}
-              {item.mediaType === "video" && (
-                <span className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-black/45 text-white flex items-center justify-center backdrop-blur-xs">
-                  <Play className="w-3 h-3 fill-current ml-0.5" />
-                </span>
-              )}
-
-              {/* Tên người đăng ở đáy thẻ */}
-              <div className="absolute bottom-2.5 inset-x-2.5">
-                <p className="text-[11px] font-bold text-white leading-tight line-clamp-2 drop-shadow">
-                  {author?.fullName || "An Viet Media"}
-                </p>
-              </div>
-            </button>
-          );
-        })}
       </div>
 
-      {/* Nút cuộn trái/phải kiểu Facebook */}
-      {reelItems.length > 3 && (
-        <>
+      <div className="relative group/strip">
+        {/* Thanh cuộn ngang Tin 24h */}
+        <div
+          ref={scrollerRef}
+          className="flex gap-2.5 overflow-x-auto pb-1.5 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {/* Thẻ đầu tiên: Tạo tin 24h mới */}
           <button
             type="button"
-            onClick={() => scrollByDir(-1)}
-            className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 hover:bg-white text-[#102848] shadow-lg border border-[#DFF0F1] items-center justify-center opacity-0 group-hover/strip:opacity-100 transition cursor-pointer"
-            aria-label="Cuộn trái"
+            onClick={() => setShowCreate(true)}
+            className="relative shrink-0 w-[116px] sm:w-[126px] h-[196px] sm:h-[208px] rounded-3xl overflow-hidden bento-card hover:-translate-y-1 hover:shadow-lg transition-all duration-300 flex flex-col cursor-pointer group"
           >
-            <ChevronLeft className="w-5 h-5" />
+            <div className="h-[70%] w-full overflow-hidden bg-[#E6F7F8]">
+              <img
+                src={currentUser?.avatarUrl || "/logo-mark.png"}
+                alt={currentUser?.fullName || "Tạo tin"}
+                className="w-full h-full object-cover group-hover:scale-108 transition duration-500"
+              />
+            </div>
+            <div className="relative flex-1 bg-white flex flex-col items-center justify-end pb-2.5 px-2">
+              <span className="absolute -top-5 w-10 h-10 rounded-full bg-gradient-to-br from-[#198E96] to-[#4DC0C4] group-hover:scale-110 text-white border-4 border-white shadow-md flex items-center justify-center transition-transform duration-200">
+                <Plus className="w-5 h-5 stroke-[2.5]" />
+              </span>
+              <span className="text-xs font-extrabold text-[#102848]">
+                Tạo tin 24h
+              </span>
+              <span className="text-[9.5px] font-semibold text-[#102848]/45">
+                Tự lưu vào kho
+              </span>
+            </div>
           </button>
-          <button
-            type="button"
-            onClick={() => scrollByDir(1)}
-            className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 hover:bg-white text-[#102848] shadow-lg border border-[#DFF0F1] items-center justify-center opacity-90 hover:opacity-100 transition cursor-pointer"
-            aria-label="Cuộn phải"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
-        </>
-      )}
 
-      {/* Modal Tạo Tin / Reel mới */}
+          {/* Các thẻ Tin đang hoạt động trong 24 giờ */}
+          {activePublicStories.length === 0 ? (
+            <div
+              onClick={() => setShowCreate(true)}
+              className="flex-1 min-w-[210px] h-[196px] sm:h-[208px] rounded-3xl border border-dashed border-[#CBE5E7] bg-white/65 hover:bg-white/90 transition p-4 flex flex-col items-center justify-center text-center cursor-pointer"
+            >
+              <Film className="w-7 h-7 text-[#4DC0C4] mb-2" />
+              <p className="text-xs font-extrabold text-[#102848]">
+                Chưa có tin mới trong 24 giờ qua
+              </p>
+              <p className="text-[11px] text-[#102848]/55 mt-1 max-w-[220px]">
+                Đăng khoảnh khắc ngắn — hiển thị 24 tiếng ngoài Bảng tin rồi tự
+                lưu vào kho cá nhân của bạn!
+              </p>
+            </div>
+          ) : (
+            activePublicStories.map((item, idx) => {
+              const author = userMap.get(item.authorId);
+              const badge = getRemainingStoryBadge(item, nowMs);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => openStoryViewer(activePublicStories, idx)}
+                  className="relative shrink-0 w-[116px] sm:w-[126px] h-[196px] sm:h-[208px] rounded-3xl overflow-hidden bg-[#102848] border border-white/80 shadow-sm hover:-translate-y-1 hover:shadow-xl transition-all duration-300 cursor-pointer group text-left"
+                >
+                  {item.mediaType === "video" ? (
+                    <video
+                      src={item.mediaUrl}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                    />
+                  ) : (
+                    <img
+                      src={item.mediaUrl}
+                      alt={item.caption || "Story"}
+                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                    />
+                  )}
+
+                  <div className="absolute inset-0 bg-gradient-to-b from-[#102848]/45 via-transparent to-[#102848]/88" />
+
+                  {/* Avatar góc trên trái */}
+                  <div className="absolute top-2.5 left-2.5">
+                    <img
+                      src={author?.avatarUrl || "/logo-mark.png"}
+                      alt={author?.fullName || "User"}
+                      className="w-9 h-9 rounded-full object-cover ring-[2.5px] ring-[#4DC0C4] bg-white shadow"
+                    />
+                  </div>
+
+                  {/* Nhãn thời gian còn lại trong 24h */}
+                  <span className="absolute top-2.5 right-2 px-1.5 py-0.5 rounded-full bg-black/50 backdrop-blur-xs text-[9.5px] font-bold text-white flex items-center gap-0.5">
+                    {item.mediaType === "video" && (
+                      <Play className="w-2.5 h-2.5 fill-current mr-0.5" />
+                    )}
+                    {badge.label}
+                  </span>
+
+                  <div className="absolute bottom-2.5 inset-x-2.5">
+                    <p className="text-[11px] font-bold text-white leading-tight line-clamp-2 drop-shadow">
+                      {author?.fullName || "An Viet Media"}
+                    </p>
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        {/* Nút cuộn trái/phải */}
+        {activePublicStories.length > 3 && (
+          <>
+            <button
+              type="button"
+              onClick={() => scrollByDir(-1)}
+              className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 hover:bg-white text-[#102848] shadow-lg border border-[#DFF0F1] items-center justify-center opacity-0 group-hover/strip:opacity-100 transition cursor-pointer"
+              aria-label="Cuộn trái"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollByDir(1)}
+              className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 hover:bg-white text-[#102848] shadow-lg border border-[#DFF0F1] items-center justify-center opacity-90 hover:opacity-100 transition cursor-pointer"
+              aria-label="Cuộn phải"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* Modal Tạo Tin 24h mới */}
       {showCreate && (
         <div
           className="fixed inset-0 z-50 bg-[#102848]/65 backdrop-blur-sm flex items-center justify-center p-4"
@@ -283,10 +329,16 @@ export function StoriesReelStrip() {
             className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#DFF0F1] space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-[#102848] flex items-center gap-2">
-                <Film className="w-5 h-5 text-[#4DC0C4]" />
-                Tạo Tin / Reel mới
-              </h3>
+              <div>
+                <h3 className="text-lg font-extrabold text-[#102848] flex items-center gap-2">
+                  <Film className="w-5 h-5 text-[#4DC0C4]" />
+                  Đăng Tin nhanh 24 giờ
+                </h3>
+                <p className="text-[11px] text-[#102848]/55 mt-0.5">
+                  Hiển thị 24 tiếng trên Bảng tin, sau đó tự lưu vào Kho tin cá
+                  nhân của bạn
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={closeCreateModal}
@@ -359,24 +411,173 @@ export function StoriesReelStrip() {
               <button
                 type="button"
                 onClick={closeCreateModal}
-                className="px-4 py-2 rounded-xl border border-[#DFF0F1] text-xs font-semibold text-[#102848] cursor-pointer"
+                className="px-4 py-2 rounded-full border border-[#DFF0F1] text-xs font-semibold text-[#102848] cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={uploading || !selectedFile}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#4DC0C4] hover:bg-[#36A6AA] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-gradient-to-r from-[#188B93] to-[#4DC0C4] hover:brightness-105 text-white text-xs font-extrabold disabled:opacity-50 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                {uploading ? "Đang đăng..." : "Đăng tin"}
+                {uploading ? "Đang đăng..." : "Đăng tin 24h"}
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* Fullscreen Story / Reel Viewer */}
+      {/* Modal Kho Lưu Trữ Tin Đã Đăng Của Cá Nhân */}
+      {showMyArchive && (
+        <div
+          className="fixed inset-0 z-50 bg-[#102848]/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowMyArchive(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-[#DFF0F1]"
+          >
+            <div className="px-5 py-4 bg-gradient-to-r from-[#102848] to-[#1E5B70] text-white flex items-center justify-between gap-3 shrink-0">
+              <div>
+                <h3 className="text-base font-extrabold flex items-center gap-2">
+                  <Archive className="w-4.5 h-4.5 text-[#F4D03F]" />
+                  <span>Kho tin đã đăng của bạn</span>
+                </h3>
+                <p className="text-[11px] text-white/75 mt-0.5">
+                  Chỉ mình bạn xem lại được các tin đã hết hạn sau 24 giờ
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMyArchive(false)}
+                className="p-1.5 rounded-xl bg-white/12 hover:bg-white/25 text-white cursor-pointer"
+              >
+                <X className="w-4.5 h-4.5" />
+              </button>
+            </div>
+
+            <div className="px-5 py-3 border-b border-[#EFF8F8] flex flex-wrap items-center justify-between gap-2 bg-[#F8FCFC] shrink-0">
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { id: "all", label: `Tất cả (${myStories.length})` },
+                    {
+                      id: "active",
+                      label: `Đang hiện 24h (${
+                        myStories.filter(
+                          (s) => getRemainingStoryBadge(s, nowMs).active
+                        ).length
+                      })`,
+                    },
+                    {
+                      id: "expired",
+                      label: `Đã lưu kho (${
+                        myStories.filter(
+                          (s) => !getRemainingStoryBadge(s, nowMs).active
+                        ).length
+                      })`,
+                    },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setArchiveFilter(t.id)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-extrabold transition cursor-pointer ${
+                      archiveFilter === t.id
+                        ? "bg-[#102848] text-white"
+                        : "bg-white border border-[#DFF0F1] text-[#102848]/70 hover:border-[#4DC0C4]"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {currentUser && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMyArchive(false);
+                    openUserProfile(currentUser.id);
+                  }}
+                  className="text-xs font-bold text-[#0E7490] hover:underline cursor-pointer"
+                >
+                  Mở trong Trang cá nhân →
+                </button>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5">
+              {filteredMyArchive.length === 0 ? (
+                <div className="py-12 text-center space-y-2">
+                  <Archive className="w-8 h-8 text-[#4DC0C4]/60 mx-auto" />
+                  <p className="text-sm font-bold text-[#102848]/70">
+                    Chưa có tin nào trong mục này
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                  {filteredMyArchive.map((s, idx) => {
+                    const st = getRemainingStoryBadge(s, nowMs);
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => openStoryViewer(filteredMyArchive, idx)}
+                        className="relative aspect-[9/14] rounded-2xl overflow-hidden bg-[#102848] border border-[#DFF0F1] group text-left cursor-pointer shadow-xs hover:shadow-md transition"
+                      >
+                        {s.mediaType === "video" ? (
+                          <video
+                            src={s.mediaUrl}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                          />
+                        ) : (
+                          <img
+                            src={s.mediaUrl}
+                            alt={s.caption || "Archived story"}
+                            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                          />
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/80" />
+                        <span
+                          className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9.5px] font-extrabold ${
+                            st.active
+                              ? "bg-emerald-500 text-white"
+                              : "bg-black/65 text-amber-200 border border-amber-300/30"
+                          }`}
+                        >
+                          {st.label}
+                        </span>
+                        <div className="absolute bottom-2 inset-x-2 text-white">
+                          {s.caption && (
+                            <p className="text-[11px] font-semibold line-clamp-1">
+                              {s.caption}
+                            </p>
+                          )}
+                          <p className="text-[9.5px] text-white/75">
+                            {new Date(s.createdAt).toLocaleDateString("vi-VN", {
+                              day: "2-digit",
+                              month: "2-digit",
+                              year: "numeric",
+                            })}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Story / Archive Viewer */}
       {activeItem && viewerIndex !== null && (
         <div
           className="fixed inset-0 z-50 bg-[#0B1C33]/92 backdrop-blur-md flex items-center justify-center p-4"
@@ -386,9 +587,9 @@ export function StoriesReelStrip() {
             className="relative w-full max-w-md h-[82vh] max-h-[760px] rounded-3xl overflow-hidden bg-black shadow-2xl border border-white/10 flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Thanh tiến trình nhỏ trên đầu */}
+            {/* Thanh tiến trình trên đầu */}
             <div className="absolute top-3 inset-x-3 z-20 flex gap-1">
-              {reelItems.slice(0, 12).map((it, i) => (
+              {viewerList.slice(0, 14).map((it, i) => (
                 <div
                   key={it.id}
                   className={`h-1 flex-1 rounded-full ${
@@ -402,7 +603,7 @@ export function StoriesReelStrip() {
               ))}
             </div>
 
-            {/* Header người đăng */}
+            {/* Header người đăng + trạng thái hạn 24h */}
             <div className="absolute top-6 inset-x-4 z-20 flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -421,25 +622,28 @@ export function StoriesReelStrip() {
                   <div className="text-xs font-bold text-white drop-shadow">
                     {activeAuthor?.fullName || "An Viet Media"}
                   </div>
-                  <div className="text-[10px] text-white/75">
-                    {formatRelativeTime(activeItem.createdAt)}
+                  <div className="text-[10px] text-white/80 flex items-center gap-1.5">
+                    <span>{formatRelativeTime(activeItem.createdAt)}</span>
+                    <span>•</span>
+                    <span className="text-[#8AF3F7] font-bold">
+                      {getRemainingStoryBadge(activeItem, nowMs).label}
+                    </span>
                   </div>
                 </div>
               </button>
 
               <div className="flex items-center gap-1.5">
-                {activeItem.isRealStory &&
-                  (currentUser?.role === "admin" ||
-                    activeItem.authorId === currentUser?.id) && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteActiveStory(activeItem.id)}
-                      className="p-2 rounded-full bg-black/45 text-white hover:bg-red-500 transition cursor-pointer"
-                      title="Xóa tin"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
+                {(currentUser?.role === "admin" ||
+                  activeItem.authorId === currentUser?.id) && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteStory(activeItem.id)}
+                    className="p-2 rounded-full bg-black/45 text-white hover:bg-red-500 transition cursor-pointer"
+                    title="Xóa tin"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setViewerIndex(null)}
@@ -470,14 +674,12 @@ export function StoriesReelStrip() {
               )}
             </div>
 
-            {/* Chú thích đáy */}
             {activeItem.caption && (
               <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-5 pt-10 text-white text-xs sm:text-sm leading-relaxed">
                 {activeItem.caption}
               </div>
             )}
 
-            {/* Điều hướng Prev / Next */}
             {viewerIndex > 0 && (
               <button
                 type="button"
@@ -487,7 +689,7 @@ export function StoriesReelStrip() {
                 <ChevronLeft className="w-5 h-5" />
               </button>
             )}
-            {viewerIndex < reelItems.length - 1 && (
+            {viewerIndex < viewerList.length - 1 && (
               <button
                 type="button"
                 onClick={() => setViewerIndex(viewerIndex + 1)}

@@ -1,8 +1,62 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { dbGet, dbRun } from "@/server/db";
+import { dbAll, dbGet, dbRun } from "@/server/db";
 import { getSessionUser } from "@/server/auth";
 import { broadcastRealtime } from "@/server/realtime";
+
+export const dynamic = "force-dynamic";
+
+// Mỗi tin (Story/Reel) chỉ hiển thị công khai trong đúng 24 tiếng, sau đó lưu vào kho cá nhân
+const STORY_ACTIVE_MS = 24 * 60 * 60 * 1000;
+
+export async function GET() {
+  try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
+    }
+
+    const rows = await dbAll<Record<string, unknown>>(
+      `SELECT id, author_id, media_url, media_type, caption, created_at, expires_at
+       FROM stories
+       WHERE author_id = ?
+       ORDER BY created_at DESC
+       LIMIT 120`,
+      [user.id]
+    );
+
+    const myStories = rows.map((s) => {
+      const createdAt = String(s.created_at);
+      const createdMs = Date.parse(createdAt);
+      const effectiveExpiresAt = Number.isFinite(createdMs)
+        ? new Date(
+            Math.min(
+              createdMs + STORY_ACTIVE_MS,
+              Date.parse(String(s.expires_at)) || createdMs + STORY_ACTIVE_MS
+            )
+          ).toISOString()
+        : String(s.expires_at);
+
+      return {
+        id: String(s.id),
+        authorId: String(s.author_id),
+        mediaUrl: String(s.media_url),
+        mediaType: s.media_type === "video" ? "video" : "image",
+        caption: String(s.caption || ""),
+        createdAt,
+        expiresAt: effectiveExpiresAt,
+      };
+    });
+
+    return NextResponse.json({ ok: true, myStories });
+  } catch (err) {
+    console.error("[GET /api/stories]", err);
+    return NextResponse.json(
+      { error: "Không thể tải kho tin đã đăng." },
+      { status: 500 }
+    );
+  }
+}
 
 export async function POST(req: Request) {
   try {
@@ -25,7 +79,7 @@ export async function POST(req: Request) {
 
     const id = `story-${crypto.randomUUID()}`;
     const now = new Date();
-    const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000); // Lưu hiển thị 7 ngày
+    const expires = new Date(now.getTime() + STORY_ACTIVE_MS); // Đúng 24 tiếng
 
     await dbRun(
       `INSERT INTO stories (id, author_id, media_url, media_type, caption, created_at, expires_at)

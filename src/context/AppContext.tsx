@@ -66,6 +66,7 @@ interface AppContextValue {
   messages: ChatMessage[];
   wishes: BirthdayWish[];
   stories: StoryItem[];
+  myStories: StoryItem[];
   notifications: AppNotification[];
   activeTab: NavTab;
   setActiveTab: (tab: NavTab) => void;
@@ -110,9 +111,11 @@ interface AppContextValue {
   togglePinPost: (postId: string) => Promise<void>;
   deletePost: (postId: string) => Promise<void>;
   // Chat & Nhóm riêng
+  roomReads: Record<string, Record<string, string>>;
   unreadByRoom: Record<string, number>;
   totalUnreadMessages: number;
   markRoomRead: (roomKey: string) => void;
+  markAllRoomsRead: () => void;
   sendMessage: (
     roomKey: string,
     content: string,
@@ -159,8 +162,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [groups, setGroups] = useState<PrivateChatGroup[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [roomReads, setRoomReads] = useState<
+    Record<string, Record<string, string>>
+  >({});
   const [wishes, setWishes] = useState<BirthdayWish[]>([]);
   const [stories, setStories] = useState<StoryItem[]>([]);
+  const [myStories, setMyStories] = useState<StoryItem[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   const [activeTab, setActiveTabState] = useState<NavTab>("feed");
@@ -202,11 +209,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   >(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [chatReadMap, setChatReadMap] = useState<Record<string, string>>({});
+  const roomReadsRef = useRef<Record<string, Record<string, string>>>({});
+  const chatReadMapRef = useRef<Record<string, string>>({});
+  const syncedLocalReadsUserRef = useRef<string | null>(null);
 
-  // Khôi phục mốc đã đọc từng phòng chat theo tài khoản
+  useEffect(() => {
+    roomReadsRef.current = roomReads;
+  }, [roomReads]);
+
+  useEffect(() => {
+    chatReadMapRef.current = chatReadMap;
+  }, [chatReadMap]);
+
+  // Khôi phục mốc đã đọc từng phòng chat theo tài khoản & đồng bộ lên Server nếu cần
   useEffect(() => {
     if (!currentUser?.id) {
       setChatReadMap({});
+      syncedLocalReadsUserRef.current = null;
       return;
     }
     try {
@@ -214,7 +233,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
-          setChatReadMap(parsed as Record<string, string>);
+          const localObj = parsed as Record<string, string>;
+          setChatReadMap(localObj);
+
+          if (syncedLocalReadsUserRef.current !== currentUser.id) {
+            syncedLocalReadsUserRef.current = currentUser.id;
+            const keys = Object.keys(localObj).filter(Boolean);
+            if (keys.length > 0) {
+              fetch("/api/messages/read", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ roomKeys: keys }),
+              }).catch(() => {});
+            }
+          }
           return;
         }
       }
@@ -228,10 +260,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (roomKey: string) => {
       if (!currentUser?.id || !roomKey) return;
       const roomMsgs = messages.filter((m) => m.roomKey === roomKey);
+      if (roomMsgs.length === 0) return;
+
       const latestIso = roomMsgs.reduce(
         (max, m) => (m.createdAt > max ? m.createdAt : max),
         ""
       );
+      const existingServerRead =
+        roomReadsRef.current[roomKey]?.[currentUser.id] || "";
+      const existingLocalRead = chatReadMapRef.current[roomKey] || "";
+      const currentBest =
+        existingServerRead > existingLocalRead
+          ? existingServerRead
+          : existingLocalRead;
+
+      if (latestIso && currentBest >= latestIso) {
+        return;
+      }
+
       const nowIso = new Date().toISOString();
       const stamp = latestIso > nowIso ? latestIso : nowIso;
 
@@ -248,6 +294,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
+
+      setRoomReads((prev) => ({
+        ...prev,
+        [roomKey]: {
+          ...(prev[roomKey] || {}),
+          [currentUser.id]: stamp,
+        },
+      }));
+
+      fetch("/api/messages/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roomKey, lastReadAt: stamp }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.updated && Array.isArray(d.updated)) {
+            setRoomReads((prev) => {
+              const copy = { ...prev };
+              for (const item of d.updated as Array<{
+                roomKey: string;
+                lastReadAt: string;
+              }>) {
+                copy[item.roomKey] = {
+                  ...(copy[item.roomKey] || {}),
+                  [currentUser.id]: item.lastReadAt,
+                };
+              }
+              return copy;
+            });
+          }
+        })
+        .catch(() => {});
     },
     [currentUser?.id, messages]
   );
@@ -261,7 +340,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     for (const m of messages) {
       if (m.senderId === currentUser.id) continue;
-      const readAt = chatReadMap[m.roomKey];
+      const serverRead = roomReads[m.roomKey]?.[currentUser.id] || "";
+      const localRead = chatReadMap[m.roomKey] || "";
+      const readAt = serverRead > localRead ? serverRead : localRead;
+
       const isUnread = readAt
         ? m.createdAt > readAt
         : m.roomKey.startsWith("channel:")
@@ -272,7 +354,52 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     }
     return map;
-  }, [messages, chatReadMap, currentUser?.id]);
+  }, [messages, roomReads, chatReadMap, currentUser?.id]);
+
+  const markAllRoomsRead = useCallback(() => {
+    if (!currentUser?.id) return;
+    const keys = Object.keys(unreadByRoom).filter((k) => unreadByRoom[k] > 0);
+    if (keys.length === 0) return;
+
+    const nowIso = new Date().toISOString();
+    const latestMap: Record<string, string> = {};
+    for (const k of keys) {
+      const maxIso = messages
+        .filter((m) => m.roomKey === k)
+        .reduce((mx, m) => (m.createdAt > mx ? m.createdAt : mx), nowIso);
+      latestMap[k] = maxIso > nowIso ? maxIso : nowIso;
+    }
+
+    setChatReadMap((prev) => {
+      const next = { ...prev, ...latestMap };
+      try {
+        localStorage.setItem(
+          `avm_chat_read_${currentUser.id}`,
+          JSON.stringify(next)
+        );
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+
+    setRoomReads((prev) => {
+      const next = { ...prev };
+      for (const k of keys) {
+        next[k] = {
+          ...(next[k] || {}),
+          [currentUser.id]: latestMap[k],
+        };
+      }
+      return next;
+    });
+
+    fetch("/api/messages/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ roomKeys: keys }),
+    }).catch(() => {});
+  }, [currentUser?.id, unreadByRoom, messages]);
 
   const totalUnreadMessages = useMemo(
     () => Object.values(unreadByRoom).reduce((sum, n) => sum + n, 0),
@@ -311,8 +438,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setGroups([]);
         setPosts([]);
         setMessages([]);
+        setRoomReads({});
         setWishes([]);
         setStories([]);
+        setMyStories([]);
         setNotifications([]);
         return;
       }
@@ -323,8 +452,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setGroups(data.groups || []);
       setPosts(data.posts || []);
       setMessages(data.messages || []);
+      if (data.roomReads && typeof data.roomReads === "object") {
+        setRoomReads((prev) => {
+          const merged = { ...prev };
+          for (const [rk, uMap] of Object.entries(
+            data.roomReads as Record<string, Record<string, string>>
+          )) {
+            merged[rk] = { ...(merged[rk] || {}) };
+            for (const [uid, ts] of Object.entries(uMap || {})) {
+              const cur = merged[rk][uid] || "";
+              if (ts > cur) merged[rk][uid] = ts;
+            }
+          }
+          return merged;
+        });
+      }
       setWishes(data.wishes || []);
       setStories(data.stories || []);
+      setMyStories(data.myStories || []);
       setNotifications(data.notifications || []);
     } finally {
       setIsReady(true);
@@ -366,6 +511,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setMessages((prev) => {
               if (prev.some((m) => m.id === msg.id)) return prev;
               return [...prev, msg];
+            });
+          }
+          return;
+        }
+
+        if (event.type === "room_read" && event.payload) {
+          const rk = String(event.payload.roomKey || "");
+          const uid = String(event.payload.userId || "");
+          const ts = String(event.payload.lastReadAt || "");
+          if (rk && uid && ts) {
+            setRoomReads((prev) => {
+              const cur = prev[rk]?.[uid] || "";
+              if (cur >= ts) return prev;
+              return {
+                ...prev,
+                [rk]: {
+                  ...(prev[rk] || {}),
+                  [uid]: ts,
+                },
+              };
             });
           }
           return;
@@ -432,6 +597,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               (m) => !existingIds.has(m.id)
             );
             return additions.length > 0 ? [...prev, ...additions] : prev;
+          });
+        }
+
+        if (data.roomReads && typeof data.roomReads === "object") {
+          setRoomReads((prev) => {
+            let changed = false;
+            const next = { ...prev };
+            for (const [rk, uMap] of Object.entries(
+              data.roomReads as Record<string, Record<string, string>>
+            )) {
+              for (const [uid, ts] of Object.entries(uMap || {})) {
+                const cur = next[rk]?.[uid] || "";
+                if (ts > cur) {
+                  next[rk] = { ...(next[rk] || {}), [uid]: ts };
+                  changed = true;
+                }
+              }
+            }
+            return changed ? next : prev;
           });
         }
       } catch {
@@ -861,8 +1045,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         groups,
         posts,
         messages,
+        roomReads,
         wishes,
         stories,
+        myStories,
         notifications,
         activeTab,
         setActiveTab,
@@ -892,6 +1078,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         unreadByRoom,
         totalUnreadMessages,
         markRoomRead,
+        markAllRoomsRead,
         sendMessage,
         createPrivateGroup,
         addGroupMembers,

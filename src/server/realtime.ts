@@ -4,6 +4,7 @@ export interface RealtimeEvent {
   type:
     | "posts_updated"
     | "message_created"
+    | "room_read"
     | "wishes_updated"
     | "notifications_updated"
     | "users_updated"

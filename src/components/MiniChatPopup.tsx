@@ -3,13 +3,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { formatChatTime } from "@/lib/birthdays";
-import { Maximize2, Send, X } from "lucide-react";
+import { Check, CheckCheck, Maximize2, Send, X } from "lucide-react";
 
 export function MiniChatPopup() {
   const {
     currentUser,
     users,
     messages,
+    roomReads,
     miniChatRoom,
     setMiniChatRoom,
     setActiveChatRoom,
@@ -122,6 +123,17 @@ export function MiniChatPopup() {
         ) : (
           roomMessages.map((m) => {
             const isMine = m.senderId === currentUser.id;
+            const activeReads = roomReads[miniChatRoom] || {};
+            const seenByOthers = Object.entries(activeReads).some(
+              ([uid, readAt]) =>
+                uid !== m.senderId && Boolean(readAt && readAt >= m.createdAt)
+            );
+            const seenByMe =
+              !isMine &&
+              Boolean(
+                activeReads[currentUser.id] &&
+                  activeReads[currentUser.id] >= m.createdAt
+              );
             return (
               <div
                 key={m.id}
@@ -138,9 +150,29 @@ export function MiniChatPopup() {
                 >
                   {m.content}
                 </div>
-                <span className="text-[9px] text-[#102848]/40 mt-0.5 px-1">
-                  {formatChatTime(m.createdAt)}
-                </span>
+                <div className="flex items-center gap-1 text-[9.5px] mt-0.5 px-1">
+                  <span className="text-[#102848]/40">
+                    {formatChatTime(m.createdAt)}
+                  </span>
+                  {isMine ? (
+                    seenByOthers ? (
+                      <span className="inline-flex items-center gap-0.5 font-bold text-[#0E7490]">
+                        <CheckCheck className="w-3 h-3" />
+                        <span>Đã xem</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-0.5 font-semibold text-[#102848]/40">
+                        <Check className="w-2.5 h-2.5" />
+                        <span>Chưa xem</span>
+                      </span>
+                    )
+                  ) : seenByMe ? (
+                    <span className="inline-flex items-center gap-0.5 font-semibold text-[#0E7490]/75">
+                      <CheckCheck className="w-2.5 h-2.5" />
+                      <span>Đã xem</span>
+                    </span>
+                  ) : null}
+                </div>
               </div>
             );
           })

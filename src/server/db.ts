@@ -202,6 +202,14 @@ const SCHEMA_STATEMENTS = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_key, created_at ASC)`,
+  `CREATE TABLE IF NOT EXISTS chat_room_reads (
+    room_key TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    last_read_at TEXT NOT NULL,
+    PRIMARY KEY (room_key, user_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_chat_room_reads_room ON chat_room_reads(room_key)`,
+  `CREATE INDEX IF NOT EXISTS idx_stories_author ON stories(author_id, created_at DESC)`,
   `CREATE TABLE IF NOT EXISTS birthday_wishes (
     id TEXT PRIMARY KEY,
     target_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

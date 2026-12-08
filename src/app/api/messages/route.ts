@@ -51,6 +51,12 @@ export async function POST(req: Request) {
       "INSERT INTO messages (id, room_key, sender_id, content, image_url, created_at) VALUES (?, ?, ?, ?, ?, ?)",
       [id, roomKey, user.id, content, imageUrl, createdAt]
     );
+    await dbRun(
+      `INSERT INTO chat_room_reads (room_key, user_id, last_read_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT (room_key, user_id) DO UPDATE SET last_read_at = ?`,
+      [roomKey, user.id, createdAt, createdAt]
+    );
     await touchUserPresence(user.id);
 
     const messageObj = {

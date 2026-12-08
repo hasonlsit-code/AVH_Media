@@ -33,6 +33,11 @@ export async function GET() {
     const onlineSet = getOnlineUserIds();
     onlineSet.add(currentUser.id);
 
+    const nowIso = new Date().toISOString();
+    const cutoff24hIso = new Date(
+      Date.now() - 24 * 60 * 60 * 1000
+    ).toISOString();
+
     const [
       userRows,
       channels,
@@ -42,8 +47,10 @@ export async function GET() {
       reactionRows,
       commentRows,
       allMessageRows,
+      roomReadRows,
       wishRows,
       storyRows,
+      myStoryRows,
       notifRows,
     ] = await Promise.all([
       dbAll<Record<string, unknown>>(
@@ -92,12 +99,24 @@ export async function GET() {
          ORDER BY created_at ASC`,
         [`%${currentUser.id}%`]
       ),
+      dbAll<{ room_key: string; user_id: string; last_read_at: string }>(
+        `SELECT room_key, user_id, last_read_at
+         FROM chat_room_reads
+         WHERE room_key LIKE 'channel:%'
+            OR room_key LIKE ?
+            OR room_key LIKE 'group:%'`,
+        [`%${currentUser.id}%`]
+      ),
       dbAll<Record<string, unknown>>(
         "SELECT id, target_user_id, author_id, year, message, created_at FROM birthday_wishes ORDER BY created_at DESC"
       ),
       dbAll<Record<string, unknown>>(
-        "SELECT id, author_id, media_url, media_type, caption, created_at, expires_at FROM stories WHERE expires_at > ? ORDER BY created_at DESC LIMIT 30",
-        [new Date().toISOString()]
+        "SELECT id, author_id, media_url, media_type, caption, created_at, expires_at FROM stories WHERE created_at > ? AND expires_at > ? ORDER BY created_at DESC LIMIT 40",
+        [cutoff24hIso, nowIso]
+      ),
+      dbAll<Record<string, unknown>>(
+        "SELECT id, author_id, media_url, media_type, caption, created_at, expires_at FROM stories WHERE author_id = ? ORDER BY created_at DESC LIMIT 120",
+        [currentUser.id]
       ),
       dbAll<Record<string, unknown>>(
         "SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 40",
@@ -200,15 +219,58 @@ export async function GET() {
       createdAt: String(w.created_at),
     }));
 
-    const stories = storyRows.map((s) => ({
-      id: String(s.id),
-      authorId: String(s.author_id),
-      mediaUrl: String(s.media_url),
-      mediaType: s.media_type === "video" ? "video" : "image",
-      caption: String(s.caption || ""),
-      createdAt: String(s.created_at),
-      expiresAt: String(s.expires_at),
-    }));
+    const stories = storyRows.map((s) => {
+      const createdAt = String(s.created_at);
+      const createdMs = Date.parse(createdAt);
+      const effectiveExpiresAt = Number.isFinite(createdMs)
+        ? new Date(
+            Math.min(
+              createdMs + 24 * 60 * 60 * 1000,
+              Date.parse(String(s.expires_at)) || createdMs + 24 * 60 * 60 * 1000
+            )
+          ).toISOString()
+        : String(s.expires_at);
+      return {
+        id: String(s.id),
+        authorId: String(s.author_id),
+        mediaUrl: String(s.media_url),
+        mediaType: s.media_type === "video" ? "video" : "image",
+        caption: String(s.caption || ""),
+        createdAt,
+        expiresAt: effectiveExpiresAt,
+      };
+    });
+
+    const myStories = myStoryRows.map((s) => {
+      const createdAt = String(s.created_at);
+      const createdMs = Date.parse(createdAt);
+      const effectiveExpiresAt = Number.isFinite(createdMs)
+        ? new Date(
+            Math.min(
+              createdMs + 24 * 60 * 60 * 1000,
+              Date.parse(String(s.expires_at)) || createdMs + 24 * 60 * 60 * 1000
+            )
+          ).toISOString()
+        : String(s.expires_at);
+      return {
+        id: String(s.id),
+        authorId: String(s.author_id),
+        mediaUrl: String(s.media_url),
+        mediaType: s.media_type === "video" ? "video" : "image",
+        caption: String(s.caption || ""),
+        createdAt,
+        expiresAt: effectiveExpiresAt,
+      };
+    });
+
+    const roomReads: Record<string, Record<string, string>> = {};
+    for (const rr of roomReadRows) {
+      if (rr.room_key.startsWith("group:") && !myGroupRoomKeys.has(rr.room_key)) {
+        continue;
+      }
+      if (!roomReads[rr.room_key]) roomReads[rr.room_key] = {};
+      roomReads[rr.room_key][rr.user_id] = rr.last_read_at;
+    }
 
     const notifications = notifRows.map((n) => ({
       id: String(n.id),
@@ -234,8 +296,10 @@ export async function GET() {
       groups,
       posts,
       messages,
+      roomReads,
       wishes,
       stories,
+      myStories,
       notifications,
     });
   } catch (err) {
