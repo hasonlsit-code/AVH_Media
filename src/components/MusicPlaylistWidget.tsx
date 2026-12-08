@@ -209,9 +209,9 @@ export function MusicPlaylistWidget({
 
   return (
     <>
-      <div className="bg-white rounded-2xl border border-[#DFF0F1] shadow-xs overflow-hidden">
+      <div className="bento-card rounded-3xl overflow-hidden shrink-0">
         {/* Khu vực bài hát đang phát (Hero gradient xanh navy - xanh ngọc) */}
-        <div className="bg-gradient-to-br from-[#102848] via-[#17465D] to-[#297E8B] text-white p-3.5 relative overflow-hidden">
+        <div className="bg-gradient-to-br from-[#102848] via-[#17465D] to-[#297E8B] text-white p-4 relative overflow-hidden">
           <div className="flex items-center justify-between mb-2.5">
             <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-white/85">
               <ListMusic className="w-3.5 h-3.5 text-[#4DC0C4]" />
@@ -402,7 +402,7 @@ export function MusicPlaylistWidget({
                       type="button"
                       onClick={() => setPlayMode(mode)}
                       title={meta.label}
-                      className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                      className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg text-[10px] font-bold whitespace-nowrap transition cursor-pointer ${
                         active
                           ? mode === "repeat_one"
                             ? "bg-[#F4D03F] text-[#102848] shadow-xs"

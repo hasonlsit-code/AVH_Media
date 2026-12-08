@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { HanoiEnvironmentData } from "@/types";
 import {
   ChevronDown,
@@ -88,43 +88,43 @@ function getAqiPalette(levelKey: HanoiEnvironmentData["air"]["levelKey"]) {
     case "good":
       return {
         dot: "bg-emerald-400",
-        pillBg: "bg-emerald-500/20 text-emerald-100 border-emerald-300/40",
+        pillBg: "bg-emerald-500/25 text-emerald-50 border-emerald-300/50",
         cardBg: "from-emerald-50 to-teal-50/60 border-emerald-200/80",
         badge: "bg-emerald-500 text-white",
-        text: "text-emerald-800",
-        sub: "text-emerald-700/85",
+        text: "text-emerald-900",
+        sub: "text-emerald-800/85",
       };
     case "moderate":
       return {
         dot: "bg-amber-400",
-        pillBg: "bg-amber-400/20 text-amber-100 border-amber-300/40",
+        pillBg: "bg-amber-400/25 text-amber-50 border-amber-300/50",
         cardBg: "from-amber-50/90 to-yellow-50/50 border-amber-200/85",
         badge: "bg-amber-500 text-white",
-        text: "text-amber-900",
-        sub: "text-amber-800/85",
+        text: "text-amber-950",
+        sub: "text-amber-900/85",
       };
     case "sensitive":
       return {
-        dot: "bg-orange-500",
-        pillBg: "bg-orange-500/25 text-orange-100 border-orange-300/45",
+        dot: "bg-orange-400",
+        pillBg: "bg-orange-500/30 text-orange-50 border-orange-300/55",
         cardBg: "from-orange-50 to-amber-50/60 border-orange-200/90",
         badge: "bg-orange-500 text-white",
-        text: "text-orange-900",
-        sub: "text-orange-800/85",
+        text: "text-orange-950",
+        sub: "text-orange-900/85",
       };
     case "unhealthy":
       return {
-        dot: "bg-rose-500",
-        pillBg: "bg-rose-500/25 text-rose-100 border-rose-300/45",
+        dot: "bg-rose-400",
+        pillBg: "bg-rose-500/30 text-rose-50 border-rose-300/55",
         cardBg: "from-rose-50 to-red-50/60 border-rose-200/90",
         badge: "bg-rose-600 text-white",
-        text: "text-rose-900",
-        sub: "text-rose-800/85",
+        text: "text-rose-950",
+        sub: "text-rose-900/85",
       };
     default:
       return {
-        dot: "bg-purple-500",
-        pillBg: "bg-purple-500/25 text-purple-100 border-purple-300/45",
+        dot: "bg-purple-400",
+        pillBg: "bg-purple-500/30 text-purple-50 border-purple-300/55",
         cardBg: "from-purple-50 to-fuchsia-50/60 border-purple-200/90",
         badge: "bg-purple-700 text-white",
         text: "text-purple-950",
@@ -138,9 +138,9 @@ function getSkyGradient(
 ): string {
   switch (skyTheme) {
     case "sunny":
-      return "from-[#0E4D78] via-[#1E82A8] to-[#EE9B4D]";
+      return "from-[#0E4D78] via-[#1E82A8] to-[#E69349]";
     case "partly_cloudy":
-      return "from-[#123B66] via-[#216E8B] to-[#4CA9B8]";
+      return "from-[#123B66] via-[#216E8B] to-[#46A4B3]";
     case "cloudy":
       return "from-[#1E354D] via-[#345873] to-[#5F8396]";
     case "rainy":
@@ -154,7 +154,7 @@ function getSkyGradient(
 
 function WeatherSkyIcon({
   skyTheme,
-  className = "w-9 h-9",
+  className = "w-8 h-8",
 }: {
   skyTheme: HanoiEnvironmentData["weather"]["skyTheme"];
   className?: string;
@@ -255,82 +255,310 @@ export function HanoiHeaderLivePill({ onClick }: { onClick: () => void }) {
 }
 
 /**
- * Dải thông tin Thời tiết & Mật độ không khí Hà Nội mở rộng được trên màn hình nhỏ (< xl)
+ * THANH THỜI TIẾT & MẬT ĐỘ KHÔNG KHÍ HÀ NỘI DẠNG NGANG HIỆN ĐẠI
+ * - Hiển thị trọn vẹn ở mọi kích thước khung hình (Desktop, Laptop, Tablet, Mobile)
+ * - Di chuột tới (hoặc chạm trên điện thoại) sẽ cuộn mở mượt mà toàn bộ thông số AQI/PM2.5 & dự báo giờ!
  */
-export function HanoiCompactFeedBanner() {
+export function HanoiHorizontalWeatherBar() {
   const { data, refreshing, refreshNow } = useHanoiEnvironment();
   const [expanded, setExpanded] = useState(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  if (!data) return null;
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  function handleMouseEnter() {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    setExpanded(true);
+  }
+
+  function handleMouseLeave() {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => {
+      setExpanded(false);
+    }, 160);
+  }
+
+  if (!data) {
+    return (
+      <div className="mb-4 h-15 rounded-2xl bento-card animate-pulse bg-white/75" />
+    );
+  }
+
   const pal = getAqiPalette(data.air.levelKey);
+  const aqiPercent = Math.min(
+    98,
+    Math.max(3, Math.round((data.air.aqi / 250) * 100))
+  );
 
   return (
-    <div className="xl:hidden mb-3.5">
-      {!expanded ? (
+    <section
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      className="mb-4 rounded-3xl bento-card overflow-hidden shrink-0 transition-shadow duration-300 hover:shadow-[0_18px_40px_-14px_rgba(16,40,72,0.18)]"
+    >
+      {/* THANH NGANG CHÍNH (Luôn gọn gàng, đầy đủ thông số sống động) */}
+      <div
+        onClick={() => setExpanded((v) => !v)}
+        className={`relative px-4 sm:px-5 py-3 bg-gradient-to-r ${getSkyGradient(
+          data.weather.skyTheme
+        )} text-white cursor-pointer select-none overflow-hidden`}
+      >
         <div
-          onClick={() => setExpanded(true)}
-          className={`rounded-2xl bg-gradient-to-r ${getSkyGradient(
-            data.weather.skyTheme
-          )} text-white px-3.5 py-2.5 shadow-sm flex items-center justify-between gap-2 cursor-pointer transition hover:brightness-105`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <WeatherSkyIcon
-              skyTheme={data.weather.skyTheme}
-              className="w-7 h-7 shrink-0"
-            />
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-10 -top-10 w-36 h-36 rounded-full bg-white/15 blur-2xl animate-cloud-drift"
+        />
+
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {/* Cụm Trái: LIVE Hà Nội + Icon + Nhiệt độ & Trạng thái */}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center shrink-0 shadow-inner">
+              <WeatherSkyIcon
+                skyTheme={data.weather.skyTheme}
+                className="w-6 h-6"
+              />
+            </div>
+
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-xs font-extrabold">
-                <span>Hà Nội {data.weather.temp}°C</span>
-                <span className="text-white/60">•</span>
-                <span className="truncate text-white/90 font-semibold">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/20 border border-white/15">
+                  <span className="relative flex h-1.5 w-1.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-80" />
+                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-400" />
+                  </span>
+                  Hà Nội
+                </span>
+                <span className="text-lg sm:text-xl font-black leading-none tracking-tight">
+                  {data.weather.temp}°C
+                </span>
+                <span className="text-xs font-bold text-white/90 truncate">
                   {data.weather.conditionLabel}
                 </span>
               </div>
-              <div className="text-[10.5px] text-white/80 truncate">
-                Bụi mịn PM2.5: <b>{data.air.pm25} µg/m³</b> • Độ ẩm{" "}
-                {data.weather.humidity}%
+
+              <div className="mt-1 flex items-center gap-3 text-[11px] text-white/80 font-medium flex-wrap">
+                <span className="inline-flex items-center gap-1">
+                  <Droplets className="w-3 h-3 text-sky-200" />
+                  Ẩm {data.weather.humidity}%
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Wind className="w-3 h-3 text-teal-200" />
+                  Gió {data.weather.windKmh} km/h
+                </span>
+                <span className="hidden sm:inline-flex items-center gap-1">
+                  PM2.5: <b className="text-white">{data.air.pm25} µg/m³</b>
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* Cụm Phải: AQI Badge + Nút làm mới + Mũi tên cuộn mở */}
+          <div className="flex items-center gap-2 shrink-0 ml-auto">
             <span
-              className={`px-2 py-0.5 rounded-full border text-[10.5px] font-extrabold inline-flex items-center gap-1 ${pal.pillBg}`}
+              className={`px-2.5 py-1 rounded-full border text-[11px] font-extrabold inline-flex items-center gap-1.5 shadow-2xs ${pal.pillBg}`}
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${pal.dot}`} />
-              AQI {data.air.aqi}
+              <span className={`w-2 h-2 rounded-full ${pal.dot}`} />
+              <span>AQI {data.air.aqi}</span>
+              <span className="hidden sm:inline font-semibold opacity-90">
+                • {data.air.levelLabel.split("•")[0].trim()}
+              </span>
             </span>
-            <ChevronDown className="w-4 h-4 text-white/80" />
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                refreshNow();
+              }}
+              disabled={refreshing}
+              title={`Cập nhật lúc ${formatSyncClock(data.updatedAt)} — Bấm để làm mới`}
+              className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
+              />
+            </button>
+
+            <span
+              className={`w-7 h-7 rounded-full bg-black/15 flex items-center justify-center transition-transform duration-300 ${
+                expanded ? "rotate-180" : ""
+              }`}
+              title="Di chuột hoặc bấm để xem chi tiết"
+            >
+              <ChevronDown className="w-4 h-4 text-white/90" />
+            </span>
           </div>
         </div>
-      ) : (
-        <HanoiWeatherWidget
-          onClose={() => setExpanded(false)}
-          externalRefresh={{ refreshing, refreshNow }}
-        />
-      )}
-    </div>
+      </div>
+
+      {/* KHU VỰC CHI TIẾT CUỘN RA MƯỢT MÀ KHI DI CHUỘT TỚI */}
+      <div
+        className={`grid transition-[grid-template-rows,opacity] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          expanded
+            ? "grid-rows-[1fr] opacity-100"
+            : "grid-rows-[0fr] opacity-0 pointer-events-none"
+        }`}
+      >
+        <div className="overflow-hidden">
+          <div className="p-4 bg-white/95 grid grid-cols-1 md:grid-cols-12 gap-3.5 border-t border-[#E6F3F4]">
+            {/* Cột trái (7/12): Chi tiết Mật độ Không khí & Bụi mịn Hà Nội */}
+            <div
+              className={`md:col-span-7 rounded-2xl bg-gradient-to-br ${pal.cardBg} border p-3.5 space-y-2.5`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  {data.air.aqi <= 100 ? (
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  ) : (
+                    <ShieldAlert className="w-4 h-4 text-orange-600 shrink-0" />
+                  )}
+                  <span className={`text-xs font-extrabold ${pal.text}`}>
+                    Mật độ không khí: {data.air.levelLabel}
+                  </span>
+                </div>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-black shadow-2xs ${pal.badge}`}
+                >
+                  US AQI {data.air.aqi}
+                </span>
+              </div>
+
+              {/* Thanh phổ AQI đầy đủ kèm kim chỉ */}
+              <div className="space-y-1">
+                <div className="relative h-2 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 via-55% to-rose-600 shadow-inner">
+                  <span
+                    style={{ left: `${aqiPercent}%` }}
+                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white border-2 border-[#102848] shadow-md transition-all duration-700"
+                  />
+                </div>
+                <div className="flex justify-between text-[9.5px] font-bold text-[#102848]/50">
+                  <span>0 Tốt</span>
+                  <span>100 Trung bình</span>
+                  <span>150 Kém</span>
+                  <span>200+ Ô nhiễm</span>
+                </div>
+              </div>
+
+              {/* 3 Chỉ số mật độ bụi & khí */}
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-xl bg-white/90 border border-black/5 px-2.5 py-1.5">
+                  <div className="text-[10px] font-bold text-[#102848]/55">
+                    Bụi siêu mịn PM2.5
+                  </div>
+                  <div className="text-xs font-black text-[#102848] mt-0.5">
+                    {data.air.pm25}{" "}
+                    <span className="text-[9.5px] font-semibold text-[#102848]/55">
+                      µg/m³
+                    </span>
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white/90 border border-black/5 px-2.5 py-1.5">
+                  <div className="text-[10px] font-bold text-[#102848]/55">
+                    Bụi mịn PM10
+                  </div>
+                  <div className="text-xs font-black text-[#102848] mt-0.5">
+                    {data.air.pm10}{" "}
+                    <span className="text-[9.5px] font-semibold text-[#102848]/55">
+                      µg/m³
+                    </span>
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white/90 border border-black/5 px-2.5 py-1.5">
+                  <div className="text-[10px] font-bold text-[#102848]/55">
+                    Khí O₃ / NO₂
+                  </div>
+                  <div className="text-xs font-black text-[#102848] mt-0.5">
+                    {Math.round(data.air.o3)} / {Math.round(data.air.no2)}
+                  </div>
+                </div>
+              </div>
+
+              <p className={`text-[11px] leading-relaxed font-medium ${pal.sub}`}>
+                {data.air.advice}
+              </p>
+            </div>
+
+            {/* Cột phải (5/12): Thông số khí tượng bổ sung & Dự báo các giờ tới */}
+            <div className="md:col-span-5 flex flex-col justify-between gap-2.5">
+              <div className="grid grid-cols-3 gap-1.5">
+                <div className="rounded-xl bg-[#F4FAFA] border border-[#E2F2F3] p-2 text-center">
+                  <div className="text-[9.5px] font-bold text-[#102848]/55">
+                    Cảm giác
+                  </div>
+                  <div className="text-xs font-extrabold text-[#102848] mt-0.5">
+                    {data.weather.feelsLike}°C
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#F4FAFA] border border-[#E2F2F3] p-2 text-center">
+                  <div className="text-[9.5px] font-bold text-[#102848]/55">
+                    Cao / Thấp
+                  </div>
+                  <div className="text-xs font-extrabold text-[#102848] mt-0.5">
+                    {data.weather.tempMax}° / {data.weather.tempMin}°
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#F4FAFA] border border-[#E2F2F3] p-2 text-center">
+                  <div className="text-[9.5px] font-bold text-[#102848]/55 flex items-center justify-center gap-0.5">
+                    <Thermometer className="w-2.5 h-2.5 text-amber-500" />
+                    Tia UV
+                  </div>
+                  <div className="text-xs font-extrabold text-[#102848] mt-0.5">
+                    {data.weather.uvIndex}
+                  </div>
+                </div>
+              </div>
+
+              {data.hourly.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-[#102848]/50">
+                    <span>Dự báo giờ tới</span>
+                    <span>Cập nhật {formatSyncClock(data.updatedAt)}</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {data.hourly.map((h) => (
+                      <div
+                        key={h.timeLabel}
+                        className="rounded-xl bg-[#F4FAFA] hover:bg-[#E8F6F7] border border-[#E2F2F3] py-2 px-1 text-center transition"
+                      >
+                        <div className="text-[10px] font-bold text-[#102848]/60">
+                          {h.timeLabel}
+                        </div>
+                        <div className="my-1 flex justify-center">
+                          <MiniCodeIcon code={h.weatherCode} />
+                        </div>
+                        <div className="text-xs font-extrabold text-[#102848]">
+                          {h.temp}°
+                        </div>
+                        {h.rainChance > 0 && (
+                          <div className="text-[9px] font-bold text-sky-600">
+                            {h.rainChance}% mưa
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
 /**
- * Widget Cột Thời Tiết & Mật Độ Không Khí Hà Nội Realtime Đầy Đủ
+ * Popover chi tiết khi bấm huy hiệu Thời tiết trên Header (dùng ở mọi tab)
  */
-export function HanoiWeatherWidget({
-  onClose,
-  externalRefresh,
-}: {
-  onClose?: () => void;
-  externalRefresh?: { refreshing: boolean; refreshNow: () => void };
-}) {
-  const internal = useHanoiEnvironment();
-  const data = internal.data;
-  const refreshing = externalRefresh?.refreshing ?? internal.refreshing;
-  const refreshNow = externalRefresh?.refreshNow ?? internal.refreshNow;
+export function HanoiWeatherWidget({ onClose }: { onClose?: () => void }) {
+  const { data, refreshing, refreshNow } = useHanoiEnvironment();
 
   if (!data) {
     return (
-      <div className="bento-card rounded-3xl p-5 space-y-3 animate-pulse">
+      <div className="bento-card rounded-3xl p-5 space-y-3 animate-pulse shrink-0">
         <div className="h-24 rounded-2xl bg-[#E6F4F5]" />
         <div className="h-20 rounded-2xl bg-[#EFF8F9]" />
       </div>
@@ -338,51 +566,32 @@ export function HanoiWeatherWidget({
   }
 
   const pal = getAqiPalette(data.air.levelKey);
-  const aqiPercent = Math.min(98, Math.max(3, Math.round((data.air.aqi / 250) * 100)));
+  const aqiPercent = Math.min(
+    98,
+    Math.max(3, Math.round((data.air.aqi / 250) * 100))
+  );
 
   return (
-    <section className="bento-card rounded-3xl overflow-hidden animate-card-enter">
-      {/* Khung Bầu Trời Hà Nội Trực Quan */}
+    <section className="bento-card rounded-3xl overflow-hidden shrink-0 max-h-[82vh] overflow-y-auto">
       <div
-        className={`relative p-4.5 bg-gradient-to-br ${getSkyGradient(
+        className={`relative p-4 bg-gradient-to-br ${getSkyGradient(
           data.weather.skyTheme
-        )} text-white overflow-hidden`}
+        )} text-white`}
       >
-        {/* Đám mây & hiệu ứng mưa nhẹ trang trí theo thời tiết thật */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/15 blur-2xl animate-cloud-drift"
-        />
-        {data.weather.skyTheme === "rainy" && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-30 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.5)_1px,transparent_1px)] [background-size:16px_22px]"
-          />
-        )}
-
-        {/* Dòng đầu: Vị trí LIVE Hà Nội + Nút làm mới realtime */}
-        <div className="relative z-10 flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/20 backdrop-blur-md border border-white/15">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-80" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-            </span>
-            <MapPin className="w-3 h-3 text-[#FFE066]" />
-            <span className="text-[11px] font-extrabold tracking-wide uppercase">
-              Hà Nội • Live
-            </span>
+        <div className="flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/20 border border-white/15 text-[10.5px] font-extrabold uppercase">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            <span>Hà Nội • Realtime</span>
           </div>
-
           <div className="flex items-center gap-1">
-            <span className="text-[10px] text-white/75 font-medium">
+            <span className="text-[10px] text-white/75">
               {formatSyncClock(data.updatedAt)}
             </span>
             <button
               type="button"
               onClick={refreshNow}
               disabled={refreshing}
-              title="Cập nhật thời tiết & không khí ngay"
-              className="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition cursor-pointer disabled:opacity-50"
+              className="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
             >
               <RefreshCw
                 className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`}
@@ -392,8 +601,7 @@ export function HanoiWeatherWidget({
               <button
                 type="button"
                 onClick={onClose}
-                title="Thu gọn"
-                className="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition cursor-pointer"
+                className="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -401,183 +609,91 @@ export function HanoiWeatherWidget({
           </div>
         </div>
 
-        {/* Nhiệt độ lớn & Trạng thái bầu trời */}
-        <div className="relative z-10 mt-3.5 flex items-center justify-between gap-3">
+        <div className="mt-3 flex items-center justify-between gap-3">
           <div>
-            <div className="flex items-start leading-none">
-              <span className="text-4xl font-black tracking-tight">
-                {data.weather.temp}
-              </span>
-              <span className="text-lg font-extrabold text-white/85 mt-0.5 ml-0.5">
-                °C
-              </span>
+            <div className="text-3xl font-black leading-none">
+              {data.weather.temp}°C
             </div>
-            <div className="text-xs font-extrabold text-white mt-1">
+            <div className="text-xs font-bold mt-1">
               {data.weather.conditionLabel}
             </div>
-            <div className="text-[11px] text-white/80 mt-0.5 flex items-center gap-2">
-              <span>Cảm giác {data.weather.feelsLike}°</span>
-              <span>•</span>
-              <span>
-                Cao {data.weather.tempMax}° / Thấp {data.weather.tempMin}°
-              </span>
+            <div className="text-[11px] text-white/80 mt-0.5">
+              Cảm giác {data.weather.feelsLike}° • Cao {data.weather.tempMax}° /
+              Thấp {data.weather.tempMin}°
             </div>
           </div>
-
-          <div className="w-15 h-15 rounded-2xl bg-white/12 backdrop-blur-md border border-white/20 flex items-center justify-center shrink-0 shadow-inner">
+          <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
             <WeatherSkyIcon
               skyTheme={data.weather.skyTheme}
-              className="w-9 h-9"
+              className="w-7 h-7"
             />
           </div>
         </div>
 
-        {/* 3 Ô chỉ số khí tượng nhanh */}
-        <div className="relative z-10 mt-3.5 grid grid-cols-3 gap-1.5">
-          <div className="rounded-xl bg-black/18 backdrop-blur-xs border border-white/12 px-2.5 py-1.5 text-center">
-            <div className="text-[9.5px] text-white/70 font-semibold flex items-center justify-center gap-1">
-              <Droplets className="w-2.5 h-2.5 text-sky-200" />
-              Độ ẩm
-            </div>
-            <div className="text-xs font-extrabold mt-0.5">
+        <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
+          <div className="rounded-xl bg-black/20 py-1.5 px-2">
+            <div className="text-[9.5px] text-white/70">Độ ẩm</div>
+            <div className="text-xs font-extrabold">
               {data.weather.humidity}%
             </div>
           </div>
-
-          <div className="rounded-xl bg-black/18 backdrop-blur-xs border border-white/12 px-2.5 py-1.5 text-center">
-            <div className="text-[9.5px] text-white/70 font-semibold flex items-center justify-center gap-1">
-              <Wind className="w-2.5 h-2.5 text-teal-200" />
-              Sức gió
-            </div>
-            <div className="text-xs font-extrabold mt-0.5">
-              {data.weather.windKmh} <span className="text-[9px]">km/h</span>
+          <div className="rounded-xl bg-black/20 py-1.5 px-2">
+            <div className="text-[9.5px] text-white/70">Sức gió</div>
+            <div className="text-xs font-extrabold">
+              {data.weather.windKmh} km/h
             </div>
           </div>
-
-          <div className="rounded-xl bg-black/18 backdrop-blur-xs border border-white/12 px-2.5 py-1.5 text-center">
-            <div className="text-[9.5px] text-white/70 font-semibold flex items-center justify-center gap-1">
-              <Thermometer className="w-2.5 h-2.5 text-amber-200" />
-              Chỉ số UV
-            </div>
-            <div className="text-xs font-extrabold mt-0.5">
-              {data.weather.uvIndex}
-            </div>
+          <div className="rounded-xl bg-black/20 py-1.5 px-2">
+            <div className="text-[9.5px] text-white/70">Tia UV</div>
+            <div className="text-xs font-extrabold">{data.weather.uvIndex}</div>
           </div>
         </div>
       </div>
 
-      {/* Khối Mật độ Không khí & Bụi mịn Hà Nội (AQI + PM2.5 + PM10) */}
-      <div className="p-3.5 space-y-3 bg-white/95">
+      <div className="p-3.5 space-y-3 bg-white">
         <div
-          className={`rounded-2xl bg-gradient-to-br ${pal.cardBg} border p-3 space-y-2.5`}
+          className={`rounded-2xl bg-gradient-to-br ${pal.cardBg} border p-3 space-y-2`}
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              {data.air.aqi <= 100 ? (
-                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-              ) : (
-                <ShieldAlert className="w-4 h-4 text-orange-600 shrink-0" />
-              )}
-              <span className={`text-xs font-extrabold truncate ${pal.text}`}>
-                Không khí: {data.air.levelLabel}
-              </span>
-            </div>
+            <span className={`text-xs font-extrabold ${pal.text}`}>
+              {data.air.levelLabel}
+            </span>
             <span
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-black shrink-0 shadow-2xs ${pal.badge}`}
+              className={`px-2 py-0.5 rounded-full text-[10.5px] font-black ${pal.badge}`}
             >
               AQI {data.air.aqi}
             </span>
           </div>
-
-          {/* Thanh phổ AQI chuẩn quốc tế kèm kim chỉ vị trí hiện tại */}
-          <div className="space-y-1">
-            <div className="relative h-2 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 via-55% to-rose-600 shadow-inner">
-              <span
-                style={{ left: `${aqiPercent}%` }}
-                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white border-2 border-[#102848] shadow-md transition-all duration-700"
-              />
-            </div>
-            <div className="flex justify-between text-[9px] font-bold text-[#102848]/45">
-              <span>0 Tốt</span>
-              <span>100 TB</span>
-              <span>150 Kém</span>
-              <span>200+ Xấu</span>
-            </div>
+          <div className="relative h-2 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-600">
+            <span
+              style={{ left: `${aqiPercent}%` }}
+              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white border-2 border-[#102848]"
+            />
           </div>
-
-          {/* Mật độ hạt bụi siêu mịn PM2.5, PM10, NO2/O3 */}
-          <div className="grid grid-cols-3 gap-1.5 pt-0.5">
-            <div className="rounded-xl bg-white/85 border border-black/5 px-2 py-1.5">
-              <div className="text-[9.5px] font-bold text-[#102848]/55">
-                Bụi PM2.5
-              </div>
-              <div className="text-xs font-black text-[#102848]">
-                {data.air.pm25}{" "}
-                <span className="text-[9px] font-semibold text-[#102848]/55">
-                  µg/m³
-                </span>
+          <div className="grid grid-cols-3 gap-1.5 text-center">
+            <div className="rounded-lg bg-white/85 p-1.5">
+              <div className="text-[9px] text-[#102848]/55 font-bold">PM2.5</div>
+              <div className="text-[11px] font-black text-[#102848]">
+                {data.air.pm25}
               </div>
             </div>
-
-            <div className="rounded-xl bg-white/85 border border-black/5 px-2 py-1.5">
-              <div className="text-[9.5px] font-bold text-[#102848]/55">
-                Bụi PM10
-              </div>
-              <div className="text-xs font-black text-[#102848]">
-                {data.air.pm10}{" "}
-                <span className="text-[9px] font-semibold text-[#102848]/55">
-                  µg/m³
-                </span>
+            <div className="rounded-lg bg-white/85 p-1.5">
+              <div className="text-[9px] text-[#102848]/55 font-bold">PM10</div>
+              <div className="text-[11px] font-black text-[#102848]">
+                {data.air.pm10}
               </div>
             </div>
-
-            <div className="rounded-xl bg-white/85 border border-black/5 px-2 py-1.5">
-              <div className="text-[9.5px] font-bold text-[#102848]/55">
-                Khí O₃ / NO₂
-              </div>
-              <div className="text-xs font-black text-[#102848]">
+            <div className="rounded-lg bg-white/85 p-1.5">
+              <div className="text-[9px] text-[#102848]/55 font-bold">O₃/NO₂</div>
+              <div className="text-[11px] font-black text-[#102848]">
                 {Math.round(data.air.o3)}/{Math.round(data.air.no2)}
               </div>
             </div>
           </div>
-
-          <p className={`text-[10.5px] leading-relaxed font-medium ${pal.sub}`}>
+          <p className={`text-[10.5px] leading-relaxed ${pal.sub}`}>
             {data.air.advice}
           </p>
         </div>
-
-        {/* Dự báo các khung giờ kế tiếp tại Hà Nội */}
-        {data.hourly.length > 0 && (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-[#102848]/50 px-0.5">
-              <span>Dự báo giờ tới (Hà Nội)</span>
-              <span>Tự động cập nhật 90s</span>
-            </div>
-            <div className="grid grid-cols-4 gap-1.5">
-              {data.hourly.map((h) => (
-                <div
-                  key={h.timeLabel}
-                  className="rounded-xl bg-[#F4FAFA] hover:bg-[#E8F6F7] border border-[#E2F2F3] py-1.5 px-1 text-center transition"
-                >
-                  <div className="text-[10px] font-bold text-[#102848]/60">
-                    {h.timeLabel}
-                  </div>
-                  <div className="my-1 flex justify-center">
-                    <MiniCodeIcon code={h.weatherCode} />
-                  </div>
-                  <div className="text-xs font-extrabold text-[#102848]">
-                    {h.temp}°
-                  </div>
-                  {h.rainChance > 0 && (
-                    <div className="text-[9px] font-bold text-sky-600">
-                      {h.rainChance}% mưa
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </section>
   );

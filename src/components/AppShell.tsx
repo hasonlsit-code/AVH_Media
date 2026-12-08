@@ -25,8 +25,8 @@ import { MusicPlaylistWidget } from "@/components/MusicPlaylistWidget";
 import { ChickenBotMascot } from "@/components/ChickenBotMascot";
 import { MorningGreetingModal } from "@/components/MorningGreetingModal";
 import {
-  HanoiCompactFeedBanner,
   HanoiHeaderLivePill,
+  HanoiHorizontalWeatherBar,
   HanoiWeatherWidget,
 } from "@/components/HanoiWeatherWidget";
 import {
@@ -713,7 +713,7 @@ export function AppShell() {
       {/* ================= BỐ CỤC 3 CỘT BENTO HIỆN ĐẠI ================= */}
       <div className="flex-1 max-w-[1540px] w-full mx-auto px-3 sm:px-5 py-4 pb-24 lg:pb-8 flex gap-5 xl:gap-6 items-start">
         {/* Cột Trái: Profile Bento + Điều hướng chức năng + Lối tắt kênh/nhóm */}
-        <aside className="hidden lg:flex flex-col w-64 shrink-0 sticky top-[74px] max-h-[calc(100vh-88px)] overflow-y-auto pr-1 space-y-3">
+        <aside className="hidden lg:block w-64 shrink-0 sticky top-[74px] max-h-[calc(100vh-88px)] overflow-y-auto pr-1 pb-4 space-y-3">
           {/* Thẻ Hồ sơ cá nhân nổi bật */}
           <button
             type="button"
@@ -865,9 +865,9 @@ export function AppShell() {
 
         {/* Cột Giữa: Nội dung chính */}
         <main className="flex-1 min-w-0">
-          <div className={isFeedOrProfile ? "max-w-[680px] mx-auto" : ""}>
-            {/* Dải Thời tiết & Mật độ không khí Hà Nội gọn nhẹ cho màn < xl */}
-            {activeTab === "feed" && <HanoiCompactFeedBanner />}
+          <div className={isFeedOrProfile ? "max-w-[700px] mx-auto" : ""}>
+            {/* Thanh Thời tiết & Mật độ không khí Hà Nội dạng ngang — di chuột tới sẽ cuộn mở chi tiết */}
+            {activeTab === "feed" && <HanoiHorizontalWeatherBar />}
 
             {/* Mini Music Bar gọn đẹp cho Mobile/Tablet ngay ngoài Bảng tin */}
             {activeTab === "feed" && currentTrack && (
@@ -939,12 +939,9 @@ export function AppShell() {
           </div>
         </main>
 
-        {/* Cột Phải: Thời tiết & Mật độ không khí Hà Nội Realtime, Playlist Nhạc, Đã ghim, Sinh nhật, Liên hệ */}
+        {/* Cột Phải: Playlist Nhạc, Đã ghim, Sinh nhật, Liên hệ (dùng block + space-y để không bao giờ bị ép cắt chiều cao) */}
         {showRightSidebar && (
-          <aside className="hidden xl:flex flex-col gap-4 w-[312px] shrink-0 sticky top-[74px] max-h-[calc(100vh-88px)] overflow-y-auto pr-0.5 pb-4">
-            {/* Widget Thời tiết & Mật độ không khí Hà Nội cập nhật tự động realtime */}
-            <HanoiWeatherWidget />
-
+          <aside className="hidden xl:block w-[316px] shrink-0 sticky top-[74px] max-h-[calc(100vh-88px)] overflow-y-auto pr-1 pb-6 space-y-4">
             {/* Playlist Nhạc Chill ngay ngoài giao diện social chung */}
             <MusicPlaylistWidget />
             {/* Thông báo đã ghim */}
