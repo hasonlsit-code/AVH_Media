@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { dbRun } from "@/server/db";
+import { dbAll, dbRun } from "@/server/db";
 import { getSessionUser } from "@/server/auth";
 import { broadcastRealtime } from "@/server/realtime";
 
@@ -65,6 +65,34 @@ export async function POST(req: Request) {
     );
 
     broadcastRealtime("posts_updated");
+
+    // Khi Admin đăng Thông báo cập nhật hoặc Thông báo bảo trì -> gửi thông báo chuông cho toàn bộ thành viên
+    if (tag === "ThôngBáoCậpNhật" || tag === "ThôngBáoBảoTrì") {
+      const members = await dbAll<{ id: string }>(
+        "SELECT id FROM users WHERE is_verified = 1 AND id <> ?",
+        [user.id]
+      );
+      const notifTitle =
+        tag === "ThôngBáoBảoTrì"
+          ? `🛠️ Thông báo bảo trì từ ${user.fullName}`
+          : `📢 Thông báo cập nhật mới từ ${user.fullName}`;
+      const snippet = (content || "Bấm để xem chi tiết trên Bảng tin.").slice(
+        0,
+        130
+      );
+      for (const m of members) {
+        await dbRun(
+          `INSERT INTO notifications
+            (id, user_id, type, title, body, target_tab, is_read, created_at)
+           VALUES (?, ?, 'system', ?, ?, 'feed', 0, ?)`,
+          [`notif-${crypto.randomUUID()}`, m.id, notifTitle, snippet, nowIso]
+        );
+      }
+      if (members.length > 0) {
+        broadcastRealtime("notifications_updated");
+      }
+    }
+
     return NextResponse.json({ ok: true, id });
   } catch (err) {
     console.error("[POST /api/posts]", err);

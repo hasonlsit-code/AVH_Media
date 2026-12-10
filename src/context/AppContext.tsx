@@ -142,7 +142,7 @@ interface AppContextValue {
     videoUrl?: string
   ) => Promise<void>;
   // Notifications
-  markAllNotificationsRead: () => Promise<void>;
+  markAllNotificationsRead: (ids?: string[]) => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
 }
 
@@ -169,6 +169,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [stories, setStories] = useState<StoryItem[]>([]);
   const [myStories, setMyStories] = useState<StoryItem[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const dismissedNotifIdsRef = useRef<Set<string>>(new Set());
+  const notificationsRef = useRef<AppNotification[]>([]);
+
+  useEffect(() => {
+    notificationsRef.current = notifications;
+  }, [notifications]);
+
+  const loadDismissedSetForUser = useCallback((uid: string): Set<string> => {
+    if (!uid) return new Set();
+    try {
+      const raw = localStorage.getItem(`avm_read_notifs_${uid}`);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          return new Set(arr.map(String));
+        }
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return new Set();
+  }, []);
+
+  const persistDismissedIds = useCallback((uid: string, ids: string[]) => {
+    if (!uid || ids.length === 0) return;
+    for (const id of ids) {
+      dismissedNotifIdsRef.current.add(id);
+    }
+    try {
+      const trimmed = Array.from(dismissedNotifIdsRef.current).slice(-150);
+      localStorage.setItem(`avm_read_notifs_${uid}`, JSON.stringify(trimmed));
+    } catch {
+      // Ignore storage error
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!currentUser?.id) {
+      dismissedNotifIdsRef.current = new Set();
+      return;
+    }
+    dismissedNotifIdsRef.current = loadDismissedSetForUser(currentUser.id);
+  }, [currentUser?.id, loadDismissedSetForUser]);
 
   const [activeTab, setActiveTabState] = useState<NavTab>("feed");
   const navGuardRef = useRef<(() => Promise<boolean>) | null>(null);
@@ -470,11 +513,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setWishes(data.wishes || []);
       setStories(data.stories || []);
       setMyStories(data.myStories || []);
-      setNotifications(data.notifications || []);
+
+      const uid = String(data.currentUser?.id || "");
+      if (uid && dismissedNotifIdsRef.current.size === 0) {
+        dismissedNotifIdsRef.current = loadDismissedSetForUser(uid);
+      }
+      const unreadNotifs = (
+        (data.notifications || []) as AppNotification[]
+      ).filter((n) => !n.isRead && !dismissedNotifIdsRef.current.has(n.id));
+      setNotifications(unreadNotifs);
     } finally {
       setIsReady(true);
     }
-  }, []);
+  }, [loadDismissedSetForUser]);
 
   useEffect(() => {
     refreshAll();
@@ -616,6 +667,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               }
             }
             return changed ? next : prev;
+          });
+        }
+
+        if (Array.isArray(data.notifications)) {
+          const unreadSynced = (data.notifications as AppNotification[]).filter(
+            (n) => !n.isRead && !dismissedNotifIdsRef.current.has(n.id)
+          );
+          setNotifications((prev) => {
+            if (
+              prev.length === unreadSynced.length &&
+              prev.every((p, idx) => p.id === unreadSynced[idx]?.id)
+            ) {
+              return prev;
+            }
+            return unreadSynced;
           });
         }
       } catch {
@@ -1013,25 +1079,52 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [refreshAll]
   );
 
-  const markAllNotificationsRead = useCallback(async () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    await fetch("/api/notifications", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ markAll: true }),
-    });
-  }, []);
+  const markAllNotificationsRead = useCallback(
+    async (specificIds?: string[]) => {
+      const targetIds =
+        specificIds && specificIds.length > 0
+          ? specificIds
+          : notificationsRef.current.map((n) => n.id);
+      if (currentUser?.id && targetIds.length > 0) {
+        persistDismissedIds(currentUser.id, targetIds);
+      }
+      if (specificIds && specificIds.length > 0) {
+        const idSet = new Set(specificIds);
+        setNotifications((prev) => prev.filter((n) => !idSet.has(n.id)));
+        await fetch("/api/notifications", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: specificIds }),
+          keepalive: true,
+        }).catch(() => {});
+      } else {
+        setNotifications([]);
+        await fetch("/api/notifications", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ markAll: true }),
+          keepalive: true,
+        }).catch(() => {});
+      }
+    },
+    [currentUser?.id, persistDismissedIds]
+  );
 
-  const markNotificationRead = useCallback(async (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-    );
-    await fetch("/api/notifications", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-  }, []);
+  const markNotificationRead = useCallback(
+    async (id: string) => {
+      if (currentUser?.id) {
+        persistDismissedIds(currentUser.id, [id]);
+      }
+      setNotifications((prev) => prev.filter((n) => n.id !== id));
+      await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+        keepalive: true,
+      }).catch(() => {});
+    },
+    [currentUser?.id, persistDismissedIds]
+  );
 
   return (
     <AppContext.Provider

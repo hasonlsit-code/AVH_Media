@@ -8,12 +8,29 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
   }
 
-  const body = await req.json();
+  let body: { markAll?: boolean; id?: string; ids?: string[] } = {};
+  try {
+    body = await req.json();
+  } catch {
+    body = {};
+  }
 
-  if (body.markAll) {
-    await dbRun("UPDATE notifications SET is_read = 1 WHERE user_id = ?", [
-      user.id,
-    ]);
+  if (Array.isArray(body.ids) && body.ids.length > 0) {
+    const cleanIds = body.ids
+      .map((item) => String(item || "").trim())
+      .filter(Boolean)
+      .slice(0, 80);
+    for (const notifId of cleanIds) {
+      await dbRun(
+        "UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?",
+        [notifId, user.id]
+      );
+    }
+  } else if (body.markAll) {
+    await dbRun(
+      "UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0",
+      [user.id]
+    );
   } else if (body.id) {
     await dbRun(
       "UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?",

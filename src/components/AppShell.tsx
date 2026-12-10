@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { useMusic } from "@/context/MusicContext";
 import { formatRelativeTime, getSortedBirthdays } from "@/lib/birthdays";
-import { makeDmRoomKey, NavTab } from "@/types";
+import { AppNotification, makeDmRoomKey, NavTab } from "@/types";
 import { AuthScreen } from "@/components/AuthScreen";
 import { FeedView } from "@/components/FeedView";
 import { GalleryView } from "@/components/GalleryView";
@@ -39,6 +39,7 @@ import {
 import {
   Bell,
   Cake,
+  CheckCheck,
   ChevronDown,
   Compass,
   ExternalLink,
@@ -47,6 +48,7 @@ import {
   GraduationCap,
   Hash,
   Headphones,
+  Heart,
   Home,
   KeyRound,
   LogOut,
@@ -61,11 +63,11 @@ import {
   SkipForward,
   Snowflake,
   Sparkles,
-  Sun,
   User,
   UserCog,
   Users,
   WandSparkles,
+  X,
 } from "lucide-react";
 
 interface NavItem {
@@ -151,6 +153,10 @@ export function AppShell() {
   } = useMusic();
 
   const [showNotifs, setShowNotifs] = useState(false);
+  const [openPanelNotifs, setOpenPanelNotifs] = useState<AppNotification[]>([]);
+  const [contactAdminTab, setContactAdminTab] = useState<"new" | "history">(
+    "new"
+  );
   const [showMusicPopover, setShowMusicPopover] = useState(false);
   const [showWeatherPopover, setShowWeatherPopover] = useState(false);
   const [showMorningModal, setShowMorningModal] = useState(false);
@@ -187,7 +193,26 @@ export function AppShell() {
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const musicPopoverRef = useRef<HTMLDivElement | null>(null);
   const weatherPopoverRef = useRef<HTMLDivElement | null>(null);
+  const notifPopoverRef = useRef<HTMLDivElement | null>(null);
   const hoverCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Mỗi khi đóng hộp thông báo -> xóa sạch danh sách đã vừa mở xem để không bao giờ hiện lại nữa
+  useEffect(() => {
+    if (!showNotifs) {
+      setOpenPanelNotifs([]);
+    }
+  }, [showNotifs]);
+
+  // Nếu đang mở hộp thông báo mà có thông báo mới tinh vừa tới -> hiển thị vào hộp và đánh dấu đã xem luôn
+  useEffect(() => {
+    if (!showNotifs || notifications.length === 0) return;
+    setOpenPanelNotifs((prev) => {
+      const existingIds = new Set(prev.map((p) => p.id));
+      const incoming = notifications.filter((n) => !existingIds.has(n.id));
+      return incoming.length > 0 ? [...incoming, ...prev] : prev;
+    });
+    void markAllNotificationsRead(notifications.map((n) => n.id));
+  }, [showNotifs, notifications, markAllNotificationsRead]);
 
   useEffect(() => {
     function handleOutsideClick(e: MouseEvent) {
@@ -208,6 +233,12 @@ export function AppShell() {
         !weatherPopoverRef.current.contains(e.target as Node)
       ) {
         setShowWeatherPopover(false);
+      }
+      if (
+        notifPopoverRef.current &&
+        !notifPopoverRef.current.contains(e.target as Node)
+      ) {
+        setShowNotifs(false);
       }
     }
     function handleEsc(e: KeyboardEvent) {
@@ -539,8 +570,8 @@ export function AppShell() {
               )}
             </button>
 
-            {/* Chuông thông báo */}
-            <div className="relative">
+            {/* Chuông thông báo: Mở xem là tắt số đỏ ngay, xem xong đóng lại sẽ biến mất hoàn toàn */}
+            <div ref={notifPopoverRef} className="relative">
               <button
                 type="button"
                 onClick={() => {
@@ -548,77 +579,186 @@ export function AppShell() {
                   setShowMusicPopover(false);
                   setShowWeatherPopover(false);
                   setShowAccountMenu(false);
-                  setShowNotifs((v) => !v);
+                  if (showNotifs) {
+                    setShowNotifs(false);
+                  } else {
+                    const unreadNow = notifications.filter((n) => !n.isRead);
+                    setOpenPanelNotifs(unreadNow);
+                    setShowNotifs(true);
+                    if (unreadNow.length > 0) {
+                      void markAllNotificationsRead(
+                        unreadNow.map((n) => n.id)
+                      );
+                    }
+                  }
                 }}
                 className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${
                   showNotifs
                     ? "bg-[#4DC0C4] text-white shadow-sm"
+                    : unreadCount > 0
+                    ? "bg-[#E6F7F8] text-[#102848] ring-2 ring-rose-400/55"
                     : "bg-[#EFF7F8] hover:bg-[#E1F3F4] text-[#102848]"
                 }`}
-                title="Thông báo"
+                title={
+                  unreadCount > 0
+                    ? `${unreadCount} thông báo mới chưa xem`
+                    : "Thông báo"
+                }
               >
                 <Bell className="w-5 h-5" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow">
-                    {unreadCount}
+                  <span className="absolute -top-1 -right-1 min-w-[19px] h-[19px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-md ring-2 ring-white">
+                    {unreadCount > 99 ? "99+" : unreadCount}
                   </span>
                 )}
               </button>
 
               {showNotifs && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-[#DFF0F1] overflow-hidden z-50">
-                  <div className="px-4 py-3 border-b border-[#DFF0F1] flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-[#102848]">
-                      Thông báo
-                    </span>
-                    <button
-                      type="button"
-                      onClick={markAllNotificationsRead}
-                      className="text-[11px] font-semibold text-[#4DC0C4] hover:underline cursor-pointer"
-                    >
-                      Đánh dấu đã đọc
-                    </button>
-                  </div>
-                  <div className="max-h-80 overflow-y-auto divide-y divide-[#EFF8F8]">
-                    {notifications.length === 0 ? (
-                      <p className="p-6 text-center text-xs text-[#102848]/55">
-                        Chưa có thông báo mới.
-                      </p>
-                    ) : (
-                      notifications.map((n) => (
+                <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-auto sm:mt-2.5 w-[calc(100vw-1.5rem)] sm:w-96 max-w-md bg-white rounded-3xl shadow-2xl border border-[#DFF0F1] overflow-hidden z-50 animate-[popIn_180ms_ease-out]">
+                  <div className="px-4 py-3 bg-gradient-to-r from-[#F4FAFA] to-white border-b border-[#E5F2F3] flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-7 h-7 rounded-xl bg-[#E6F7F8] text-[#0E7490] flex items-center justify-center shrink-0">
+                        <Bell className="w-3.5 h-3.5" />
+                      </span>
+                      <span className="text-xs font-extrabold text-[#102848] truncate">
+                        Thông báo mới
+                        {openPanelNotifs.length > 0
+                          ? ` (${openPanelNotifs.length})`
+                          : ""}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {openPanelNotifs.length > 0 && (
                         <button
-                          key={n.id}
                           type="button"
                           onClick={() => {
-                            markNotificationRead(n.id);
-                            if (n.targetUserId) {
-                              setSelectedBirthdayUserId(n.targetUserId);
-                            }
-                            if (n.targetTab) {
-                              setActiveTab(n.targetTab);
-                            }
-                            setShowNotifs(false);
+                            void markAllNotificationsRead(
+                              openPanelNotifs.map((n) => n.id)
+                            );
+                            setOpenPanelNotifs([]);
                           }}
-                          className={`w-full text-left px-4 py-3 hover:bg-[#F4FAFA] transition cursor-pointer ${
-                            !n.isRead ? "bg-[#E6F7F8]/45" : ""
-                          }`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E6F7F8] hover:bg-[#4DC0C4] text-[#0E7490] hover:text-white text-[10.5px] font-bold transition cursor-pointer"
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="text-xs font-bold text-[#102848]">
-                              {n.title}
-                            </span>
-                            {!n.isRead && (
-                              <span className="w-2 h-2 rounded-full bg-[#4DC0C4] shrink-0 mt-1" />
-                            )}
-                          </div>
-                          <p className="text-[11px] text-[#102848]/70 mt-0.5 line-clamp-2">
-                            {n.body}
-                          </p>
-                          <span className="text-[10px] text-[#102848]/45 mt-1 block">
-                            {formatRelativeTime(n.createdAt)}
-                          </span>
+                          <CheckCheck className="w-3 h-3" />
+                          <span>Ẩn tất cả</span>
                         </button>
-                      ))
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowNotifs(false)}
+                        title="Đóng"
+                        className="w-6.5 h-6.5 rounded-full hover:bg-[#EFF7F8] text-[#102848]/55 hover:text-[#102848] flex items-center justify-center transition cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="max-h-84 overflow-y-auto no-scrollbar divide-y divide-[#EFF8F8]">
+                    {openPanelNotifs.length === 0 ? (
+                      <div className="py-9 px-6 text-center space-y-2">
+                        <div className="w-11 h-11 rounded-2xl bg-[#F2FAFA] text-[#4DC0C4] flex items-center justify-center mx-auto">
+                          <CheckCheck className="w-5 h-5" />
+                        </div>
+                        <p className="text-xs font-extrabold text-[#102848]/80">
+                          Không có thông báo mới
+                        </p>
+                        <p className="text-[11px] text-[#102848]/50 leading-relaxed">
+                          Các thông báo bạn đã xem đều được tự động ẩn gọn để
+                          không làm phiền.
+                        </p>
+                      </div>
+                    ) : (
+                      openPanelNotifs.map((n) => {
+                        const typeBadge =
+                          n.type === "birthday"
+                            ? {
+                                bg: "bg-amber-50 text-amber-600 border-amber-200/80",
+                                icon: <Cake className="w-4 h-4" />,
+                              }
+                            : n.type === "reaction"
+                            ? {
+                                bg: "bg-rose-50 text-rose-500 border-rose-200/80",
+                                icon: <Heart className="w-4 h-4" />,
+                              }
+                            : n.type === "comment" || n.type === "chat"
+                            ? {
+                                bg: "bg-[#E6F7F8] text-[#0E7490] border-[#C6EAEB]",
+                                icon: <MessageCircle className="w-4 h-4" />,
+                              }
+                            : {
+                                bg: "bg-indigo-50 text-indigo-600 border-indigo-200/80",
+                                icon: <Sparkles className="w-4 h-4" />,
+                              };
+
+                        return (
+                          <div
+                            key={n.id}
+                            className="group flex items-start gap-2.5 px-3.5 py-3 hover:bg-[#F4FAFA] transition"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void markNotificationRead(n.id);
+                                setOpenPanelNotifs((prev) =>
+                                  prev.filter((item) => item.id !== n.id)
+                                );
+                                setShowNotifs(false);
+
+                                if (
+                                  n.title.includes("Admin phản hồi") &&
+                                  currentUser.role !== "admin"
+                                ) {
+                                  setContactAdminTab("history");
+                                  setShowContactAdmin(true);
+                                  return;
+                                }
+                                if (n.targetUserId) {
+                                  setSelectedBirthdayUserId(n.targetUserId);
+                                }
+                                if (n.targetTab) {
+                                  setActiveTab(n.targetTab);
+                                }
+                              }}
+                              className="flex-1 flex items-start gap-3 min-w-0 text-left cursor-pointer"
+                            >
+                              <span
+                                className={`mt-0.5 w-8.5 h-8.5 rounded-xl border flex items-center justify-center shrink-0 ${typeBadge.bg}`}
+                              >
+                                {typeBadge.icon}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="text-xs font-extrabold text-[#102848] leading-snug break-words">
+                                  {n.title}
+                                </div>
+                                {n.body && (
+                                  <p className="text-[11px] text-[#102848]/70 mt-0.5 line-clamp-2 break-words leading-relaxed">
+                                    {n.body}
+                                  </p>
+                                )}
+                                <span className="text-[10px] font-semibold text-[#29969D] mt-1 block">
+                                  {formatRelativeTime(n.createdAt)}
+                                </span>
+                              </div>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void markNotificationRead(n.id);
+                                setOpenPanelNotifs((prev) =>
+                                  prev.filter((item) => item.id !== n.id)
+                                );
+                              }}
+                              title="Đã xem — ẩn thông báo này"
+                              className="mt-0.5 w-6 h-6 rounded-full hover:bg-rose-50 text-[#102848]/35 hover:text-rose-600 flex items-center justify-center shrink-0 transition cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })
                     )}
                   </div>
                 </div>
@@ -1314,7 +1454,11 @@ export function AppShell() {
       {/* Modal Liên hệ Quản trị viên */}
       <ContactAdminModal
         open={showContactAdmin}
-        onClose={() => setShowContactAdmin(false)}
+        initialTab={contactAdminTab}
+        onClose={() => {
+          setShowContactAdmin(false);
+          setContactAdminTab("new");
+        }}
       />
 
       {/* Modal Cài đặt tài khoản toàn cục */}

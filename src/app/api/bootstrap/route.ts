@@ -119,7 +119,7 @@ export async function GET() {
         [currentUser.id]
       ),
       dbAll<Record<string, unknown>>(
-        "SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 40",
+        "SELECT * FROM notifications WHERE user_id = ? AND is_read = 0 ORDER BY created_at DESC LIMIT 40",
         [currentUser.id]
       ),
     ]);

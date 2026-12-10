@@ -18,6 +18,7 @@ import {
 
 interface ContactAdminModalProps {
   open: boolean;
+  initialTab?: "new" | "history";
   onClose: () => void;
 }
 
@@ -28,11 +29,15 @@ const CATEGORIES = [
   { id: "Góp ý khác", label: "💬 Góp ý khác" },
 ];
 
-export function ContactAdminModal({ open, onClose }: ContactAdminModalProps) {
+export function ContactAdminModal({
+  open,
+  initialTab = "new",
+  onClose,
+}: ContactAdminModalProps) {
   const { contactAdmin } = useApp();
   const { toast } = useUi();
 
-  const [tab, setTab] = useState<"new" | "history">("new");
+  const [tab, setTab] = useState<"new" | "history">(initialTab);
   const [category, setCategory] = useState(CATEGORIES[0].id);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -54,9 +59,10 @@ export function ContactAdminModal({ open, onClose }: ContactAdminModalProps) {
 
   useEffect(() => {
     if (open) {
+      setTab(initialTab);
       loadMyTickets();
     }
-  }, [open, loadMyTickets]);
+  }, [open, initialTab, loadMyTickets]);
 
   if (!open) return null;
 
