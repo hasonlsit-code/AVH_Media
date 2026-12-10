@@ -43,6 +43,7 @@ import {
   Compass,
   ExternalLink,
   Gamepad2,
+  Gift,
   GraduationCap,
   Hash,
   Headphones,
@@ -438,7 +439,7 @@ export function AppShell() {
               />
             </button>
 
-            {/* Nút Chào ngày mới & Sức khỏe */}
+            {/* Nút mở Thiệp Chào Giáng Sinh, Nhạc Noel & Sức khỏe */}
             <button
               type="button"
               onClick={() => {
@@ -449,10 +450,10 @@ export function AppShell() {
                 setShowAccountMenu(false);
                 setShowMorningModal(true);
               }}
-              title="Nhắc nhở sức khỏe & Chào ngày mới"
-              className="hidden sm:flex w-9 h-9 rounded-full bg-[#FFF8DB] hover:bg-[#F4D03F]/45 text-amber-600 items-center justify-center transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+              title="Thiệp chào Giáng Sinh, Giai điệu Noel & Nhắc sức khỏe"
+              className="hidden sm:flex w-9 h-9 rounded-full bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 hover:border-transparent items-center justify-center transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
             >
-              <Sun className="w-4.5 h-4.5" />
+              <Gift className="w-4.5 h-4.5" />
             </button>
 
             {/* Nút Playlist Nhạc góc phải (mọi màn hình & mọi tab, kể cả Admin) */}
@@ -821,8 +822,8 @@ export function AppShell() {
 
       {/* ================= BỐ CỤC 3 CỘT BENTO HIỆN ĐẠI ================= */}
       <div className="flex-1 max-w-[1540px] w-full mx-auto px-3 sm:px-5 py-4 pb-24 lg:pb-8 flex gap-5 xl:gap-6 items-start">
-        {/* Cột Trái: Profile Bento + Điều hướng chức năng + Lối tắt kênh/nhóm */}
-        <aside className="hidden lg:block w-64 shrink-0 sticky top-[74px] max-h-[calc(100vh-88px)] overflow-y-auto pr-1 pb-4 space-y-3">
+        {/* Cột Trái: Profile Bento + Điều hướng chức năng + Lối tắt kênh/nhóm (ẩn thanh cuộn thô) */}
+        <aside className="hidden lg:block w-64 shrink-0 sticky top-[74px] max-h-[calc(100vh-88px)] overflow-y-auto no-scrollbar pb-4 space-y-3">
           {/* Thẻ Hồ sơ cá nhân nổi bật có đụn tuyết Noel */}
           <button
             type="button"
@@ -1072,9 +1073,9 @@ export function AppShell() {
           </div>
         </main>
 
-        {/* Cột Phải: Playlist Nhạc, Đã ghim, Sinh nhật, Liên hệ (dùng block + space-y để không bao giờ bị ép cắt chiều cao) */}
+        {/* Cột Phải: Playlist Nhạc gọn, Đã ghim, Sinh nhật, Liên hệ (ẩn thanh cuộn thô, tự cuộn êm khi trỏ chuột) */}
         {showRightSidebar && (
-          <aside className="hidden xl:block w-[316px] shrink-0 sticky top-[74px] max-h-[calc(100vh-88px)] overflow-y-auto pr-1 pb-6 space-y-4">
+          <aside className="hidden xl:block w-[304px] shrink-0 sticky top-[74px] max-h-[calc(100vh-88px)] overflow-y-auto no-scrollbar pb-6 space-y-3.5">
             {/* Playlist Nhạc Chill ngay ngoài giao diện social chung */}
             <MusicPlaylistWidget />
             {/* Thông báo đã ghim */}
