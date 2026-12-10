@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import confetti from "canvas-confetti";
 import { useApp } from "@/context/AppContext";
+import { NoelSnowCap } from "@/components/NoelDecorations";
 import { getVietnamDateKey } from "@/lib/sudoku";
 import {
   Compass,
@@ -160,8 +161,9 @@ export function MorningGreetingModal({
           <X className="w-3.5 h-3.5" />
         </button>
 
-        {/* Bầu trời bình minh nghệ thuật & đường lượn mây mềm */}
-        <div className="relative px-6 pt-7 pb-10 bg-gradient-to-br from-[#10294A] via-[#1C6478] to-[#EB9D52] text-white text-center overflow-hidden">
+        {/* Bầu trời mùa Giáng Sinh ấm áp & lớp tuyết đọng trên đỉnh thẻ */}
+        <div className="relative px-6 pt-8 pb-10 bg-gradient-to-br from-[#10294A] via-[#1B5C6E] to-[#991B24] text-white text-center overflow-hidden">
+          <NoelSnowCap variant="darkGlass" icicles />
           {/* Hào quang nắng sớm phân lớp */}
           <div
             aria-hidden="true"

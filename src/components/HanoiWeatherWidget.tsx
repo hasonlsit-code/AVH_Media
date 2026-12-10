@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { HanoiEnvironmentData } from "@/types";
+import { NoelSnowCap } from "@/components/NoelDecorations";
 import {
   ChevronDown,
   Cloud,
@@ -300,13 +301,14 @@ export function HanoiHorizontalWeatherBar() {
       onMouseLeave={handleMouseLeave}
       className="mb-4 rounded-3xl bento-card overflow-hidden shrink-0 transition-shadow duration-300 hover:shadow-[0_18px_40px_-14px_rgba(16,40,72,0.18)]"
     >
-      {/* THANH NGANG CHÍNH (Luôn gọn gàng, đầy đủ thông số sống động) */}
+      {/* THANH NGANG CHÍNH (Luôn gọn gàng, đầy đủ thông số sống động + đụn tuyết Noel trên nóc) */}
       <div
         onClick={() => setExpanded((v) => !v)}
-        className={`relative px-4 sm:px-5 py-3 bg-gradient-to-r ${getSkyGradient(
+        className={`relative px-4 sm:px-5 pt-4 pb-3 bg-gradient-to-r ${getSkyGradient(
           data.weather.skyTheme
         )} text-white cursor-pointer select-none overflow-hidden`}
       >
+        <NoelSnowCap variant="darkGlass" />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-10 -top-10 w-36 h-36 rounded-full bg-white/15 blur-2xl animate-cloud-drift"
@@ -574,10 +576,11 @@ export function HanoiWeatherWidget({ onClose }: { onClose?: () => void }) {
   return (
     <section className="bento-card rounded-3xl overflow-hidden shrink-0 max-h-[82vh] overflow-y-auto">
       <div
-        className={`relative p-4 bg-gradient-to-br ${getSkyGradient(
+        className={`relative p-4 pt-5 bg-gradient-to-br ${getSkyGradient(
           data.weather.skyTheme
         )} text-white`}
       >
+        <NoelSnowCap variant="darkGlass" />
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/20 border border-white/15 text-[10.5px] font-extrabold uppercase">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />

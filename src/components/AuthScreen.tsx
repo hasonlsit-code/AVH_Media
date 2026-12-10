@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { AuthAutumnScene3D } from "@/components/AuthAutumnScene3D";
+import { NoelSnowCap } from "@/components/NoelDecorations";
 import {
   AlertCircle,
   ArrowLeft,
@@ -18,9 +19,9 @@ import {
   MessageCircle,
   Music2,
   RefreshCw,
+  Snowflake,
   Sparkles,
   UserPlus,
-  Wind,
 } from "lucide-react";
 
 type AuthMode = "login" | "register" | "verify";
@@ -347,7 +348,7 @@ export function AuthScreen() {
     return `${extra} w-full py-3 rounded-2xl border text-sm transition-all duration-200 focus:outline-none [color-scheme:dark] ${
       hasErr
         ? "border-rose-400/90 bg-rose-950/40 text-white placeholder:text-rose-200/60 focus:border-rose-300 focus:ring-2 focus:ring-rose-400/30"
-        : "border-amber-100/20 bg-[#140A08]/55 text-[#FFFDF9] placeholder:text-amber-100/40 hover:border-amber-200/35 focus:border-[#F6B93B] focus:bg-[#1B0D0A]/75 focus:ring-2 focus:ring-[#F2994A]/30"
+        : "border-sky-100/20 bg-[#081626]/60 text-[#F8FDFF] placeholder:text-sky-100/40 hover:border-sky-200/35 focus:border-[#4DC0C4] focus:bg-[#0B1E33]/80 focus:ring-2 focus:ring-[#4DC0C4]/30"
     }`;
   }
 
@@ -362,77 +363,77 @@ export function AuthScreen() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(ellipse_at_22%_28%,#8E4224_0%,#4B201A_42%,#241116_78%,#140A0E_100%)] text-white flex items-center justify-center px-4 py-8 sm:p-8">
-      {/* Nền Three.js 3D Rừng Thu Bên Trái Đung Đưa Theo Gió & Lá Bay Qua Phải */}
+    <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(ellipse_at_22%_24%,#1B5268_0%,#0F2C47_44%,#091B2E_78%,#06111E_100%)] text-white flex items-center justify-center px-4 py-8 sm:p-8">
+      {/* Nền Three.js 3D Rừng Thông Noel Phủ Tuyết & Bông Tuyết Pha Lê Rơi */}
       <AuthAutumnScene3D />
 
-      {/* Tia nắng chiều thu xuyên qua tán cây trái & lớp sương chiều tôn chữ rõ nét */}
+      {/* Hào quang đèn vàng Giáng Sinh & ánh trăng tuyết dịu nhẹ */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(circle_at_16%_18%,rgba(255,204,112,0.30),transparent_44%),linear-gradient(112deg,rgba(255,196,96,0.14)_0%,rgba(224,99,60,0.06)_38%,rgba(16,8,10,0.48)_100%)]"
+        className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(circle_at_16%_18%,rgba(186,230,253,0.22),transparent_44%),radial-gradient(circle_at_82%_14%,rgba(220,38,38,0.14),transparent_40%),linear-gradient(112deg,rgba(77,192,196,0.10)_0%,rgba(244,208,63,0.06)_38%,rgba(6,16,28,0.52)_100%)]"
       />
 
-      {/* Nội dung chính nổi trên không gian rừng thu 3D */}
+      {/* Nội dung chính nổi trên không gian rừng thông tuyết Noel 3D */}
       <div className="relative z-10 w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-        {/* Cột Trái — Thương hiệu An Viet Media dưới tán cây thu */}
+        {/* Cột Trái — Thương hiệu An Viet Media mùa Giáng Sinh */}
         <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1F100C]/55 backdrop-blur-md border border-amber-200/25 text-[11px] font-bold tracking-widest uppercase text-[#FFE0A3] shadow-sm">
-            <Sparkles className="w-3.5 h-3.5 text-[#F6B93B]" />
-            <span>An Viet Media • Internal Social</span>
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0D233A]/65 backdrop-blur-md border border-sky-200/30 text-[11px] font-bold tracking-widest uppercase text-[#E0F7FA] shadow-sm">
+            <span>🎄</span>
+            <span>Giáng Sinh An Lành • An Viet Media</span>
           </div>
 
           <div className="flex flex-col items-center lg:items-start gap-4">
             <img
               src="/logo-white.png"
               alt="An Viet Media"
-              className="h-20 sm:h-24 w-auto object-contain drop-shadow-[0_10px_28px_rgba(246,185,59,0.38)] animate-float-slow"
+              className="h-20 sm:h-24 w-auto object-contain drop-shadow-[0_10px_28px_rgba(77,192,196,0.38)] animate-float-slow"
             />
-            <h1 className="text-3xl sm:text-5xl font-extrabold leading-[1.15] tracking-tight drop-shadow-[0_4px_20px_rgba(16,7,5,0.65)]">
+            <h1 className="text-3xl sm:text-5xl font-extrabold leading-[1.15] tracking-tight drop-shadow-[0_4px_20px_rgba(4,12,24,0.68)]">
               Không gian kết nối
               <br />
-              <span className="bg-gradient-to-r from-[#FFFDF9] via-[#FFE2A8] to-[#F4A261] bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#FFFFFF] via-[#BAE6FD] to-[#FDE047] bg-clip-text text-transparent">
                 An Viet Media
               </span>
             </h1>
           </div>
 
-          {/* 3 Thẻ Kính Thu Ấm Áp */}
+          {/* 3 Thẻ Kính Băng Tuyết & Ánh Đèn Noel Ấm Áp */}
           <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5 max-w-md mx-auto lg:mx-0">
-            <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-[#1C0E0B]/52 backdrop-blur-xl border border-amber-100/20 shadow-lg shadow-black/25">
-              <span className="w-9 h-9 rounded-xl bg-[#F2994A]/20 border border-[#F2994A]/40 flex items-center justify-center shrink-0">
-                <MessageCircle className="w-4 h-4 text-[#FFD180]" />
+            <div className="relative overflow-hidden flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-[#0B1F34]/58 backdrop-blur-xl border border-sky-100/20 shadow-lg shadow-black/25">
+              <span className="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center shrink-0">
+                <MessageCircle className="w-4 h-4 text-rose-200" />
               </span>
-              <span className="text-xs sm:text-sm font-semibold text-amber-50/95 text-left">
+              <span className="text-xs sm:text-sm font-semibold text-sky-50/95 text-left">
                 Bảng tin, Reels 24h & Chat Realtime
               </span>
             </div>
 
-            <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-[#1C0E0B]/52 backdrop-blur-xl border border-amber-100/20 shadow-lg shadow-black/25">
-              <span className="w-9 h-9 rounded-xl bg-[#E76F51]/25 border border-[#E76F51]/45 flex items-center justify-center shrink-0">
-                <Music2 className="w-4 h-4 text-[#FFB088]" />
+            <div className="relative overflow-hidden flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-[#0B1F34]/58 backdrop-blur-xl border border-sky-100/20 shadow-lg shadow-black/25">
+              <span className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
+                <Music2 className="w-4 h-4 text-emerald-200" />
               </span>
-              <span className="text-xs sm:text-sm font-semibold text-amber-50/95 text-left">
-                Nhạc Chill nội bộ & Trợ lý AI đồng hành
+              <span className="text-xs sm:text-sm font-semibold text-sky-50/95 text-left">
+                Nhạc Chill Noel & Gà AI mặc áo ấm
               </span>
             </div>
 
-            <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-[#1C0E0B]/52 backdrop-blur-xl border border-amber-100/20 shadow-lg shadow-black/25">
-              <span className="w-9 h-9 rounded-xl bg-[#F6B93B]/20 border border-[#F6B93B]/40 flex items-center justify-center shrink-0">
+            <div className="relative overflow-hidden flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-[#0B1F34]/58 backdrop-blur-xl border border-sky-100/20 shadow-lg shadow-black/25">
+              <span className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center shrink-0">
                 <Gamepad2 className="w-4 h-4 text-[#FFE082]" />
               </span>
-              <span className="text-xs sm:text-sm font-semibold text-amber-50/95 text-left">
-                Sinh nhật Video & Góc Game đua Top
+              <span className="text-xs sm:text-sm font-semibold text-sky-50/95 text-left">
+                Tarot, Bói Quẻ, Sinh nhật & Đua Top
               </span>
             </div>
           </div>
 
-          <div className="hidden lg:inline-flex items-center gap-2 text-xs text-amber-100/65 pt-1 drop-shadow">
-            <Wind className="w-3.5 h-3.5 text-[#F6B93B]" />
-            <span>Di chuột hoặc chạm vào không gian để gọi làn gió thu</span>
+          <div className="hidden lg:inline-flex items-center gap-2 text-xs text-sky-100/75 pt-1 drop-shadow">
+            <Snowflake className="w-3.5 h-3.5 text-[#7DD3FC] animate-spin [animation-duration:10s]" />
+            <span>Di chuột hoặc chạm vào không gian để gọi làn gió tuyết Giáng Sinh</span>
           </div>
         </div>
 
-        {/* Cột Phải — Thẻ Form Frosted Amber-Glass 3D đón lá thu bay qua */}
+        {/* Cột Phải — Thẻ Form Frosted Winter-Glass 3D có tuyết đọng trên nóc */}
         <div
           className="lg:col-span-6 flex justify-center lg:justify-end"
           style={{ perspective: "1200px" }}
@@ -447,30 +448,27 @@ export function AuthScreen() {
                 ? "transform 110ms ease-out"
                 : "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
-            className="relative w-full max-w-[490px] rounded-[30px] bg-[#1B0F0D]/58 backdrop-blur-2xl border border-amber-100/24 shadow-[0_28px_80px_rgba(12,5,4,0.68)] overflow-hidden"
+            className="relative w-full max-w-[490px] rounded-[30px] bg-[#0B1D30]/64 backdrop-blur-2xl border border-sky-100/28 shadow-[0_28px_80px_rgba(4,12,24,0.72)] overflow-hidden"
           >
-            {/* Vệt nắng vàng chiều thu chạy trên mặt kính theo chuột */}
+            {/* Lớp tuyết trắng & nhũ băng đọng trên đỉnh khung Đăng nhập */}
+            <NoelSnowCap variant="darkGlass" icicles />
+
+            {/* Ánh đèn vàng & băng tuyết khúc xạ trên mặt kính theo chuột */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 transition-opacity duration-300"
               style={{
                 opacity: tilt.active ? 1 : 0.45,
-                background: `radial-gradient(420px circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,198,112,0.20), transparent 62%)`,
+                background: `radial-gradient(420px circle at ${tilt.gx}% ${tilt.gy}%, rgba(186,230,253,0.20), transparent 62%)`,
               }}
             />
 
-            {/* Đường viền ánh nắng trên đỉnh mặt kính */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#FFD89B]/80 to-transparent"
-            />
-
-            <div className="relative z-10 p-6 sm:p-9">
+            <div className="relative z-10 p-6 sm:p-9 pt-7 sm:pt-10">
               {mode !== "verify" ? (
                 <>
                   {/* Thanh chuyển chế độ Đăng nhập / Đăng ký */}
                   <div className="mb-6 flex items-center justify-between gap-3">
-                    <div className="grid grid-cols-2 w-full rounded-2xl bg-[#110807]/55 p-1 border border-amber-100/15">
+                    <div className="grid grid-cols-2 w-full rounded-2xl bg-[#071321]/60 p-1 border border-sky-100/15">
                       <button
                         type="button"
                         onClick={() => {
@@ -481,8 +479,8 @@ export function AuthScreen() {
                         }}
                         className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                           mode === "login"
-                            ? "bg-gradient-to-r from-[#DF5E36] to-[#F0933E] text-white shadow-md shadow-[#DF5E36]/30"
-                            : "text-amber-100/65 hover:text-white"
+                            ? "bg-gradient-to-r from-[#C81E2B] via-[#DC2626] to-[#E11D48] text-white shadow-md shadow-rose-600/30"
+                            : "text-sky-100/70 hover:text-white"
                         }`}
                       >
                         Đăng nhập
@@ -497,8 +495,8 @@ export function AuthScreen() {
                         }}
                         className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                           mode === "register"
-                            ? "bg-gradient-to-r from-[#DF5E36] to-[#F0933E] text-white shadow-md shadow-[#DF5E36]/30"
-                            : "text-amber-100/65 hover:text-white"
+                            ? "bg-gradient-to-r from-[#C81E2B] via-[#DC2626] to-[#E11D48] text-white shadow-md shadow-rose-600/30"
+                            : "text-sky-100/70 hover:text-white"
                         }`}
                       >
                         Đăng ký tài khoản
@@ -603,7 +601,7 @@ export function AuthScreen() {
                       <button
                         type="submit"
                         disabled={loading}
-                        className="btn-water-shimmer mt-2 w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D95338] via-[#E87A38] to-[#F2A341] hover:brightness-110 text-white font-extrabold text-sm shadow-lg shadow-[#D95338]/35 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                        className="btn-water-shimmer mt-2 w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#178791] via-[#2BB3BA] to-[#3B82F6] hover:brightness-110 text-white font-extrabold text-sm shadow-lg shadow-cyan-500/30 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
                       >
                         <span>
                           {loading ? "Đang đăng nhập..." : "Đăng nhập ngay"}
@@ -778,7 +776,7 @@ export function AuthScreen() {
                       <button
                         type="submit"
                         disabled={loading}
-                        className="btn-water-shimmer mt-1 w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D95338] via-[#E87A38] to-[#F2A341] hover:brightness-110 text-white font-extrabold text-sm shadow-lg shadow-[#D95338]/35 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                        className="btn-water-shimmer mt-1 w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#178791] via-[#2BB3BA] to-[#3B82F6] hover:brightness-110 text-white font-extrabold text-sm shadow-lg shadow-cyan-500/30 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
                       >
                         <UserPlus className="w-4 h-4" />
                         <span>
@@ -872,7 +870,7 @@ export function AuthScreen() {
                     <button
                       type="submit"
                       disabled={loading}
-                      className="btn-water-shimmer w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D95338] via-[#E87A38] to-[#F2A341] hover:brightness-110 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#D95338]/35 transition cursor-pointer disabled:opacity-50"
+                      className="btn-water-shimmer w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#178791] via-[#2BB3BA] to-[#3B82F6] hover:brightness-110 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/30 transition cursor-pointer disabled:opacity-50"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>

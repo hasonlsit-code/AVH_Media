@@ -5,6 +5,7 @@ import { useApp } from "@/context/AppContext";
 import { useMusic } from "@/context/MusicContext";
 import { errorMessage, useUi } from "@/components/ui/Dialogs";
 import { uploadMediaFile } from "@/lib/upload";
+import { NoelSnowCap } from "@/components/NoelDecorations";
 import { MusicPlayMode } from "@/types";
 import {
   Disc3,
@@ -210,12 +211,13 @@ export function MusicPlaylistWidget({
   return (
     <>
       <div className="bento-card rounded-3xl overflow-hidden shrink-0">
-        {/* Khu vực bài hát đang phát (Hero gradient xanh navy - xanh ngọc) */}
-        <div className="bg-gradient-to-br from-[#102848] via-[#17465D] to-[#297E8B] text-white p-4 relative overflow-hidden">
+        {/* Khu vực bài hát đang phát (Hero gradient mùa Noel có tuyết phủ trên nóc) */}
+        <div className="bg-gradient-to-br from-[#102848] via-[#174E63] to-[#7F1D26] text-white p-4 pt-5 relative overflow-hidden">
+          <NoelSnowCap variant="darkGlass" icicles />
           <div className="flex items-center justify-between mb-2.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-white/85">
+            <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-white/90">
               <ListMusic className="w-3.5 h-3.5 text-[#4DC0C4]" />
-              <span>Nhạc Chill An Viet</span>
+              <span>🎄 Nhạc Chill Noel • An Viet</span>
             </div>
             <div className="flex items-center gap-1">
               {isAdmin && (

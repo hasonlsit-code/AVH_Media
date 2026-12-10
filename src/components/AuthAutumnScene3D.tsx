@@ -79,27 +79,28 @@ const CANOPY_FRAGMENT_SHADER = /* glsl */ `
     float r = length(p);
     float angle = atan(p.y, p.x);
 
-    // Tạo hình cụm lá phong nhiều thùy tự nhiên
+    // Tạo hình cụm tán thông mùa đông tự nhiên
     float lobes = 0.72
-      + 0.16 * cos(angle * 5.0)
-      + 0.09 * sin(angle * 10.0 + 0.8)
-      + 0.05 * cos(angle * 15.0);
+      + 0.15 * cos(angle * 6.0)
+      + 0.08 * sin(angle * 12.0 + 0.8)
+      + 0.05 * cos(angle * 18.0);
 
     if (r > lobes) discard;
 
     float edgeSoft = smoothstep(lobes, lobes - 0.18, r);
-    // Tán xạ ánh nắng xuyên qua lá (Subsurface Scattering)
-    vec3 sunTint = vec3(1.0, 0.86, 0.45);
-    vec3 shadowTint = vec3(0.32, 0.11, 0.08);
+    vec3 moonTint = vec3(0.78, 0.93, 1.0);
+    vec3 shadowTint = vec3(0.05, 0.16, 0.20);
 
-    vec3 shaded = mix(vColor * 0.68 + shadowTint * 0.22, vColor, smoothstep(-0.6, 0.5, p.y));
-    shaded = mix(shaded, sunTint * 0.55 + vColor * 0.65, vSunLit * 0.62);
+    vec3 shaded = mix(vColor * 0.62 + shadowTint * 0.28, vColor, smoothstep(-0.6, 0.5, p.y));
+    shaded = mix(shaded, moonTint * 0.45 + vColor * 0.68, vSunLit * 0.55);
 
-    // Điểm gân sáng nhẹ ở tâm lá
-    float centerRim = smoothstep(0.55, 0.0, r) * 0.12;
-    shaded += vec3(1.0, 0.78, 0.42) * centerRim;
+    // Lớp tuyết trắng đọng dày tự nhiên trên mặt trên của từng tán thông
+    float snowLine = 0.04 + 0.10 * sin(p.x * 5.5);
+    float snowMask = smoothstep(snowLine - 0.14, snowLine + 0.24, p.y);
+    vec3 snowCol = vec3(0.93, 0.97, 1.0);
+    shaded = mix(shaded, snowCol, snowMask * 0.78);
 
-    gl_FragColor = vec4(shaded, edgeSoft * 0.94);
+    gl_FragColor = vec4(shaded, edgeSoft * 0.95);
   }
 `;
 
@@ -158,16 +159,20 @@ const BARK_FRAGMENT_SHADER = /* glsl */ `
     // Vân vỏ cây tự nhiên nhẹ
     float grain = sin(vUv.y * 42.0 + sin(vUv.x * 14.0) * 2.0) * 0.04;
 
-    vec3 darkBark = vec3(0.16, 0.09, 0.07);
-    vec3 warmBark = vec3(0.34, 0.19, 0.13);
-    vec3 goldRim  = vec3(0.96, 0.68, 0.32);
+    vec3 darkBark = vec3(0.11, 0.12, 0.16);
+    vec3 warmBark = vec3(0.24, 0.22, 0.25);
+    vec3 frostRim = vec3(0.72, 0.91, 1.0);
 
     vec3 col = mix(darkBark, warmBark, diff * 0.85 + 0.15) + grain;
-    col += goldRim * rim * 0.42;
+    col += frostRim * rim * 0.42;
 
-    // Mờ sương thu nhẹ theo chiều sâu Z
+    // Tuyết trắng phủ dọc mặt trên của các cành cây mùa đông
+    float branchSnow = smoothstep(0.24, 0.68, n.y);
+    col = mix(col, vec3(0.92, 0.97, 1.0), branchSnow * 0.76);
+
+    // Mờ sương băng mùa đông theo chiều sâu Z
     float fogFactor = clamp((-vWorldPos.z + 2.0) / 14.0, 0.0, 0.55);
-    vec3 horizonMist = vec3(0.42, 0.22, 0.16);
+    vec3 horizonMist = vec3(0.10, 0.24, 0.34);
     col = mix(col, horizonMist, fogFactor);
 
     gl_FragColor = vec4(col, 1.0);
@@ -202,35 +207,21 @@ const FALLING_LEAF_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec2 p = (vUv - 0.5) * 2.0;
-    // Điều chỉnh tỉ lệ cuống và mũi lá phong / lá thu
-    p.y -= 0.08;
     float r = length(p);
+    if (r > 0.95) discard;
+
     float angle = atan(p.y, p.x);
+    // Hình bông tuyết pha lê 6 cánh kết hợp tâm băng mềm mại
+    float arms6 = pow(abs(cos(angle * 3.0)), 7.0);
+    float subArms = pow(abs(cos(angle * 6.0)), 10.0) * smoothstep(0.25, 0.75, r);
+    float crystalMask = smoothstep(0.92, 0.18, r) * clamp(arms6 + subArms * 0.65, 0.0, 1.0);
+    float softCore = smoothstep(0.44, 0.0, r);
+    float alpha = clamp(crystalMask * 0.92 + softCore * 0.85, 0.0, 1.0);
 
-    // Hình chiếc lá phong 5 cánh + cuống nhỏ tinh tế
-    float mapleShape = 0.58
-      + 0.24 * pow(max(0.0, sin(angle * 2.5 + 0.35)), 1.4)
-      + 0.14 * cos(angle * 5.0 - 1.57)
-      - 0.12 * smoothstep(0.2, -0.9, p.y);
+    if (alpha < 0.12) discard;
 
-    // Cuống lá nhỏ phía dưới
-    bool isStem = (abs(p.x) < 0.045 && p.y < -0.35 && p.y > -0.88);
-    if (r > mapleShape && !isStem) discard;
-
-    if (isStem) {
-      gl_FragColor = vec4(0.36, 0.18, 0.10, 0.92);
-      return;
-    }
-
-    vec3 lightDir = normalize(vec3(-0.3, 0.8, 0.6));
-    float lit = abs(dot(normalize(vNormal), lightDir)) * 0.45 + 0.65;
-
-    // Gân lá mảnh ở giữa
-    float vein = smoothstep(0.035, 0.0, abs(p.x)) * smoothstep(0.7, -0.4, p.y) * 0.18;
-    vec3 col = vLeafColor * lit + vec3(1.0, 0.85, 0.48) * vein;
-
-    float alpha = smoothstep(mapleShape, mapleShape - 0.07, r);
-    gl_FragColor = vec4(col, alpha * 0.96);
+    vec3 col = mix(vLeafColor, vec3(1.0, 1.0, 1.0), softCore * 0.75);
+    gl_FragColor = vec4(col, alpha * 0.94);
   }
 `;
 
@@ -264,10 +255,10 @@ const GRASS_FRAGMENT_SHADER = /* glsl */ `
     float halfWidth = (1.0 - vUv.y) * 0.5;
     if (abs(vUv.x - 0.5) > halfWidth) discard;
 
-    vec3 baseCol = vec3(0.32, 0.16, 0.09);
-    vec3 tipCol  = vec3(0.95, 0.72, 0.34);
-    vec3 col = mix(baseCol, tipCol, pow(vUv.y, 1.2));
-    gl_FragColor = vec4(col, 0.88);
+    vec3 baseCol = vec3(0.16, 0.34, 0.38);
+    vec3 tipCol  = vec3(0.92, 0.98, 1.0);
+    vec3 col = mix(baseCol, tipCol, pow(vUv.y, 1.1));
+    gl_FragColor = vec4(col, 0.85);
   }
 `;
 
@@ -369,12 +360,19 @@ interface FallingLeafState {
 }
 
 const AUTUMN_PALETTE = [
-  new THREE.Color("#D93829"), // Đỏ lá phong thẫm
-  new THREE.Color("#E85D2A"), // Cam đỏ rực
-  new THREE.Color("#F28C28"), // Hổ phách mùa thu
-  new THREE.Color("#F6B93B"), // Vàng ngân hạnh ấm
-  new THREE.Color("#C44536"), // Đỏ gạch thu
-  new THREE.Color("#FFCC5C"), // Vàng nắng chiếu
+  new THREE.Color("#14532D"), // Xanh thông đậm Noel
+  new THREE.Color("#1B6B46"), // Xanh tùng mùa đông
+  new THREE.Color("#237A68"), // Xanh ngọc băng tuyết
+  new THREE.Color("#4E9A9C"), // Lá thông phủ sương bạc
+  new THREE.Color("#1F5F43"), // Xanh rừng thông sâu
+  new THREE.Color("#A8D8EA"), // Nhánh thông đọng băng trắng xanh
+];
+
+const SNOWFLAKE_PALETTE = [
+  new THREE.Color("#FFFFFF"),
+  new THREE.Color("#F0FAFF"),
+  new THREE.Color("#D8F3FF"),
+  new THREE.Color("#FFFBEB"),
 ];
 
 export function AuthAutumnScene3D() {
@@ -415,11 +413,11 @@ export function AuthAutumnScene3D() {
 
     const disposables: Array<{ dispose: () => void }> = [];
 
-    // 1. Gò đồi mùa thu thoai thoải bên TRÁI (nơi rặng cây tụ tập)
+    // 1. Triền đồi tuyết trắng mùa Giáng Sinh bên TRÁI
     const hillGeo = new THREE.SphereGeometry(7.2, 42, 28);
     hillGeo.scale(1.55, 0.34, 1.05);
     const hillMat = new THREE.MeshBasicMaterial({
-      color: 0x26120d,
+      color: 0xd9eef7,
     });
     const hillLeft = new THREE.Mesh(hillGeo, hillMat);
     hillLeft.position.set(-6.2, -5.35, -1.2);
@@ -428,12 +426,12 @@ export function AuthAutumnScene3D() {
     const hillFarGeo = new THREE.SphereGeometry(8.5, 36, 24);
     hillFarGeo.scale(1.8, 0.28, 1.1);
     const hillFarMat = new THREE.MeshBasicMaterial({
-      color: 0x381b14,
+      color: 0x628ea6,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.65,
     });
     const hillFar = new THREE.Mesh(hillFarGeo, hillFarMat);
-    hillFar.position.set(-2.5, -5.85, -4.8);
+    hillFar.position.set(-2.5, -5.75, -4.8);
     scene.add(hillFar);
     disposables.push(hillGeo, hillMat, hillFarGeo, hillFarMat);
 
@@ -830,43 +828,39 @@ export function AuthAutumnScene3D() {
     const leafStates: FallingLeafState[] = [];
 
     function spawnLeaf(initialSpreadAcrossScreen: boolean): FallingLeafState {
-      // Sinh ra từ các tán cây bên trái; lúc khởi tạo rải đều khắp màn hình để vừa vào đã thấy lá bay đẹp ngay!
-      const spot =
-        canopySpots[Math.floor(Math.random() * canopySpots.length)];
-      let x = spot.pos.x + (Math.random() - 0.5) * 2.2;
-      let y = spot.pos.y + (Math.random() - 0.4) * 1.8;
-      const z = -3.2 + Math.random() * 6.4;
+      // Bông tuyết 3D rơi khắp bầu trời mùa đông và bay nhẹ theo gió qua phải
+      let x = -11.5 + Math.random() * 19.5;
+      let y = 5.6 + Math.random() * 3.4;
+      const z = -3.6 + Math.random() * 7.0;
 
       if (initialSpreadAcrossScreen) {
-        const progress = Math.random();
-        x = THREE.MathUtils.lerp(x, 11.5, progress);
-        y -= progress * (2.5 + Math.random() * 3.5);
+        x = -11.5 + Math.random() * 23.5;
+        y = -4.8 + Math.random() * 11.2;
       }
 
       return {
         x,
         y,
         z,
-        // Gió thu thổi êm ái từ trái sang phải (+X), lá hạ độ cao từ từ (-Y)
-        vx: 1.05 + Math.random() * 1.35,
-        vy: -(0.38 + Math.random() * 0.46),
-        vz: (Math.random() - 0.5) * 0.25,
+        vx: 0.35 + Math.random() * 0.72,
+        vy: -(0.52 + Math.random() * 0.65),
+        vz: (Math.random() - 0.5) * 0.22,
         rx: Math.random() * Math.PI * 2,
         ry: Math.random() * Math.PI * 2,
         rz: Math.random() * Math.PI * 2,
-        vrx: (Math.random() - 0.5) * 1.8,
-        vry: (Math.random() - 0.5) * 2.1,
-        vrz: (Math.random() - 0.5) * 1.5,
-        scale: 0.55 + Math.random() * 0.78,
+        vrx: (Math.random() - 0.5) * 1.1,
+        vry: (Math.random() - 0.5) * 1.3,
+        vrz: (Math.random() - 0.5) * 1.2,
+        scale: 0.34 + Math.random() * 0.56,
         flutterPhase: Math.random() * Math.PI * 2,
-        flutterFreq: 1.4 + Math.random() * 1.6,
+        flutterFreq: 1.1 + Math.random() * 1.4,
       };
     }
 
     for (let i = 0; i < leafCount; i++) {
       leafStates.push(spawnLeaf(true));
       const c =
-        AUTUMN_PALETTE[Math.floor(Math.random() * AUTUMN_PALETTE.length)];
+        SNOWFLAKE_PALETTE[Math.floor(Math.random() * SNOWFLAKE_PALETTE.length)];
       leafColorAttr[i * 3] = c.r;
       leafColorAttr[i * 3 + 1] = c.g;
       leafColorAttr[i * 3 + 2] = c.b;
@@ -879,15 +873,15 @@ export function AuthAutumnScene3D() {
     scene.add(fallingLeavesMesh);
     disposables.push(leafGeo, leafMat);
 
-    // 6. HẠT NẮNG BỤI THU LẤP LÁNH TRÔI THEO GIÓ SANG PHẢI
-    const dustCount = 130;
+    // 6. HẠT TUYẾT MỊN & ĐÈN ĐOM ĐÓM GIÁNG SINH LẤP LÁNH TRÊN TÁN THÔNG
+    const dustCount = 165;
     const dustPositions = new Float32Array(dustCount * 3);
     const dustSpeeds = new Float32Array(dustCount);
     for (let i = 0; i < dustCount; i++) {
       dustPositions[i * 3] = (Math.random() - 0.5) * 24;
       dustPositions[i * 3 + 1] = (Math.random() - 0.5) * 12;
       dustPositions[i * 3 + 2] = (Math.random() - 0.5) * 8;
-      dustSpeeds[i] = 0.35 + Math.random() * 0.55;
+      dustSpeeds[i] = 0.28 + Math.random() * 0.48;
     }
     const dustGeo = new THREE.BufferGeometry();
     dustGeo.setAttribute(
@@ -895,16 +889,57 @@ export function AuthAutumnScene3D() {
       new THREE.BufferAttribute(dustPositions, 3)
     );
     const dustMat = new THREE.PointsMaterial({
-      color: 0xffdf8e,
-      size: 0.065,
+      color: 0xe6f8ff,
+      size: 0.075,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.72,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const dustPoints = new THREE.Points(dustGeo, dustMat);
     scene.add(dustPoints);
     disposables.push(dustGeo, dustMat);
+
+    // Đèn vàng & đỏ Giáng Sinh ấm áp điểm xuyết trên các tán thông bên trái
+    const fairyCount = Math.min(48, canopySpots.length * 3);
+    const fairyPositions = new Float32Array(fairyCount * 3);
+    const fairyColors = new Float32Array(fairyCount * 3);
+    const bulbPalette = [
+      new THREE.Color("#FDE047"),
+      new THREE.Color("#FB7185"),
+      new THREE.Color("#FACC15"),
+      new THREE.Color("#4ADE80"),
+    ];
+    for (let i = 0; i < fairyCount; i++) {
+      const sp = canopySpots[i % canopySpots.length];
+      fairyPositions[i * 3] = sp.pos.x + (Math.random() - 0.5) * 1.5;
+      fairyPositions[i * 3 + 1] = sp.pos.y + (Math.random() - 0.5) * 1.1;
+      fairyPositions[i * 3 + 2] = sp.pos.z + 0.4 + Math.random() * 0.5;
+      const bc = bulbPalette[i % bulbPalette.length];
+      fairyColors[i * 3] = bc.r;
+      fairyColors[i * 3 + 1] = bc.g;
+      fairyColors[i * 3 + 2] = bc.b;
+    }
+    const fairyGeo = new THREE.BufferGeometry();
+    fairyGeo.setAttribute(
+      "position",
+      new THREE.BufferAttribute(fairyPositions, 3)
+    );
+    fairyGeo.setAttribute(
+      "color",
+      new THREE.BufferAttribute(fairyColors, 3)
+    );
+    const fairyMat = new THREE.PointsMaterial({
+      size: 0.19,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const fairyPoints = new THREE.Points(fairyGeo, fairyMat);
+    scene.add(fairyPoints);
+    disposables.push(fairyGeo, fairyMat);
 
     // Tương tác chuột & cơn gió nhẹ khi chạm/click vào nền
     const targetMouse = new THREE.Vector2(0, 0);
@@ -1005,13 +1040,16 @@ export function AuthAutumnScene3D() {
       }
       fallingLeavesMesh.instanceMatrix.needsUpdate = true;
 
-      // Bụi nắng vàng trôi nhẹ sang phải
+      // Nhịp nhấp nháy êm dịu của đèn Noel trên tán thông
+      fairyMat.opacity = 0.68 + Math.sin(elapsed * 2.4) * 0.24;
+
+      // Bụi tuyết mịn rơi chéo nhẹ xuống dưới
       const dAttr = dustGeo.getAttribute("position") as THREE.BufferAttribute;
       for (let i = 0; i < dustCount; i++) {
-        let dx = dAttr.getX(i) + (dustSpeeds[i] + effectiveGust * 0.5) * dt;
-        let dy =
-          dAttr.getY(i) + Math.sin(elapsed * 0.8 + i) * 0.12 * dt;
+        let dx = dAttr.getX(i) + (dustSpeeds[i] * 0.55 + effectiveGust * 0.45) * dt;
+        let dy = dAttr.getY(i) - (0.35 + (i % 5) * 0.09) * dt;
         if (dx > 12.5) dx = -12.5;
+        if (dy < -6.2) dy = 6.2;
         dAttr.setXY(i, dx, dy);
       }
       dAttr.needsUpdate = true;

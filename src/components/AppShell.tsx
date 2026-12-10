@@ -26,6 +26,12 @@ import { MusicPlaylistWidget } from "@/components/MusicPlaylistWidget";
 import { ChickenBotMascot } from "@/components/ChickenBotMascot";
 import { MorningGreetingModal } from "@/components/MorningGreetingModal";
 import {
+  NoelFairyLightsGarland,
+  NoelSantaHatBadge,
+  NoelSnowCap,
+  NoelSnowfallOverlay,
+} from "@/components/NoelDecorations";
+import {
   HanoiHeaderLivePill,
   HanoiHorizontalWeatherBar,
   HanoiWeatherWidget,
@@ -52,6 +58,7 @@ import {
   Search,
   Shield,
   SkipForward,
+  Snowflake,
   Sparkles,
   Sun,
   User,
@@ -146,6 +153,28 @@ export function AppShell() {
   const [showMusicPopover, setShowMusicPopover] = useState(false);
   const [showWeatherPopover, setShowWeatherPopover] = useState(false);
   const [showMorningModal, setShowMorningModal] = useState(false);
+  const [snowEnabled, setSnowEnabled] = useState(true);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("avm_noel_snow");
+      if (saved === "0") setSnowEnabled(false);
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  function toggleNoelSnow() {
+    setSnowEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("avm_noel_snow", next ? "1" : "0");
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  }
   const [showQuickChat, setShowQuickChat] = useState(false);
   const [showContactAdmin, setShowContactAdmin] = useState(false);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
@@ -276,22 +305,27 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen flex flex-col text-[#102848]">
-      {/* ================= TOP BAR KÍNH MỜ HIỆN ĐẠI ================= */}
-      <header className="sticky top-0 z-30 h-15 glass-header">
+      {/* Lớp Tuyết Rơi Đa Tầng Noel toàn trang + Thảm tuyết mềm dưới đáy màn hình */}
+      <NoelSnowfallOverlay enabled={snowEnabled} />
+
+      {/* ================= TOP BAR KÍNH MỜ HIỆN ĐẠI + DÂY ĐÈN MÀU NOEL ================= */}
+      <header className="sticky top-0 z-30 h-15 glass-header relative">
+        <NoelFairyLightsGarland />
         <div className="max-w-[1540px] mx-auto h-full px-3 sm:px-5 grid grid-cols-12 items-center gap-2">
-          {/* Góc Trái: Logo xóa nền + Ô tìm kiếm tròn */}
+          {/* Góc Trái: Logo đội mũ Ông Già Noel + Ô tìm kiếm tròn */}
           <div className="col-span-5 lg:col-span-3 flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setActiveTab("feed")}
-              className="shrink-0 cursor-pointer group flex items-center"
-              title="An Viet Media"
+              className="relative shrink-0 cursor-pointer group flex items-center"
+              title="An Viet Media • Mùa Giáng Sinh"
             >
               <img
                 src="/logo-mark.png"
                 alt="An Viet Media"
                 className="w-10 h-10 object-contain group-hover:scale-108 transition-transform duration-200"
               />
+              <NoelSantaHatBadge className="absolute -top-2 -right-1.5 w-6 h-5 rotate-12 group-hover:rotate-6 transition-transform" />
             </button>
 
             <div className="relative flex-1 max-w-[240px]">
@@ -307,7 +341,7 @@ export function AppShell() {
           </div>
 
           {/* Chính Giữa: Thanh đầu chỉ hiển thị Bảng tin */}
-          <nav className="hidden lg:flex lg:col-span-4 items-center justify-center h-full">
+          <nav className="hidden lg:flex lg:col-span-3 xl:col-span-4 items-center justify-center h-full">
             <button
               type="button"
               onClick={() => setActiveTab("feed")}
@@ -334,8 +368,8 @@ export function AppShell() {
             </button>
           </nav>
 
-          {/* Góc Phải: Thời tiết & AQI + Học Tiếng Anh nhóm + Chào ngày mới + Nhạc + Messenger + Thông báo + Avatar */}
-          <div className="col-span-7 lg:col-span-5 flex items-center justify-end gap-1 sm:gap-2 shrink-0">
+          {/* Góc Phải: Thời tiết & AQI + Học Tiếng Anh nhóm + Tuyết Noel + Chào ngày mới + Nhạc + Messenger + Thông báo + Avatar */}
+          <div className="col-span-7 lg:col-span-6 xl:col-span-5 flex items-center justify-end gap-1 sm:gap-1.5 xl:gap-2 shrink-0">
             {/* Huy hiệu Thời tiết & AQI Hà Nội Realtime + Popover xem chi tiết */}
             <div ref={weatherPopoverRef} className="relative">
               <HanoiHeaderLivePill
@@ -381,6 +415,28 @@ export function AppShell() {
                 </div>
               </div>
             </div>
+
+            {/* Nút Bật / Tắt Tuyết Rơi Noel */}
+            <button
+              type="button"
+              onClick={toggleNoelSnow}
+              title={
+                snowEnabled
+                  ? "Đang bật tuyết rơi Giáng Sinh (Bấm để tạm tắt)"
+                  : "Bật hiệu ứng tuyết rơi Giáng Sinh"
+              }
+              className={`hidden sm:flex w-9 h-9 rounded-full items-center justify-center transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${
+                snowEnabled
+                  ? "bg-gradient-to-br from-sky-500 to-cyan-400 text-white shadow-xs ring-2 ring-sky-100"
+                  : "bg-[#EFF7F8] hover:bg-[#E1F3F4] text-[#102848]/60"
+              }`}
+            >
+              <Snowflake
+                className={`w-4.5 h-4.5 ${
+                  snowEnabled ? "animate-spin [animation-duration:11s]" : ""
+                }`}
+              />
+            </button>
 
             {/* Nút Chào ngày mới & Sức khỏe */}
             <button
@@ -767,16 +823,17 @@ export function AppShell() {
       <div className="flex-1 max-w-[1540px] w-full mx-auto px-3 sm:px-5 py-4 pb-24 lg:pb-8 flex gap-5 xl:gap-6 items-start">
         {/* Cột Trái: Profile Bento + Điều hướng chức năng + Lối tắt kênh/nhóm */}
         <aside className="hidden lg:block w-64 shrink-0 sticky top-[74px] max-h-[calc(100vh-88px)] overflow-y-auto pr-1 pb-4 space-y-3">
-          {/* Thẻ Hồ sơ cá nhân nổi bật */}
+          {/* Thẻ Hồ sơ cá nhân nổi bật có đụn tuyết Noel */}
           <button
             type="button"
             onClick={() => openUserProfile(currentUser.id)}
-            className={`bento-card bento-card-hover w-full flex items-center gap-3 p-3 rounded-2xl text-left cursor-pointer ${
+            className={`relative overflow-hidden bento-card bento-card-hover w-full flex items-center gap-3 p-3 pt-4 rounded-2xl text-left cursor-pointer ${
               activeTab === "profile"
                 ? "ring-2 ring-[#4DC0C4] bg-[#EAF8F9]"
                 : ""
             }`}
           >
+            <NoelSnowCap variant="compact" />
             <div className="relative shrink-0">
               <img
                 src={currentUser.avatarUrl}
@@ -795,8 +852,9 @@ export function AppShell() {
             </div>
           </button>
 
-          {/* Khối chức năng chính Bento */}
-          <div className="bento-card rounded-2xl p-2 space-y-1">
+          {/* Khối chức năng chính Bento có tuyết đọng trên nóc */}
+          <div className="relative overflow-hidden bento-card rounded-2xl p-2 pt-3.5 space-y-1">
+            <NoelSnowCap variant="compact" />
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -866,7 +924,8 @@ export function AppShell() {
           </div>
 
           {/* Lối tắt của bạn (Kênh chung & Nhóm riêng) */}
-          <div className="bento-card rounded-2xl p-2.5">
+          <div className="relative overflow-hidden bento-card rounded-2xl p-2.5 pt-3.5">
+            <NoelSnowCap variant="compact" />
             <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#102848]/45 px-2.5 py-1">
               Lối tắt của bạn
             </div>
@@ -1020,7 +1079,8 @@ export function AppShell() {
             <MusicPlaylistWidget />
             {/* Thông báo đã ghim */}
             {pinnedPosts.length > 0 && (
-              <div className="bento-card rounded-3xl p-4">
+              <div className="relative overflow-hidden bento-card rounded-3xl p-4 pt-5">
+                <NoelSnowCap variant="compact" />
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#102848]/70 flex items-center gap-1.5 mb-3">
                   <Pin className="w-3.5 h-3.5 text-[#D4A000]" />
                   Đã ghim
@@ -1052,7 +1112,8 @@ export function AppShell() {
 
             {/* Sinh nhật sắp tới */}
             {upcomingBirthdays.length > 0 && (
-              <div className="bento-card rounded-3xl p-4">
+              <div className="relative overflow-hidden bento-card rounded-3xl p-4 pt-5">
+                <NoelSnowCap variant="compact" />
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#102848]/70 flex items-center gap-1.5">
                     <Cake className="w-4 h-4 text-[#4DC0C4]" />
@@ -1106,7 +1167,8 @@ export function AppShell() {
             )}
 
             {/* Người liên hệ đang hoạt động */}
-            <div className="bento-card rounded-3xl p-4">
+            <div className="relative overflow-hidden bento-card rounded-3xl p-4 pt-5">
+              <NoelSnowCap variant="compact" />
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#102848]/70">
                   Người liên hệ ({onlineTeammates.length})
@@ -1184,8 +1246,9 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={() => setShowContactAdmin(true)}
-                className="w-full bg-gradient-to-r from-[#102848] to-[#236B7C] text-white rounded-2xl p-4 text-left shadow-sm hover:opacity-95 transition cursor-pointer"
+                className="relative overflow-hidden w-full bg-gradient-to-r from-[#102848] via-[#1B5166] to-[#8C1D28] text-white rounded-2xl p-4 pt-5 text-left shadow-sm hover:opacity-95 transition cursor-pointer"
               >
+                <NoelSnowCap variant="darkGlass" />
                 <div className="flex items-center gap-2.5">
                   <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                     <Headphones className="w-5 h-5 text-[#F4D03F]" />

@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useApp } from "@/context/AppContext";
 import { useUi } from "@/components/ui/Dialogs";
 import { formatChatTime } from "@/lib/birthdays";
+import { CozyWinterChickenAvatar } from "@/components/ChickenBotMascot";
+import { NoelSnowCap } from "@/components/NoelDecorations";
 import { AiChatMessageItem, AiChatSession } from "@/types";
 import {
   Bot,
@@ -648,8 +650,9 @@ export function AiCompanionView() {
 
       {/* Khung hội thoại chính bên phải */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Header */}
-        <div className="px-3.5 sm:px-5 py-3.5 border-b border-[#DFF0F1] bg-gradient-to-r from-[#102848] to-[#1D5B6D] text-white flex items-center justify-between gap-2 shrink-0">
+        {/* Header phủ tuyết đọng mùa Noel & Avatar Gà mặc áo ấm */}
+        <div className="relative px-3.5 sm:px-5 pt-4 pb-3.5 border-b border-[#DFF0F1] bg-gradient-to-r from-[#102848] via-[#1B5368] to-[#881C24] text-white flex items-center justify-between gap-2 shrink-0">
+          <NoelSnowCap variant="darkGlass" />
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -661,8 +664,8 @@ export function AiCompanionView() {
               <span>Phiên ({sessions.length})</span>
             </button>
 
-            <div className="hidden sm:flex w-10 h-10 rounded-xl bg-white/15 border border-white/20 items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5 text-[#F4D03F]" />
+            <div className="hidden sm:flex shrink-0">
+              <CozyWinterChickenAvatar sizeClass="w-10 h-10" />
             </div>
 
             <div className="min-w-0">
@@ -764,8 +767,8 @@ export function AiCompanionView() {
                 </div>
               )}
 
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#4DC0C4] to-[#102848] text-white flex items-center justify-center shadow-md mb-4">
-                <Sparkles className="w-8 h-8 text-[#F4D03F]" />
+              <div className="mb-4">
+                <CozyWinterChickenAvatar sizeClass="w-16 h-16" />
               </div>
               <h3 className="text-lg font-extrabold text-[#102848]">
                 Chào {currentUser?.fullName?.split(" ").slice(-1)[0] || "bạn"}!{" "}
@@ -802,9 +805,7 @@ export function AiCompanionView() {
                     }`}
                   >
                     {!isUser && (
-                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#4DC0C4] to-[#102848] text-white flex items-center justify-center shrink-0 shadow-xs">
-                        <Sparkles className="w-4 h-4 text-[#F4D03F]" />
-                      </div>
+                      <CozyWinterChickenAvatar sizeClass="w-8 h-8" />
                     )}
                     <div
                       className={`max-w-[84%] sm:max-w-[76%] flex flex-col ${
@@ -830,9 +831,7 @@ export function AiCompanionView() {
 
               {sending && (
                 <div className="flex items-end gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#4DC0C4] to-[#102848] text-white flex items-center justify-center shrink-0">
-                    <Sparkles className="w-4 h-4 text-[#F4D03F]" />
-                  </div>
+                  <CozyWinterChickenAvatar sizeClass="w-8 h-8" />
                   <div className="px-4 py-3 rounded-2xl rounded-bl-sm bg-white border border-[#DFF0F1] flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-[#4DC0C4] animate-bounce [animation-delay:-0.2s]" />
                     <span className="w-2 h-2 rounded-full bg-[#4DC0C4] animate-bounce [animation-delay:-0.1s]" />

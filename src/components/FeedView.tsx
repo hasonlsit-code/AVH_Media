@@ -5,6 +5,7 @@ import { useApp } from "@/context/AppContext";
 import { errorMessage, useUi } from "@/components/ui/Dialogs";
 import { formatRelativeTime, getSortedBirthdays } from "@/lib/birthdays";
 import { StoriesReelStrip } from "@/components/StoriesReelStrip";
+import { NoelSnowCap } from "@/components/NoelDecorations";
 import {
   ADMIN_POST_TYPES,
   collectDynamicHashtags,
@@ -25,6 +26,7 @@ import {
   Pin,
   Play,
   Send,
+  Snowflake,
   Sparkles,
   Trash2,
   Wrench,
@@ -100,6 +102,26 @@ export function FeedView() {
   const [filter, setFilter] = useState<FeedFilter>({ kind: "all" });
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const daysUntilChristmas = useMemo(() => {
+    const now = new Date();
+    const xmas = new Date(now.getFullYear(), 11, 25);
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diff = Math.round(
+      (xmas.getTime() - todayStart.getTime()) / (24 * 60 * 60 * 1000)
+    );
+    return diff;
+  }, []);
+
+  function prefillNoelWish() {
+    const sample =
+      "🎄 Chúc đại gia đình An Viet Media một mùa Giáng Sinh ấm áp, bình an và bùng nổ cảm hứng sáng tạo! ❄️✨ #GiángSinhAnLành";
+    setContent((prev) => (prev.trim() ? prev : sample));
+    setTimeout(() => {
+      composerTextareaRef.current?.focus();
+    }, 60);
+  }
 
   const userMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
 
@@ -277,6 +299,49 @@ export function FeedView() {
 
   return (
     <div className="space-y-5">
+      {/* Thẻ Chào Đón Mùa Giáng Sinh Ấm Áp Tại Trang Chủ */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0F2946] via-[#155263] to-[#991B24] text-white px-4 sm:px-5 pt-5 pb-4 shadow-[0_14px_34px_-12px_rgba(16,40,72,0.28)]">
+        <NoelSnowCap variant="darkGlass" icicles />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute -right-3 -bottom-4 text-7xl opacity-18"
+        >
+          🎄
+        </div>
+        <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center text-2xl shrink-0 shadow-inner">
+              🎅
+            </div>
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-wider text-[#FDE047]">
+                <Snowflake className="w-3 h-3 text-[#BAE6FD] animate-spin [animation-duration:10s]" />
+                <span>
+                  Không khí Noel An Viet •{" "}
+                  {daysUntilChristmas === 0
+                    ? "Merry Christmas hôm nay!"
+                    : daysUntilChristmas > 0
+                    ? `Còn ${daysUntilChristmas} ngày tới Giáng Sinh`
+                    : "Mùa lễ hội ấm áp cuối năm"}
+                </span>
+              </div>
+              <h2 className="text-sm sm:text-base font-extrabold leading-snug mt-0.5">
+                Giáng Sinh an lành & ấm cúng cùng đồng đội An Viet Media!
+              </h2>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={prefillNoelWish}
+            className="btn-water-shimmer shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/95 hover:bg-[#FEF08A] text-[#102848] text-xs font-extrabold shadow-sm transition cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+            <span>Gửi lời chúc Noel</span>
+          </button>
+        </div>
+      </div>
+
       {/* Banner Sinh Nhật Tự Động Hôm Nay */}
       {todayBirthdays.map((b) => (
         <div
@@ -322,10 +387,10 @@ export function FeedView() {
         </div>
       ))}
 
-      {/* Khung đăng bài nhanh & Up nhiều ảnh (Bento Glass) */}
+      {/* Khung đăng bài nhanh & Up nhiều ảnh (Bento Glass phủ tuyết Noel) */}
       <form
         onSubmit={handlePublish}
-        className={`relative overflow-hidden rounded-3xl p-4 sm:p-5 transition-all duration-300 ${
+        className={`relative overflow-hidden rounded-3xl p-4 sm:p-5 pt-5 sm:pt-6 transition-all duration-300 ${
           postMode === ADMIN_POST_TYPES.MAINTENANCE
             ? "bg-[#FFFDF5] border border-amber-300 ring-1 ring-amber-200 shadow-sm"
             : postMode === ADMIN_POST_TYPES.UPDATE
@@ -333,10 +398,7 @@ export function FeedView() {
             : "bento-card"
         }`}
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-[#102848] via-[#4DC0C4] to-[#F4D03F] opacity-75"
-        />
+        <NoelSnowCap icicles />
         {/* Chỉ Admin mới có lựa chọn Loại bài đăng đặc biệt */}
         {isAdmin && (
           <div className="mb-3 pb-3 border-b border-[#EFF8F8] flex flex-wrap items-center gap-2">
@@ -387,6 +449,7 @@ export function FeedView() {
           />
           <div className="flex-1 min-w-0">
             <textarea
+              ref={composerTextareaRef}
               rows={3}
               value={content}
               onChange={(e) => setContent(e.target.value)}
@@ -692,14 +755,15 @@ function PostCard({
 
   return (
     <article
-      className={`rounded-3xl overflow-hidden animate-card-enter ${
+      className={`relative rounded-3xl overflow-hidden animate-card-enter ${
         isMaintenance
           ? "bg-gradient-to-b from-[#FFFDF2] to-white border border-amber-300 border-l-4 border-l-amber-500 shadow-md shadow-amber-500/8"
           : isUpdate
           ? "bg-gradient-to-b from-[#F2FBFC] to-white border border-[#B9E6E8] border-l-4 border-l-[#4DC0C4] shadow-md shadow-[#4DC0C4]/10"
-          : "bento-card bento-card-hover"
+          : "bento-card bento-card-hover pt-1.5"
       }`}
     >
+      {!isUpdate && !isMaintenance && <NoelSnowCap variant="compact" />}
       {/* Dải banner hiển thị riêng biệt cho Thông báo cập nhật (Admin) */}
       {isUpdate && (
         <div className="bg-gradient-to-r from-[#102848] via-[#174868] to-[#3CB6BB] text-white px-4 sm:px-5 py-2.5 flex items-center justify-between gap-2">

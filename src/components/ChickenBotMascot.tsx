@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { useUi } from "@/components/ui/Dialogs";
 import { formatChatTime } from "@/lib/birthdays";
-import { RotateCcw, Send, Settings, X } from "lucide-react";
+import { NoelSnowCap } from "@/components/NoelDecorations";
+import { RotateCcw, Send, Settings, Snowflake, X } from "lucide-react";
 
 interface AiMessage {
   id: string;
@@ -42,12 +43,12 @@ const WALK_SPEED_PX_PER_SEC = 40;
 const GRAVITY_PX_PER_SEC2 = 2350;
 
 const DIRT_COLORS = [
-  "#7C4D2B",
-  "#9C6644",
-  "#B08968",
-  "#C8A986",
-  "#6B4423",
-  "#65A30D",
+  "#FFFFFF",
+  "#E0F7FA",
+  "#BAE6FD",
+  "#F0FDFA",
+  "#FFFFFF",
+  "#7DD3FC",
 ];
 
 function getGroundY() {
@@ -157,7 +158,7 @@ function ChickenSvg({
           />
         </g>
 
-        {/* Thân gà */}
+        {/* Thân gà mặc áo len Noel, quàng khăn ấm & đội mũ len chóp bông */}
         <g className={walking ? "chicken-body-bob" : ""}>
           {/* Đuôi nhỏ phía sau */}
           <path
@@ -168,12 +169,12 @@ function ChickenSvg({
             strokeLinejoin="round"
           />
 
-          {/* Mào đỏ 3 múi */}
+          {/* Mào đỏ nhỏ lộ ra phía trước mũ len */}
           <path
-            d="M27 21 C25 12, 33 11, 34 17 C36 9, 44 11, 43 18 C46 13, 52 17, 47 23 Z"
+            d="M25 22 C23 14, 30 12, 32 18 C33 13, 38 14, 37 20 Z"
             fill="#EF4444"
             stroke="#102848"
-            strokeWidth="2.2"
+            strokeWidth="2.1"
             strokeLinejoin="round"
           />
 
@@ -185,23 +186,132 @@ function ChickenSvg({
             strokeWidth="2.6"
           />
 
-          {/* Khăn cổ xanh ngọc An Viet Media */}
+          {/* Mũ len Noel đỏ rủ chóp bông trắng ấm áp */}
           <path
-            d="M23 45 Q36 51 53 45"
+            d="M30 20 C33 8.5, 46 6.5, 55 15 C57.2 17, 56.5 20, 53.5 21 L49.5 22.5 Z"
+            fill="#DC2626"
+            stroke="#102848"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M34 17 C37 11, 44 10, 50 14"
             fill="none"
-            stroke="#4DC0C4"
-            strokeWidth="4.2"
+            stroke="#FCA5A5"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            opacity="0.75"
+          />
+          {/* Viền lông cừu trắng xốp của mũ len */}
+          <path
+            d="M28.5 21 C34 17.8, 44.5 18.8, 51.5 23.2 C50.5 25.8, 48 26.2, 45.2 25 C40 23, 33.5 23, 29.2 24.4 C27.4 23.8, 27.2 21.8, 28.5 21 Z"
+            fill="#FFFFFF"
+            stroke="#102848"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          {/* Cục bông trắng tròn lắc lư ở chóp mũ */}
+          <circle
+            cx="56.2"
+            cy="18.2"
+            r="4.1"
+            fill="#FFFFFF"
+            stroke="#102848"
+            strokeWidth="2"
+          />
+
+          {/* Áo len đan Giáng Sinh ấm cúng ôm trọn bụng gà */}
+          <path
+            d="M20.8 43.8 Q39.5 48.2 58.9 43.8 C58.2 55.6, 49.2 62, 38 62 C27 62, 20.3 53.5, 20.8 43.8 Z"
+            fill="#DC2626"
+            stroke="#102848"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          {/* Họa tiết thổ cẩm Bắc Âu đan зиг-заг trắng - vàng trên áo len */}
+          <path
+            d="M23.5 52.2 L27.5 49.6 L31.5 52.2 L35.5 49.6 L39.5 52.2 L43.5 49.6 L47.5 52.2 L51.5 49.6 L55.5 52.2"
+            fill="none"
+            stroke="#FFFBEB"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="31.5" cy="55.2" r="1.2" fill="#FDE047" />
+          <circle cx="39.5" cy="55.6" r="1.3" fill="#FDE047" />
+          <circle cx="47.5" cy="55.2" r="1.2" fill="#FDE047" />
+          {/* Gấu áo len bo lông trắng ấm dưới bụng */}
+          <path
+            d="M26 59.2 Q38.5 62.4 51.5 58.8"
+            fill="none"
+            stroke="#FFFDF7"
+            strokeWidth="2.8"
             strokeLinecap="round"
           />
 
-          {/* Cánh */}
+          {/* Khăn len quàng cổ dày sọc Xanh Thông - Đỏ - Kem */}
           <path
-            d="M39 40 C48 39, 55 45, 51 52 C47 57, 38 55, 37 49 C36 44, 37 41, 39 40 Z"
-            fill="#FEF3C7"
+            d="M21.2 42.8 C29 47.4, 47.5 47.4, 57.6 42.6 C58.2 45.2, 57.2 47.2, 55.2 47.8 C45.5 51.2, 29.5 50.8, 21.4 46.8 Z"
+            fill="#15803D"
             stroke="#102848"
-            strokeWidth="2.2"
-            className={wingClass}
+            strokeWidth="2.1"
+            strokeLinejoin="round"
           />
+          {/* Các vạch sọc đỏ & kem trên khăn quàng */}
+          <path
+            d="M27 44.6 L26.2 48.3 M35 45.8 L34.6 49.6 M43.5 45.8 L43.5 49.6 M51.5 44.6 L52 48.2"
+            stroke="#FDE047"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+          />
+
+          {/* Đuôi khăn len rủ bên hông đung đưa theo nhịp bước */}
+          <g className={walking ? "chicken-scarf-flutter" : ""}>
+            <path
+              d="M46.5 46.5 C48.2 50.5, 49.2 54.5, 47.5 57.8 L53.2 57.2 C54.5 53.8, 53.8 49.8, 51.8 46.2 Z"
+              fill="#15803D"
+              stroke="#102848"
+              strokeWidth="1.9"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M47.8 52.2 L53.3 51.7"
+              stroke="#EF4444"
+              strokeWidth="2.3"
+              strokeLinecap="round"
+            />
+            {/* Tua rua len trắng ở gấu khăn */}
+            <path
+              d="M48 58 L47.5 60.2 M50.3 57.8 L50.2 60.1 M52.6 57.5 L53 59.8"
+              stroke="#FFFBEB"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+          </g>
+
+          {/* Tay áo len bo cổ tay & đầu cánh vàng ấm thò ra vẫy */}
+          <g className={wingClass}>
+            <path
+              d="M38.5 41.2 C47.5 40.2, 54.5 45.6, 50.8 52.2 C47 56.8, 38.2 55, 37 49.2 C36.1 44.5, 37 42, 38.5 41.2 Z"
+              fill="#B91C1C"
+              stroke="#102848"
+              strokeWidth="2.1"
+            />
+            {/* Phần chóp cánh lông kem thò ra khỏi ống tay áo len */}
+            <path
+              d="M45.5 44.2 C51.2 45.2, 53.4 49.2, 50.6 52.4 C47.8 55.4, 43.2 54.6, 41.8 51.5 Z"
+              fill="#FEF3C7"
+              stroke="#102848"
+              strokeWidth="1.9"
+            />
+            <path
+              d="M41.8 51.2 Q44.2 47.2 46.2 44.2"
+              fill="none"
+              stroke="#FFFDF7"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+          </g>
 
           {/* Mỏ gà cam */}
           <path
@@ -247,6 +357,78 @@ function ChickenSvg({
             opacity="0.85"
           />
         </g>
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * Avatar chú Gà mặc áo len đỏ & đội mũ Noel thu nhỏ dùng cho khung chat & trang Trợ lý AI
+ */
+export function CozyWinterChickenAvatar({
+  sizeClass = "w-8 h-8",
+}: {
+  sizeClass?: string;
+}) {
+  return (
+    <div
+      className={`${sizeClass} rounded-full bg-gradient-to-br from-[#FFF8EC] via-[#E6F7F8] to-[#D9F2F7] border border-white/80 shadow-2xs flex items-center justify-center shrink-0 overflow-hidden`}
+    >
+      <svg viewBox="10 6 60 60" className="w-full h-full">
+        {/* Mào đỏ nhỏ */}
+        <path
+          d="M25 22 C23 14, 30 12, 32 18 C33 13, 38 14, 37 20 Z"
+          fill="#EF4444"
+          stroke="#102848"
+          strokeWidth="2"
+        />
+        {/* Đầu & thân gà */}
+        <path
+          d="M21 37 C21 23, 32 18, 42 20 C52 22, 60 32, 59 45 C58 56, 49 62, 38 62 C27 62, 20 53, 21 37 Z"
+          fill="#FFFDF6"
+          stroke="#102848"
+          strokeWidth="2.4"
+        />
+        {/* Mũ len Noel */}
+        <path
+          d="M30 20 C33 8.5, 46 6.5, 55 15 C57 17, 56 20, 53.5 21 L49.5 22.5 Z"
+          fill="#DC2626"
+          stroke="#102848"
+          strokeWidth="2"
+        />
+        <path
+          d="M28.5 21 C34 17.8, 44.5 18.8, 51.5 23.2 C50.5 25.8, 48 26.2, 45.2 25 C40 23, 33.5 23, 29.2 24.4 Z"
+          fill="#FFFFFF"
+          stroke="#102848"
+          strokeWidth="1.9"
+        />
+        <circle cx="56" cy="18.2" r="3.8" fill="#FFFFFF" stroke="#102848" strokeWidth="1.9" />
+        {/* Áo len đỏ Noel */}
+        <path
+          d="M20.8 43.8 Q39.5 48.2 58.9 43.8 C58.2 55.6, 49.2 62, 38 62 C27 62, 20.3 53.5, 20.8 43.8 Z"
+          fill="#DC2626"
+          stroke="#102848"
+          strokeWidth="2.2"
+        />
+        <path
+          d="M24 52 L28 49.5 L32 52 L36 49.5 L40 52 L44 49.5 L48 52 L52 49.5 L55 52"
+          fill="none"
+          stroke="#FFFBEB"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+        {/* Khăn quàng xanh thông */}
+        <path
+          d="M21.2 42.8 C29 47.4, 47.5 47.4, 57.6 42.6 C58.2 45.2, 57.2 47.2, 55.2 47.8 C45.5 51.2, 29.5 50.8, 21.4 46.8 Z"
+          fill="#15803D"
+          stroke="#102848"
+          strokeWidth="2"
+        />
+        {/* Mỏ & mắt */}
+        <path d="M22 35 L13 38 L22 42 Z" fill="#F59E0B" stroke="#102848" strokeWidth="2" />
+        <circle cx="29" cy="33" r="3.4" fill="#102848" />
+        <circle cx="28" cy="31.8" r="1.2" fill="#FFFFFF" />
+        <ellipse cx="33.5" cy="38.5" rx="3.2" ry="2" fill="#FDA4AF" opacity="0.88" />
       </svg>
     </div>
   );
@@ -643,9 +825,9 @@ export function ChickenBotMascot() {
           style={{ left: `${burst.x}px`, top: `${burst.y}px` }}
           className="fixed z-40 pointer-events-none"
         >
-          {/* 2 đám mây bụi phồng sang trái & phải */}
-          <span className="dust-puff-left absolute -left-4 -top-2 w-6 h-4 rounded-full bg-[#D8C3A5]/80 blur-[1px]" />
-          <span className="dust-puff-right absolute -right-4 -top-2 w-6 h-4 rounded-full bg-[#D8C3A5]/80 blur-[1px]" />
+          {/* 2 đám mây tuyết trắng xốp phồng sang trái & phải khi chạm thảm tuyết */}
+          <span className="dust-puff-left absolute -left-4 -top-2 w-6 h-4 rounded-full bg-white/95 ring-1 ring-sky-200/75 blur-[0.5px]" />
+          <span className="dust-puff-right absolute -right-4 -top-2 w-6 h-4 rounded-full bg-white/95 ring-1 ring-sky-200/75 blur-[0.5px]" />
 
           {/* Các hạt đất, sỏi nhỏ, mẩu cỏ bay parabol 2 bên */}
           {burst.particles.map((p) => (
@@ -696,12 +878,12 @@ export function ChickenBotMascot() {
           isDragging ? "cursor-grabbing scale-110" : "cursor-grab"
         }`}
       >
-        {/* Bong bóng chữ: ưu tiên câu dỗi khi vừa bị rớt, hoặc câu chào khi trỏ chuột vào */}
+        {/* Bong bóng chữ: ưu tiên câu dỗi khi vừa bị rớt xuống tuyết, hoặc câu chào ấm áp mùa Noel */}
         {!isDragging && !isFalling && !isOpen && isComplaining ? (
           <div
-            className={`absolute -top-11 ${tooltipAlignClass} whitespace-nowrap px-3 py-1.5 rounded-2xl bg-[#FFF8DB] border border-amber-400 text-[#102848] text-xs font-extrabold shadow-lg pointer-events-none animate-fade-in`}
+            className={`absolute -top-12 ${tooltipAlignClass} whitespace-nowrap px-3 py-1.5 rounded-2xl bg-[#FFF8DB] border border-amber-400 text-[#102848] text-xs font-extrabold shadow-lg pointer-events-none animate-fade-in`}
           >
-            Mắc gì thả tuiii??????
+            Á lạnh tuiii!! Tuyết dính áo len mới rùi ❄️
             <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-[#FFF8DB] border-r border-b border-amber-400 rotate-45" />
           </div>
         ) : (
@@ -710,9 +892,9 @@ export function ChickenBotMascot() {
           !isFalling &&
           !isOpen && (
             <div
-              className={`absolute -top-11 ${tooltipAlignClass} whitespace-nowrap px-3 py-1.5 rounded-2xl bg-white border border-[#4DC0C4] text-[#102848] text-xs font-extrabold shadow-lg pointer-events-none animate-fade-in`}
+              className={`absolute -top-12 ${tooltipAlignClass} whitespace-nowrap px-3 py-1.5 rounded-2xl bg-white border border-[#4DC0C4] text-[#102848] text-xs font-extrabold shadow-lg pointer-events-none animate-fade-in`}
             >
-              Bảo gì hỏ? Nói liên tục ik
+              Mặc áo ấm rùi nè! Bảo gì hỏ, nói ik 🧣🎄
               <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-white border-r border-b border-[#4DC0C4] rotate-45" />
             </div>
           )
@@ -739,20 +921,18 @@ export function ChickenBotMascot() {
           }}
           className="fixed z-50 bg-white rounded-3xl border border-[#CBE5E7] shadow-2xl overflow-hidden flex flex-col"
         >
-          {/* Header Chatbox */}
-          <div className="px-4 py-3 bg-gradient-to-r from-[#102848] via-[#17465D] to-[#277D8A] text-white flex items-center justify-between gap-2 shrink-0">
+          {/* Header Chatbox phủ lớp tuyết đọng mùa Noel */}
+          <div className="relative px-4 pt-3.5 pb-3 bg-gradient-to-r from-[#102848] via-[#18485E] to-[#991B1B] text-white flex items-center justify-between gap-2 shrink-0">
+            <NoelSnowCap variant="darkGlass" icicles />
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-white/15 border border-white/25 flex items-center justify-center shrink-0 overflow-hidden">
-                <span className="text-lg leading-none" aria-hidden="true">
-                  🐔
-                </span>
-              </div>
+              <CozyWinterChickenAvatar sizeClass="w-9 h-9" />
               <div className="min-w-0">
-                <div className="text-xs font-extrabold truncate">
-                  {assistantName}
+                <div className="text-xs font-extrabold truncate flex items-center gap-1.5">
+                  <span className="truncate">{assistantName}</span>
+                  <Snowflake className="w-3 h-3 text-[#BAE6FD] shrink-0 animate-spin [animation-duration:12s]" />
                 </div>
-                <div className="text-[10px] text-[#B7F0F2] truncate">
-                  Hỗ trợ hướng dẫn hệ thống & trò chuyện
+                <div className="text-[10px] text-[#E0F7FA] truncate">
+                  Áo len ấm Noel • Hướng dẫn & trò chuyện
                 </div>
               </div>
             </div>
@@ -808,14 +988,16 @@ export function ChickenBotMascot() {
               </div>
             ) : messages.length === 0 ? (
               <div className="py-3 text-center space-y-3">
-                <div className="text-3xl">🐔</div>
+                <div className="flex justify-center">
+                  <CozyWinterChickenAvatar sizeClass="w-14 h-14" />
+                </div>
                 <div>
                   <p className="text-xs font-extrabold text-[#102848]">
-                    Bảo gì hỏ? Nói liên tục ik!
+                    Giáng Sinh ấm áp! Bảo gì hỏ, nói liên tục ik 🧣🎄
                   </p>
                   <p className="text-[11px] text-[#102848]/65 mt-1 leading-relaxed">
-                    Mình hướng dẫn chi tiết mọi tính năng trên An Viet Media và
-                    tâm sự cùng bạn mỗi ngày.
+                    Gà đã mặc áo len ấm sẵn sàng hướng dẫn mọi tính năng trên
+                    An Viet Media và tâm sự mùa đông cùng bạn.
                   </p>
                 </div>
                 <div className="space-y-1.5 text-left">
@@ -843,9 +1025,7 @@ export function ChickenBotMascot() {
                       }`}
                     >
                       {!isUser && (
-                        <span className="w-6 h-6 rounded-full bg-[#E6F7F8] border border-[#CBE5E7] flex items-center justify-center text-xs shrink-0">
-                          🐔
-                        </span>
+                        <CozyWinterChickenAvatar sizeClass="w-6 h-6" />
                       )}
                       <div
                         className={`max-w-[82%] flex flex-col ${
@@ -871,9 +1051,7 @@ export function ChickenBotMascot() {
 
                 {sending && (
                   <div className="flex items-end gap-2">
-                    <span className="w-6 h-6 rounded-full bg-[#E6F7F8] border border-[#CBE5E7] flex items-center justify-center text-xs shrink-0">
-                      🐔
-                    </span>
+                    <CozyWinterChickenAvatar sizeClass="w-6 h-6" />
                     <div className="px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-white border border-[#DFF0F1] flex items-center gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#4DC0C4] animate-bounce [animation-delay:-0.2s]" />
                       <span className="w-1.5 h-1.5 rounded-full bg-[#4DC0C4] animate-bounce [animation-delay:-0.1s]" />
