@@ -417,6 +417,18 @@ export async function startRoomMatch(
       timeLimitSec: 60,
       difficulty,
     };
+  } else if (gameType === "flash_vocab") {
+    stateObj = {
+      seed,
+      totalQuestions: 15,
+      timeLimitSec: 120,
+    };
+  } else if (gameType === "word_match") {
+    stateObj = {
+      seed,
+      totalBoards: 3,
+      timeLimitSec: 110,
+    };
   }
 
   // Reset all room players
@@ -539,11 +551,19 @@ function rankRoomPlayers(
       if (hpDiff !== 0) return hpDiff;
       return Number(b.score || 0) - Number(a.score || 0);
     });
-  } else if (gameType === "cipher_race") {
+  } else if (
+    gameType === "cipher_race" ||
+    gameType === "flash_vocab" ||
+    gameType === "word_match"
+  ) {
     copy.sort((a, b) => {
       const scoreDiff = Number(b.score || 0) - Number(a.score || 0);
       if (scoreDiff !== 0) return scoreDiff;
-      return Number(b.progress_pct || 0) - Number(a.progress_pct || 0);
+      const progDiff = Number(b.progress_pct || 0) - Number(a.progress_pct || 0);
+      if (progDiff !== 0) return progDiff;
+      const af = a.finished_at ? new Date(String(a.finished_at)).getTime() : Infinity;
+      const bf = b.finished_at ? new Date(String(b.finished_at)).getTime() : Infinity;
+      return af - bf;
     });
   } else {
     copy.sort((a, b) => {
@@ -1181,6 +1201,30 @@ export async function handleRoomAction(
       },
       room: view!,
     };
+  }
+
+  // === FLASH VOCAB / WORD MATCH ===
+  if (
+    (gameType === "flash_vocab" && type === "quiz_progress") ||
+    (gameType === "word_match" && type === "match_progress")
+  ) {
+    const score = Math.max(0, Math.round(Number(action.score || 0)));
+    const progressPct = Math.min(100, Math.max(0, Math.round(Number(action.progressPct || 0))));
+    const accuracy = Math.min(100, Math.max(0, Number(action.accuracy ?? 100)));
+    const combo = Math.max(0, Math.round(Number(action.combo || 0)));
+    const finishedAt =
+      progressPct >= 100 || Boolean(action.finished)
+        ? rpRow.finished_at
+          ? String(rpRow.finished_at)
+          : nowIso
+        : null;
+
+    await dbRun(
+      `UPDATE avh_room_players
+       SET score = ?, progress_pct = ?, accuracy = ?, combo = ?, finished_at = ?, last_heartbeat_at = ?
+       WHERE room_id = ? AND player_id = ?`,
+      [score, progressPct, accuracy, combo, finishedAt, nowIso, roomId, playerId]
+    );
   }
 
   // === NEURAL RUSH ===

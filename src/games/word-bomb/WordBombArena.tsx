@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Bomb, Flame, Heart, Send, Sparkles } from "lucide-react";
 import { soundEngine } from "../audio";
 import { isValidEnglishWord } from "../data/englishDictionary";
+import { lookupVietnameseMeaning } from "../data/bilingualVocab";
 import { getBaseFuseMs, getMinWordLength, pickSyllable } from "../data/wordBombSyllables";
 import { AvatarBadge } from "@/components/AvatarBadge";
 import type { DifficultyLevel, RoomPlayerView } from "@/types/game";
@@ -110,7 +111,7 @@ export function WordBombArena({
       setTimeout(() => setShake(false), 450);
       const nextHearts = soloHearts - 1;
       setSoloCombo(0);
-      setFeedback({ text: `BOOM! Fuse expired on "${soloSyllable}"!`, tone: "err" });
+      setFeedback({ text: `BÙM! Hết giờ ở cụm "${soloSyllable}"!`, tone: "err" });
       if (nextHearts <= 0) {
         finishedRef.current = true;
         setSoloHearts(0);
@@ -166,16 +167,20 @@ export function WordBombArena({
       setSubmitting(false);
       if (res.ok) {
         soundEngine.playAccept();
+        const vi = lookupVietnameseMeaning(word);
+        const viNote = vi ? ` (${vi.vi})` : "";
         setInput("");
         setFeedback({
-          text: res.curse ? `${word.toUpperCase()} — CURSE SENT!` : `Accepted: ${word.toUpperCase()}`,
+          text: res.curse
+            ? `${word.toUpperCase()}${viNote} — ĐÃ GỬI LỜI NGUYỀN!`
+            : `Chính xác: ${word.toUpperCase()}${viNote}`,
           tone: res.curse ? "curse" : "ok",
         });
       } else {
         soundEngine.playError();
         setShake(true);
         setTimeout(() => setShake(false), 320);
-        setFeedback({ text: res.error || "Invalid word!", tone: "err" });
+        setFeedback({ text: res.error || "Từ không hợp lệ!", tone: "err" });
       }
       return;
     }
@@ -185,28 +190,28 @@ export function WordBombArena({
       soundEngine.playError();
       setShake(true);
       setTimeout(() => setShake(false), 280);
-      setFeedback({ text: `Minimum ${minWordLen} English letters required.`, tone: "err" });
+      setFeedback({ text: `Cần tối thiểu ${minWordLen} chữ cái Tiếng Anh.`, tone: "err" });
       return;
     }
     if (!word.includes(soloSyllable.toLowerCase())) {
       soundEngine.playError();
       setShake(true);
       setTimeout(() => setShake(false), 280);
-      setFeedback({ text: `Must include "${soloSyllable}"!`, tone: "err" });
+      setFeedback({ text: `Từ phải chứa cụm "${soloSyllable}"!`, tone: "err" });
       return;
     }
     if (soloUsedWords.includes(word)) {
       soundEngine.playError();
       setShake(true);
       setTimeout(() => setShake(false), 280);
-      setFeedback({ text: `"${word.toUpperCase()}" already used!`, tone: "err" });
+      setFeedback({ text: `Từ "${word.toUpperCase()}" đã dùng rồi!`, tone: "err" });
       return;
     }
     if (!isValidEnglishWord(word)) {
       soundEngine.playError();
       setShake(true);
       setTimeout(() => setShake(false), 280);
-      setFeedback({ text: `"${word.toUpperCase()}" not found in dictionary.`, tone: "err" });
+      setFeedback({ text: `"${word.toUpperCase()}" chưa có trong từ điển.`, tone: "err" });
       return;
     }
 
@@ -242,8 +247,9 @@ export function WordBombArena({
     setSoloFuseEnd(Date.now() + fm);
     setInput("");
     lastTickSecRef.current = -1;
+    const vi = lookupVietnameseMeaning(word);
     setFeedback({
-      text: `+${pts} pts — ${word.toUpperCase()}${isLong ? " (LONG BONUS!)" : ""}${bonusNote}`,
+      text: `+${pts} đ — ${word.toUpperCase()}${vi ? ` (${vi.vi})` : ""}${isLong ? " — THƯỞNG TỪ DÀI!" : ""}${bonusNote}`,
       tone: isLong ? "curse" : "ok",
     });
   };
@@ -269,7 +275,7 @@ export function WordBombArena({
       <div className="grid grid-cols-3 gap-3">
         <div className="avh-card rounded-2xl p-3.5 text-center">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Hearts
+            Số Tim
           </div>
           <div className="mt-1 flex items-center justify-center gap-1">
             {Array.from({ length: Math.max(3, selfMultiHearts) }).map((_, i) => (
@@ -286,7 +292,7 @@ export function WordBombArena({
         </div>
         <div className="avh-card rounded-2xl p-3.5 text-center">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Round
+            Vòng
           </div>
           <div className="font-display mt-0.5 text-2xl font-bold text-amber-300">
             #{isMultiplayer ? Number(serverState.round || 1) : soloRound}
@@ -294,7 +300,7 @@ export function WordBombArena({
         </div>
         <div className="avh-card rounded-2xl p-3.5 text-center">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Score
+            Điểm số
           </div>
           <div className="font-display mt-0.5 text-2xl font-bold text-cyan-300">
             {isMultiplayer
@@ -382,7 +388,7 @@ export function WordBombArena({
           </svg>
           <div className="relative flex flex-col items-center text-center">
             <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              Contains
+              Phải chứa
             </span>
             <span className="font-display text-4xl font-extrabold tracking-widest text-white drop-shadow-[0_0_16px_rgba(251,113,133,0.55)]">
               {activeSyllable.toUpperCase()}
@@ -395,10 +401,10 @@ export function WordBombArena({
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-400">
           <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">
-            Min {minWordLen} letters
+            Tối thiểu {minWordLen} chữ cái
           </span>
           <span className="flex items-center gap-1 rounded-full border border-amber-400/25 bg-amber-500/10 px-3 py-1 text-amber-300">
-            <Flame className="h-3 w-3" /> 9+ letters = Curse / Bonus!
+            <Flame className="h-3 w-3" /> Từ ≥ 9 chữ = Gây nguyền / Thưởng lớn!
           </span>
         </div>
 
@@ -415,8 +421,8 @@ export function WordBombArena({
             disabled={isMultiplayer && !isMultiTurn}
             placeholder={
               isMultiplayer && !isMultiTurn
-                ? "Waiting for opponent's turn..."
-                : `Type English word with "${activeSyllable}"...`
+                ? "Đang chờ tới lượt bạn..."
+                : `Gõ từ Tiếng Anh chứa "${activeSyllable}"...`
             }
             autoComplete="off"
             spellCheck={false}
@@ -451,9 +457,9 @@ export function WordBombArena({
       <div className="avh-card rounded-2xl p-4">
         <div className="mb-2.5 flex items-center justify-between text-xs">
           <span className="font-semibold uppercase tracking-wider text-slate-400">
-            Alphabet Mastery ({selfMultiLetters.size}/26)
+            Bảng Chữ Cái ({selfMultiLetters.size}/26)
           </span>
-          <span className="text-emerald-300">Complete A–Z for +1 Heart!</span>
+          <span className="text-emerald-300">Đủ A–Z được hồi +1 Tim!</span>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {ALPHABET.map((ch) => {

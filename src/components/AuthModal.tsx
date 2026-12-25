@@ -43,7 +43,7 @@ export function AuthModal({
     e.preventDefault();
     setError(null);
     if (displayName.trim().length < 2) {
-      setError("Enter at least 2 characters.");
+      setError("Tên nhân vật cần tối thiểu 2 ký tự.");
       return;
     }
     setBusy(true);
@@ -55,7 +55,7 @@ export function AuthModal({
     const data = (await res.json()) as { player?: typeof player; error?: string };
     setBusy(false);
     if (!res.ok || !data.player) {
-      setError(data.error || "Failed to start.");
+      setError(data.error || "Không thể tạo nhân vật.");
       return;
     }
     setPlayer(data.player);
@@ -75,7 +75,7 @@ export function AuthModal({
     const data = (await res.json()) as { player?: typeof player; error?: string };
     setBusy(false);
     if (!res.ok || !data.player) {
-      setError(data.error || "Invalid login.");
+      setError(data.error || "Sai tài khoản hoặc mật khẩu.");
       return;
     }
     setPlayer(data.player);
@@ -102,7 +102,7 @@ export function AuthModal({
     const data = (await res.json()) as { player?: typeof player; error?: string };
     setBusy(false);
     if (!res.ok || !data.player) {
-      setError(data.error || "Registration failed.");
+      setError(data.error || "Đăng ký thất bại.");
       return;
     }
     setPlayer(data.player);
@@ -128,11 +128,10 @@ export function AuthModal({
             AVH-<span className="text-cyan-400">GAME</span>
           </div>
           <p className="text-xs text-slate-400">
-            Jump in instantly as a Guest, or lock in your progress with an account.
+            Vào chơi ngay với tư cách Khách, hoặc đăng ký để lưu tiến trình và leo Bảng Xếp Hạng!
           </p>
         </div>
 
-        {/* Mode Tabs */}
         <div className="mb-5 grid grid-cols-3 gap-1.5 rounded-2xl border border-white/10 bg-slate-950/70 p-1">
           <button
             type="button"
@@ -141,7 +140,7 @@ export function AuthModal({
               tab === "guest" ? "bg-cyan-500 text-slate-950" : "text-slate-400 hover:text-white"
             }`}
           >
-            Quick Play
+            Chơi Ngay
           </button>
           <button
             type="button"
@@ -150,7 +149,7 @@ export function AuthModal({
               tab === "claim" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"
             }`}
           >
-            {player?.isGuest ? "Save Progress" : "Sign Up"}
+            {player?.isGuest ? "Lưu Tiến Trình" : "Đăng Ký"}
           </button>
           <button
             type="button"
@@ -159,7 +158,7 @@ export function AuthModal({
               tab === "login" ? "bg-violet-400 text-slate-950" : "text-slate-400 hover:text-white"
             }`}
           >
-            Sign In
+            Đăng Nhập
           </button>
         </div>
 
@@ -169,14 +168,14 @@ export function AuthModal({
               <AvatarBadge avatarId={avatarId} accentColor={accentColor} size="lg" />
               <div className="flex-1">
                 <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Character Name
+                  Tên nhân vật
                 </label>
                 <input
                   type="text"
                   maxLength={20}
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="e.g. NeonStriker"
+                  placeholder="Ví dụ: SócSiêuTốc"
                   autoFocus
                   className="mt-1 w-full rounded-xl border border-white/15 bg-slate-900 px-3 py-2 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
                 />
@@ -185,7 +184,7 @@ export function AuthModal({
 
             <div>
               <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Choose Avatar
+                Chọn Avatar
               </div>
               <div className="grid grid-cols-8 gap-1.5">
                 {STARTER_AVATARS.map((av) => (
@@ -198,7 +197,7 @@ export function AuthModal({
                     }}
                     className={`flex h-9 w-9 items-center justify-center rounded-xl border text-lg transition ${
                       avatarId === av.id
-                        ? "border-cyan-400 bg-cyan-500/25 scale-105"
+                        ? "scale-105 border-cyan-400 bg-cyan-500/25"
                         : "border-white/5 bg-slate-900/80 hover:border-white/25"
                     }`}
                   >
@@ -210,7 +209,7 @@ export function AuthModal({
 
             <div>
               <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Card Accent
+                Màu thẻ nhân vật
               </div>
               <div className="flex gap-2">
                 {ACCENT_COLORS.map((hex) => (
@@ -219,7 +218,7 @@ export function AuthModal({
                     type="button"
                     onClick={() => setAccentColor(hex)}
                     className={`h-6 w-6 rounded-full border-2 transition ${
-                      accentColor === hex ? "border-white scale-110" : "border-transparent"
+                      accentColor === hex ? "scale-110 border-white" : "border-transparent"
                     }`}
                     style={{ backgroundColor: hex }}
                   />
@@ -235,7 +234,7 @@ export function AuthModal({
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 py-3 font-display text-sm font-bold uppercase tracking-wider text-slate-950 transition hover:brightness-110 disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
-              {busy ? "Creating..." : "Play Now (Guest)"}
+              {busy ? "Đang tạo..." : "Vào Chơi Ngay (Khách)"}
             </button>
           </form>
         )}
@@ -246,44 +245,44 @@ export function AuthModal({
               <div className="flex items-center gap-2 rounded-2xl border border-amber-400/35 bg-amber-500/10 p-3 text-xs text-amber-200">
                 <ShieldCheck className="h-5 w-5 shrink-0 text-amber-300" />
                 <span>
-                  Keeping <strong>Lv.{player.level}</strong>, <strong>{player.coins} Coins</strong> &amp; all unlocked items!
+                  Giữ nguyên <strong>Cấp {player.level}</strong>, <strong>{player.coins} Xu</strong> &amp; toàn bộ vật phẩm đã cày!
                 </span>
               </div>
             )}
             <div>
               <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Username
+                Tên đăng nhập (không dấu)
               </label>
               <input
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="letters, numbers, _"
+                placeholder="chữ cái, số, dấu _"
                 className="mt-1 w-full rounded-xl border border-white/15 bg-slate-900 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
             <div>
               <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Password
+                Mật khẩu
               </label>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="6+ characters"
+                placeholder="Tối thiểu 6 ký tự"
                 className="mt-1 w-full rounded-xl border border-white/15 bg-slate-900 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
             <div>
               <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Display Name
+                Tên hiển thị trong game
               </label>
               <input
                 type="text"
                 maxLength={20}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Shown in arenas"
+                placeholder="Tên hiện trên bảng xếp hạng"
                 className="mt-1 w-full rounded-xl border border-white/15 bg-slate-900 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
@@ -293,7 +292,7 @@ export function AuthModal({
               disabled={busy}
               className="w-full rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 py-3 font-display text-sm font-bold uppercase tracking-wider text-slate-950 transition hover:brightness-110 disabled:opacity-50"
             >
-              {busy ? "Saving..." : isClaiming ? "Save & Claim Ranked Account" : "Create Account (+350 Coins)"}
+              {busy ? "Đang lưu..." : isClaiming ? "Lưu Tài Khoản & Lên Bảng Xếp Hạng" : "Tạo Tài Khoản (+350 Xu)"}
             </button>
           </form>
         )}
@@ -302,7 +301,7 @@ export function AuthModal({
           <form onSubmit={handleLoginSubmit} className="space-y-3.5">
             <div>
               <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Username
+                Tên đăng nhập
               </label>
               <input
                 type="text"
@@ -313,7 +312,7 @@ export function AuthModal({
             </div>
             <div>
               <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Password
+                Mật khẩu
               </label>
               <input
                 type="password"
@@ -329,7 +328,7 @@ export function AuthModal({
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-400 to-cyan-400 py-3 font-display text-sm font-bold uppercase tracking-wider text-slate-950 transition hover:brightness-110 disabled:opacity-50"
             >
               <User className="h-4 w-4" />
-              {busy ? "Signing In..." : "Sign In"}
+              {busy ? "Đang đăng nhập..." : "Đăng Nhập"}
             </button>
           </form>
         )}

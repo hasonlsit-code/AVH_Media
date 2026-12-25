@@ -59,11 +59,11 @@ function buildChallenge(seed: number, wave: number, difficulty: DifficultyLevel)
       kind: "stroop",
       prompt: reverse
         ? askColor
-          ? "REVERSE! TAP WORD TEXT"
-          : "REVERSE! TAP INK COLOR"
+          ? "ĐẢO NGƯỢC! BẤM TÊN CHỮ VIẾT (BỎ QUA MÀU)"
+          : "ĐẢO NGƯỢC! BẤM MÀU MỰC CỦA CHỮ"
         : askColor
-        ? "TAP INK COLOR"
-        : "TAP WORD TEXT",
+        ? "BẤM ĐÚNG MÀU MỰC CỦA CHỮ"
+        : "BẤM ĐÚNG NGHĨA TÊN CHỮ",
       word: COLORS[wordIdx].name,
       inkHex: COLORS[inkIdx].hex,
       options: COLORS.map((c) => ({ label: c.name, value: c.name, hex: c.hex })),
@@ -85,7 +85,7 @@ function buildChallenge(seed: number, wave: number, difficulty: DifficultyLevel)
     const rightExpr = difficulty >= 3 ? `${c} × ${d} + ${valB - c * d}` : `${valB}`;
     return {
       kind: "math",
-      prompt: "PICK THE LARGER VALUE",
+      prompt: "CHỌN PHÉP TÍNH CÓ GIÁ TRỊ LỚN HƠN",
       leftLabel: swap ? rightExpr : `${a} × ${b}`,
       rightLabel: swap ? `${a} × ${b}` : rightExpr,
       answer: swap ? (valB > valA ? "L" : "R") : valA > valB ? "L" : "R",
@@ -98,7 +98,7 @@ function buildChallenge(seed: number, wave: number, difficulty: DifficultyLevel)
     const dir = dirs[Math.floor(rng() * dirs.length)];
     return {
       kind: "reflex",
-      prompt: "HIT ARROW / WASD",
+      prompt: "NHẤN PHÍM MŨI TÊN / W A S D",
       direction: dir,
     };
   }
@@ -115,7 +115,7 @@ function buildChallenge(seed: number, wave: number, difficulty: DifficultyLevel)
   }
   return {
     kind: "memory",
-    prompt: "MEMORIZE & TAP GLOWING TILES",
+    prompt: "GHI NHỚ & BẤM LẠI CÁC Ô PHÁT SÁNG",
     gridSize,
     targets,
   };
@@ -245,7 +245,7 @@ export function NeuralRushArena({
         soundEngine.playError();
         nextCombo = 0;
         nextHp = Math.max(0, nextHp - 22);
-        setFlashMsg({ text: "MISS! -22 HP", ok: false });
+        setFlashMsg({ text: "TRƯỢT! -22 HP", ok: false });
       }
 
       setAttempts(nextAttempts);
@@ -342,7 +342,7 @@ export function NeuralRushArena({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="avh-card rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>WAVE</span>
+            <span>ĐỢT (WAVE)</span>
             <Brain className="h-3.5 w-3.5 text-violet-400" />
           </div>
           <div className="font-display mt-1 text-2xl font-bold text-violet-300">#{wave}</div>
@@ -356,7 +356,7 @@ export function NeuralRushArena({
         </div>
         <div className="avh-card rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>SCORE / COMBO</span>
+            <span>ĐIỂM / CHUỖI</span>
             <Flame className="h-3.5 w-3.5 text-amber-400" />
           </div>
           <div className="font-display mt-1 text-2xl font-bold text-cyan-300">
@@ -365,7 +365,7 @@ export function NeuralRushArena({
         </div>
         <div className="avh-card rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>{isMultiplayer ? "TIME LEFT" : "AVG REACT"}</span>
+            <span>{isMultiplayer ? "THỜI GIAN" : "PHẢN XẠ TB"}</span>
             {isMultiplayer ? <Timer className="h-3.5 w-3.5 text-emerald-400" /> : <Zap className="h-3.5 w-3.5 text-emerald-400" />}
           </div>
           <div className="font-display mt-1 text-2xl font-bold text-emerald-300">
@@ -512,7 +512,7 @@ export function NeuralRushArena({
         {challenge.kind === "memory" && (
           <div className="mt-6 flex flex-col items-center">
             <div className="mb-3 text-xs font-semibold text-amber-300">
-              {showingMemory ? "Memorize pattern..." : `Tap ${challenge.targets.length - pickedTiles.length} remaining tiles`}
+              {showingMemory ? "Ghi nhớ vị trí các ô sáng..." : `Chọn ${challenge.targets.length - pickedTiles.length} ô còn lại`}
             </div>
             <div
               className="grid gap-2"

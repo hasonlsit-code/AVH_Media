@@ -74,6 +74,17 @@ export async function POST(req: Request) {
         ...clientSetup,
         startingHp: 100 + player.pveBonuses.extraHp,
       };
+    } else if (gameType === "flash_vocab") {
+      clientSetup = {
+        ...clientSetup,
+        totalQuestions: 15,
+        startingHearts: 3 + (player.pveBonuses.extraHp >= 45 ? 1 : 0),
+      };
+    } else if (gameType === "word_match") {
+      clientSetup = {
+        ...clientSetup,
+        totalBoards: 3,
+      };
     }
 
     await dbRun(

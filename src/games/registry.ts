@@ -23,6 +23,8 @@ export interface GameRegistryEntry {
   name: string;
   tagline: string;
   description: string;
+  howToPlay: string;
+  easyRecommended?: boolean;
   accent: string;
   glowClass: string;
   badgeClass: string;
@@ -33,30 +35,107 @@ export interface GameRegistryEntry {
 }
 
 export const DIFFICULTY_SPECS: DifficultySpec[] = [
-  { level: 1, name: "Novice", multiplier: 1.0, summary: "Clean warmup pace", color: "#34d399" },
-  { level: 2, name: "Striker", multiplier: 1.3, summary: "Balanced challenge", color: "#22d3ee" },
-  { level: 3, name: "Master", multiplier: 1.7, summary: "Fast & precise", color: "#a78bfa" },
-  { level: 4, name: "Nightmare", multiplier: 2.2, summary: "Hard constraints", color: "#fbbf24" },
-  { level: 5, name: "Mythic", multiplier: 3.0, summary: "Peak esports speed", color: "#fb7185" },
+  { level: 1, name: "Tập Sự", multiplier: 1.0, summary: "Dễ nhất, làm quen nhanh", color: "#34d399" },
+  { level: 2, name: "Chiến Binh", multiplier: 1.3, summary: "Vừa sức, cân bằng", color: "#22d3ee" },
+  { level: 3, name: "Cao Thủ", multiplier: 1.7, summary: "Nhanh & nhiều bẫy hơn", color: "#a78bfa" },
+  { level: 4, name: "Ác Mộng", multiplier: 2.2, summary: "Thử thách khó, thưởng cao", color: "#fbbf24" },
+  { level: 5, name: "Huyền Thoại", multiplier: 3.0, summary: "Đỉnh cao tốc độ & từ khó", color: "#fb7185" },
 ];
 
 export const GAME_REGISTRY: Record<GameType, GameRegistryEntry> = {
+  flash_vocab: {
+    id: "flash_vocab",
+    name: "FLASH VOCAB",
+    tagline: "Trắc Nghiệm Từ Vựng Anh – Việt",
+    description:
+      "Siêu dễ chơi! Hiện từ Tiếng Anh kèm phát âm 🔊, bạn chỉ cần chọn 1 trong 4 nghĩa Tiếng Việt đúng nhất. Giải thích ví dụ song ngữ ngay sau mỗi câu.",
+    howToPlay:
+      "Bấm chọn đáp án Tiếng Việt đúng (hoặc nhấn phím 1 / 2 / 3 / 4). Trả lời đúng liên tiếp để nhân điểm Combo và xem câu ví dụ minh họa!",
+    easyRecommended: true,
+    accent: "#34d399",
+    glowClass: "avh-glow-emerald",
+    badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-400/35",
+    gradientClass: "from-emerald-500/20 via-teal-500/5 to-transparent",
+    skillFocus: "Siêu Dễ • Bấm Chọn • Có Phát Âm",
+    modes: [
+      {
+        id: "sprint",
+        label: "15 Câu Nhanh",
+        description: "Trả lời 15 từ Tiếng Anh nhanh & chính xác nhất.",
+        minPlayers: 1,
+        maxPlayers: 8,
+        supportsSolo: true,
+        supportsMultiplayer: true,
+      },
+      {
+        id: "survival",
+        label: "Sinh Tồn 3 Tim",
+        description: "Chơi đến khi hết 3 Tim, giữ chuỗi đúng càng dài càng tốt.",
+        minPlayers: 1,
+        maxPlayers: 1,
+        supportsSolo: true,
+        supportsMultiplayer: false,
+      },
+    ],
+    difficultyNotes: {
+      1: "Từ vựng giao tiếp hằng ngày cực dễ",
+      2: "Từ công việc & đời sống phổ biến",
+      3: "Cụm động từ & thành ngữ thông dụng",
+      4: "Từ vựng IELTS & công nghệ hiện đại",
+      5: "Từ học thuật nâng cao + câu đảo chiều Việt→Anh",
+    },
+  },
+  word_match: {
+    id: "word_match",
+    name: "WORD MATCH",
+    tagline: "Ghép Đôi Thẻ Anh – Việt",
+    description:
+      "Cực kỳ thư giãn & gây nghiện! Ghép các thẻ Tiếng Anh bên trái với nghĩa Tiếng Việt tương ứng bên phải qua 3 bảng tốc độ.",
+    howToPlay:
+      "Bấm chọn 1 thẻ Tiếng Anh bên trái (có đọc phát âm 🔊), rồi bấm thẻ nghĩa Tiếng Việt khớp bên phải. Ghép đúng liên tiếp để kích hoạt Combo!",
+    easyRecommended: true,
+    accent: "#38bdf8",
+    glowClass: "avh-glow-cyan",
+    badgeClass: "bg-sky-500/15 text-sky-300 border-sky-400/35",
+    gradientClass: "from-sky-500/20 via-cyan-500/5 to-transparent",
+    skillFocus: "Siêu Dễ • Nhớ Nhanh • Song Ngữ",
+    modes: [
+      {
+        id: "race",
+        label: "Đua Ghép 3 Bảng",
+        description: "Hoàn thành 3 bảng ghép đôi nhanh và ít sai nhất.",
+        minPlayers: 1,
+        maxPlayers: 8,
+        supportsSolo: true,
+        supportsMultiplayer: true,
+      },
+    ],
+    difficultyNotes: {
+      1: "4 cặp / bảng • từ cơ bản dễ nhớ",
+      2: "5 cặp / bảng • giao tiếp & công việc",
+      3: "6 cặp / bảng • thành ngữ & cụm động từ",
+      4: "7 cặp / bảng • từ vựng IELTS & tech",
+      5: "8 cặp / bảng • từ học thuật cao cấp",
+    },
+  },
   typeforge: {
     id: "typeforge",
     name: "TYPEFORGE",
-    tagline: "Speed Typing & Boss Raid",
+    tagline: "Đua Gõ Chữ Tiếng Anh & Đánh Boss",
     description:
-      "Race rivals on identical English prompts, launch Word Bombs on high combos, or team up to defeat Raid Bosses for massive XP.",
+      "Đua gõ cùng một đoạn văn Tiếng Anh với bạn bè, tích Combo bắn Bom Chữ sang đối thủ, hoặc hợp sức đánh Boss nhận lượng lớn XP & Xu.",
+    howToPlay:
+      "Nhấp vào khung chữ và gõ đúng từng ký tự Tiếng Anh hiển thị trên màn hình. Ở chế độ Boss, gõ càng nhanh và chuẩn thì sát thương chí mạng càng cao!",
     accent: "#22d3ee",
     glowClass: "avh-glow-cyan",
     badgeClass: "bg-cyan-500/15 text-cyan-300 border-cyan-400/35",
     gradientClass: "from-cyan-500/20 via-sky-500/5 to-transparent",
-    skillFocus: "Typing Speed • Accuracy • Code",
+    skillFocus: "Tốc Độ Gõ • Chính Xác • Code",
     modes: [
       {
         id: "race",
-        label: "Sprint Race",
-        description: "Fastest clean finisher wins the track.",
+        label: "Đua Tốc Độ",
+        description: "Ai hoàn thành đoạn văn sạch và nhanh nhất sẽ thắng.",
         minPlayers: 1,
         maxPlayers: 8,
         supportsSolo: true,
@@ -64,8 +143,8 @@ export const GAME_REGISTRY: Record<GameType, GameRegistryEntry> = {
       },
       {
         id: "battle",
-        label: "Survival Battle",
-        description: "Build combos to fire Word Bombs at rivals.",
+        label: "Sinh Tồn Đối Kháng",
+        description: "Đạt Combo 15x để ném Bom Chữ sang màn hình đối thủ.",
         minPlayers: 2,
         maxPlayers: 8,
         supportsSolo: false,
@@ -73,8 +152,8 @@ export const GAME_REGISTRY: Record<GameType, GameRegistryEntry> = {
       },
       {
         id: "boss",
-        label: "Boss Raid",
-        description: "Deal Crit damage with combos to slay waves of bosses.",
+        label: "Đánh Boss Raid",
+        description: "Gây sát thương chí mạng hạ Boss theo từng đợt.",
         minPlayers: 1,
         maxPlayers: 4,
         supportsSolo: true,
@@ -82,29 +161,31 @@ export const GAME_REGISTRY: Record<GameType, GameRegistryEntry> = {
       },
     ],
     difficultyNotes: {
-      1: "Common short English words",
-      2: "Everyday phrases & crisp idioms",
-      3: "Full sentences with punctuation",
-      4: "Technical prose, numbers & symbols",
-      5: "Code snippets & rapid pressure",
+      1: "Từ Tiếng Anh ngắn, phổ biến",
+      2: "Cụm từ & thành ngữ giao tiếp",
+      3: "Câu văn hoàn chỉnh có dấu câu",
+      4: "Câu kỹ thuật, số & ký tự đặc biệt",
+      5: "Đoạn mã lập trình (Code) tốc độ cao",
     },
   },
   word_bomb: {
     id: "word_bomb",
     name: "WORD BOMB",
-    tagline: "English Syllable Survival",
+    tagline: "Nối Từ Tiếng Anh Chạy Bom",
     description:
-      "Type a valid English word containing the glowing syllable before the fuse blows. Long words send curses to shrink rival timers.",
+      "Gõ 1 từ Tiếng Anh hợp lệ chứa cụm chữ đang phát sáng trước khi bom nổ. Từ dài ≥ 9 chữ sẽ nguyền rủa rút ngắn thời gian đối thủ!",
+    howToPlay:
+      "Nhìn cụm chữ ở giữa quả bom (ví dụ: IN, STR, ING), gõ 1 từ Tiếng Anh chứa cụm đó rồi nhấn Enter. Thu thập đủ bảng A–Z để hồi +1 Tim!",
     accent: "#fb7185",
     glowClass: "avh-glow-rose",
     badgeClass: "bg-rose-500/15 text-rose-300 border-rose-400/35",
     gradientClass: "from-rose-500/20 via-orange-500/5 to-transparent",
-    skillFocus: "Vocabulary • Clutch Pressure",
+    skillFocus: "Vốn Từ Vựng • Phản Xạ Căng Thẳng",
     modes: [
       {
         id: "elimination",
-        label: "Bomb Elimination",
-        description: "Pass the ticking fuse until one survivor remains.",
+        label: "Chuyền Bom Loại Trực Tiếp",
+        description: "Chuyền quả bom cháy ngòi cho tới khi còn 1 người sống sót.",
         minPlayers: 2,
         maxPlayers: 8,
         supportsSolo: false,
@@ -112,8 +193,8 @@ export const GAME_REGISTRY: Record<GameType, GameRegistryEntry> = {
       },
       {
         id: "endless",
-        label: "Alphabet Grind",
-        description: "Light up A–Z letters to restore hearts and stack multipliers.",
+        label: "Cày Bảng Chữ A–Z",
+        description: "Tự luyện vốn từ, thắp sáng đủ A–Z để hồi thêm Tim.",
         minPlayers: 1,
         maxPlayers: 1,
         supportsSolo: true,
@@ -121,29 +202,31 @@ export const GAME_REGISTRY: Record<GameType, GameRegistryEntry> = {
       },
     ],
     difficultyNotes: {
-      1: "Easy 2-letter clusters • 12s fuse",
-      2: "Common 3-letter clusters • 10s fuse",
-      3: "Tougher clusters • 8.5s fuse",
-      4: "Rare clusters • min 5 letters • 6.5s",
-      5: "Mythic speed • shrinking fuse from 5s",
+      1: "Cụm 2 chữ cực dễ • ngòi 12 giây",
+      2: "Cụm 3 chữ quen thuộc • ngòi 10 giây",
+      3: "Cụm chữ khó hơn • ngòi 8.5 giây",
+      4: "Cụm hiếm • tối thiểu 5 chữ • 6.8 giây",
+      5: "Tốc độ Huyền Thoại • ngòi rút từ 5.4 giây",
     },
   },
   cipher_race: {
     id: "cipher_race",
     name: "CIPHER RACE",
-    tagline: "Competitive Wordle Sprint",
+    tagline: "Đua Giải Mã Từ Vựng (Wordle)",
     description:
-      "Crack hidden English words side by side. Watch rivals' live color grids fill in real time without revealing their letters.",
+      "Đoán từ Tiếng Anh bí mật qua gợi ý màu sắc. Khi đoán trúng hoặc kết thúc vòng, web sẽ hiển thị nghĩa Tiếng Việt để bạn học ngay!",
+    howToPlay:
+      "Gõ 1 từ Tiếng Anh đúng độ dài rồi nhấn Enter. Xanh lá = đúng vị trí; Vàng = có chữ nhưng sai chỗ; Xám = không có trong từ bí mật.",
     accent: "#fbbf24",
     glowClass: "avh-glow-amber",
     badgeClass: "bg-amber-500/15 text-amber-300 border-amber-400/35",
     gradientClass: "from-amber-500/20 via-yellow-500/5 to-transparent",
-    skillFocus: "Deduction • Word Structure",
+    skillFocus: "Suy Luận Logic • Giải Nghĩa Việt",
     modes: [
       {
         id: "sprint",
-        label: "3-Round Sprint",
-        description: "Race across 3 shared secret words for highest total score.",
+        label: "Đua 3 Vòng",
+        description: "Cả phòng cùng đoán chung 3 từ bí mật, ai ít lượt hơn thắng.",
         minPlayers: 1,
         maxPlayers: 8,
         supportsSolo: true,
@@ -151,8 +234,8 @@ export const GAME_REGISTRY: Record<GameType, GameRegistryEntry> = {
       },
       {
         id: "streak",
-        label: "Endless Streak",
-        description: "Chain solved words to multiply XP & Coins.",
+        label: "Chuỗi Vô Tận",
+        description: "Giải liên tiếp nhiều từ để nhân hệ số XP & Xu.",
         minPlayers: 1,
         maxPlayers: 1,
         supportsSolo: true,
@@ -160,29 +243,31 @@ export const GAME_REGISTRY: Record<GameType, GameRegistryEntry> = {
       },
     ],
     difficultyNotes: {
-      1: "4-letter secret words • 6 tries",
-      2: "5-letter secret words • 6 tries",
-      3: "6-letter secret words • 6 tries",
-      4: "6-letter Hard Mode (locked hints)",
-      5: "7-letter words • 45s per round",
+      1: "Từ 4 chữ cái • 6 lượt đoán",
+      2: "Từ 5 chữ cái • 6 lượt đoán",
+      3: "Từ 6 chữ cái • 6 lượt đoán",
+      4: "Từ 6 chữ + Hard Mode (khóa gợi ý)",
+      5: "Từ 7 chữ cái • giới hạn 45 giây/từ",
     },
   },
   neural_rush: {
     id: "neural_rush",
     name: "NEURAL RUSH",
-    tagline: "Reflex & Cognitive Arena",
+    tagline: "Đấu Trường Phản Xạ & Trí Nhớ",
     description:
-      "Survive rapid-fire waves of Stroop Color Traps, Memory Matrices, Speed Math, and Arrow Reflex challenges. Outlast the lobby.",
+      "Đổi gió cực cuốn với chuỗi thử thách liên hoàn: bẫy màu chữ Tiếng Anh, ma trận trí nhớ, so sánh toán nhanh và phản xạ mũi tên.",
+    howToPlay:
+      "Đọc kỹ yêu cầu tiếng Việt phía trên mỗi vòng (Chọn màu chữ / Chọn nghĩa chữ / Ghi nhớ ô sáng / So sánh số lớn hơn / Nhấn mũi tên WASD).",
     accent: "#a78bfa",
     glowClass: "avh-glow-violet",
     badgeClass: "bg-purple-500/15 text-purple-300 border-purple-400/35",
     gradientClass: "from-purple-500/20 via-indigo-500/5 to-transparent",
-    skillFocus: "Reaction (ms) • Memory • Logic",
+    skillFocus: "Phản Xạ (ms) • Trí Nhớ • Tập Trung",
     modes: [
       {
         id: "knockout",
-        label: "Knockout Arena",
-        description: "60-second blitz across shared waves — highest HP & score wins.",
+        label: "Đấu Trường Sinh Tồn",
+        description: "60 giây tốc độ cao — ai trụ lâu và điểm cao nhất thắng.",
         minPlayers: 2,
         maxPlayers: 8,
         supportsSolo: false,
@@ -190,8 +275,8 @@ export const GAME_REGISTRY: Record<GameType, GameRegistryEntry> = {
       },
       {
         id: "tower",
-        label: "Brain Tower",
-        description: "Climb endless escalating waves and track your average ms.",
+        label: "Leo Tháp Não Bộ",
+        description: "Vượt sóng thử thách vô tận và đo tốc độ phản xạ ms.",
         minPlayers: 1,
         maxPlayers: 1,
         supportsSolo: true,
@@ -199,16 +284,18 @@ export const GAME_REGISTRY: Record<GameType, GameRegistryEntry> = {
       },
     ],
     difficultyNotes: {
-      1: "3x3 matrix • generous 4.0s timer",
-      2: "3x3 matrix • balanced 3.2s timer",
-      3: "4x4 matrix • crisp 2.6s timer",
-      4: "4x4 + Reverse Stroop traps • 2.1s",
-      5: "5x5 matrix • Mythic 1.6s overdrive",
+      1: "Lưới 3x3 • thời gian rộng rãi 4.0s",
+      2: "Lưới 3x3 • nhịp cân bằng 3.2s",
+      3: "Lưới 4x4 • tốc độ nhanh 2.6s",
+      4: "Lưới 4x4 + bẫy ĐẢO NGƯỢC lệnh • 2.1s",
+      5: "Lưới 5x5 • cực đại 1.6s siêu tốc",
     },
   },
 };
 
 export const GAME_LIST: GameRegistryEntry[] = [
+  GAME_REGISTRY.flash_vocab,
+  GAME_REGISTRY.word_match,
   GAME_REGISTRY.typeforge,
   GAME_REGISTRY.word_bomb,
   GAME_REGISTRY.cipher_race,
@@ -217,6 +304,8 @@ export const GAME_LIST: GameRegistryEntry[] = [
 
 export function isValidGameType(v: string): v is GameType {
   return (
+    v === "flash_vocab" ||
+    v === "word_match" ||
     v === "typeforge" ||
     v === "word_bomb" ||
     v === "cipher_race" ||

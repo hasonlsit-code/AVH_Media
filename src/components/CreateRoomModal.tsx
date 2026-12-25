@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Globe, Lock, Plus, Users, X } from "lucide-react";
 import { DIFFICULTY_SPECS, GAME_LIST, GAME_REGISTRY, getDefaultMode } from "@/games/registry";
@@ -11,15 +11,23 @@ export function CreateRoomModal() {
   const router = useRouter();
   const { player, createRoomOpen, closeCreateRoom, defaultRoomGame, openAuthModal } = usePlayer();
   const [gameType, setGameType] = useState<GameType>(
-    (defaultRoomGame as GameType) || "typeforge"
+    (defaultRoomGame as GameType) || "flash_vocab"
   );
   const [mode, setMode] = useState(() => getDefaultMode(gameType, true));
-  const [difficulty, setDifficulty] = useState<DifficultyLevel>(2);
+  const [difficulty, setDifficulty] = useState<DifficultyLevel>(1);
   const [isPublic, setIsPublic] = useState(true);
   const [maxPlayers, setMaxPlayers] = useState(8);
   const [roomName, setRoomName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (createRoomOpen && defaultRoomGame && defaultRoomGame in GAME_REGISTRY) {
+      const gt = defaultRoomGame as GameType;
+      setGameType(gt);
+      setMode(getDefaultMode(gt, true));
+    }
+  }, [createRoomOpen, defaultRoomGame]);
 
   if (!createRoomOpen) return null;
 
@@ -55,7 +63,7 @@ export function CreateRoomModal() {
     const data = (await res.json()) as { room?: { code: string }; error?: string };
     setBusy(false);
     if (!res.ok || !data.room) {
-      setError(data.error || "Could not create room.");
+      setError(data.error || "Không thể tạo phòng.");
       return;
     }
     closeCreateRoom();
@@ -64,7 +72,7 @@ export function CreateRoomModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="avh-card animate-pop relative w-full max-w-xl rounded-3xl border-cyan-500/30 p-6">
+      <div className="avh-card animate-pop relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border-cyan-500/30 p-6">
         <button
           type="button"
           onClick={closeCreateRoom}
@@ -74,15 +82,15 @@ export function CreateRoomModal() {
         </button>
 
         <h2 className="font-display text-2xl font-bold text-white">
-          Create Party Room
+          Tạo Phòng Chơi Mới
         </h2>
         <p className="text-xs text-slate-400">
-          One 6-character code lets your squad switch freely across all 4 games.
+          Chỉ 1 mã phòng 6 ký tự — cả nhóm có thể đổi qua lại cả 6 game ngay trong sảnh chờ.
         </p>
 
         <form onSubmit={handleCreate} className="mt-5 space-y-4">
-          {/* Game picker */}
-          <div className="grid grid-cols-2 gap-2.5">
+          {/* Chọn game */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {GAME_LIST.map((g) => (
               <button
                 key={g.id}
@@ -94,17 +102,24 @@ export function CreateRoomModal() {
                     : "border-white/10 bg-slate-950/60 hover:border-white/25"
                 }`}
               >
-                <div className="font-display text-sm font-bold text-white">{g.name}</div>
-                <div className="text-[11px] text-slate-400">{g.tagline}</div>
+                <div className="flex items-center justify-between gap-1">
+                  <div className="font-display text-xs font-bold text-white">{g.name}</div>
+                  {g.easyRecommended && (
+                    <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
+                      DỄ
+                    </span>
+                  )}
+                </div>
+                <div className="mt-0.5 text-[11px] text-slate-400">{g.tagline}</div>
               </button>
             ))}
           </div>
 
-          {/* Mode */}
+          {/* Chế độ & Tên phòng */}
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Mode
+                Chế độ chơi
               </label>
               <select
                 value={mode}
@@ -120,24 +135,24 @@ export function CreateRoomModal() {
             </div>
             <div>
               <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Room Name (Optional)
+                Tên phòng (tùy chọn)
               </label>
               <input
                 type="text"
                 maxLength={32}
                 value={roomName}
                 onChange={(e) => setRoomName(e.target.value)}
-                placeholder="Squad Warmup"
+                placeholder="Phòng vui cùng bạn bè"
                 className="mt-1 w-full rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
               />
             </div>
           </div>
 
-          {/* Difficulty 1-5 */}
+          {/* Cấp độ khó */}
           <div>
-            <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              <span>Difficulty Tier</span>
-              <span className="text-cyan-300">{entry.difficultyNotes[difficulty]}</span>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <span>Độ khó</span>
+              <span className="normal-case text-cyan-300">{entry.difficultyNotes[difficulty]}</span>
             </div>
             <div className="grid grid-cols-5 gap-1.5">
               {DIFFICULTY_SPECS.map((d) => (
@@ -151,14 +166,14 @@ export function CreateRoomModal() {
                       : "border-white/10 bg-slate-950/60 text-slate-400 hover:border-white/25"
                   }`}
                 >
-                  <div className="font-display text-xs font-bold">Lv.{d.level}</div>
+                  <div className="font-display text-xs font-bold">Cấp {d.level}</div>
                   <div className="text-[10px] opacity-80">{d.name}</div>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Visibility & Capacity */}
+          {/* Hiển thị & Số người */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex gap-2">
               <button
@@ -170,7 +185,7 @@ export function CreateRoomModal() {
                     : "border-white/10 bg-slate-950/60 text-slate-400"
                 }`}
               >
-                <Globe className="h-3.5 w-3.5" /> Public
+                <Globe className="h-3.5 w-3.5" /> Công khai
               </button>
               <button
                 type="button"
@@ -181,7 +196,7 @@ export function CreateRoomModal() {
                     : "border-white/10 bg-slate-950/60 text-slate-400"
                 }`}
               >
-                <Lock className="h-3.5 w-3.5" /> Invite Only
+                <Lock className="h-3.5 w-3.5" /> Chỉ mời qua mã
               </button>
             </div>
             <div className="flex items-center gap-2 text-xs text-slate-400">
@@ -193,7 +208,7 @@ export function CreateRoomModal() {
               >
                 {[2, 4, 6, 8].map((n) => (
                   <option key={n} value={n}>
-                    Max {n} Players
+                    Tối đa {n} người
                   </option>
                 ))}
               </select>
@@ -208,7 +223,7 @@ export function CreateRoomModal() {
             className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-400 to-violet-400 py-3 font-display text-sm font-bold uppercase tracking-wider text-slate-950 transition hover:brightness-110 disabled:opacity-50"
           >
             <Plus className="h-4 w-4" />
-            {busy ? "Launching Room..." : "Create & Enter Lobby"}
+            {busy ? "Đang tạo phòng..." : "Tạo Phòng & Vào Sảnh Chờ"}
           </button>
         </form>
       </div>

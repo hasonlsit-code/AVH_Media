@@ -23,8 +23,8 @@
   --color-avh-emerald: var(--avh-emerald);
   --color-avh-amber: var(--avh-amber);
   --color-avh-rose: var(--avh-rose);
-  --font-sans: "Space Grotesk", system-ui, -apple-system, sans-serif;
-  --font-display: "Chakra Petch", system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-display: "Chakra Petch", "Be Vietnam Pro", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 

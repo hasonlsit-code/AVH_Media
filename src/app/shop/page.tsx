@@ -9,11 +9,11 @@ import { AvatarBadge, TitleTag } from "@/components/AvatarBadge";
 import type { ShopCategory, ShopItem } from "@/types/game";
 
 const CATEGORIES: { id: ShopCategory; label: string }[] = [
-  { id: "frame", label: "Avatar Frames" },
-  { id: "title", label: "Titles" },
-  { id: "sound", label: "Key Sounds" },
-  { id: "avatar", label: "Premium Avatars" },
-  { id: "pve", label: "PvE Gear" },
+  { id: "frame", label: "Khung Avatar" },
+  { id: "title", label: "Danh Hiệu" },
+  { id: "sound", label: "Âm Thanh Phím" },
+  { id: "avatar", label: "Avatar Cao Cấp" },
+  { id: "pve", label: "Trang Bị PvE" },
 ];
 
 const RARITY_STYLES: Record<string, string> = {
@@ -21,6 +21,13 @@ const RARITY_STYLES: Record<string, string> = {
   rare: "text-cyan-300 border-cyan-400/35 bg-cyan-500/10",
   epic: "text-violet-300 border-violet-400/40 bg-violet-500/15",
   mythic: "text-amber-300 border-amber-400/45 bg-amber-500/15",
+};
+
+const RARITY_LABELS: Record<string, string> = {
+  common: "Phổ thông",
+  rare: "Hiếm",
+  epic: "Sử thi",
+  mythic: "Thần thoại",
 };
 
 export default function ShopPage() {
@@ -59,13 +66,13 @@ export default function ShopPage() {
     };
     setBusyId(null);
     if (!res.ok || !data.player) {
-      setNotice({ text: data.error || "Action failed.", ok: false });
+      setNotice({ text: data.error || "Thao tác thất bại.", ok: false });
       return;
     }
     setPlayer(data.player);
     soundEngine.playAccept();
     setNotice({
-      text: action === "equip" ? "Equipped!" : `Success! (-${data.spent || 0} Coins)`,
+      text: action === "equip" ? "Đã trang bị!" : `Thành công! (-${data.spent || 0} Xu)`,
       ok: true,
     });
   };
@@ -77,19 +84,18 @@ export default function ShopPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-bold tracking-wide text-white">
-            AVH Armory &amp; Loadout
+            Cửa Hàng &amp; Trang Bị
           </h1>
           <p className="text-sm text-slate-400">
-            Cosmetics shine in every mode. PvE Gear boosts Solo &amp; Co-op Boss Raid only (Ranked stays 100% fair).
+            Đồ trang trí hiển thị ở mọi chế độ. Trang bị PvE chỉ tăng sức mạnh khi chơi Solo &amp; Boss Raid (Rank luôn công bằng 100%).
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-2xl border border-amber-400/35 bg-amber-500/15 px-4 py-2 font-mono-code text-base font-bold text-amber-300">
           <Coins className="h-5 w-5" />
-          {(player?.coins ?? 0).toLocaleString()} Coins
+          {(player?.coins ?? 0).toLocaleString()} Xu
         </div>
       </div>
 
-      {/* Live Preview Banner */}
       {player && (
         <div className="avh-card flex flex-wrap items-center gap-4 rounded-3xl p-5">
           <AvatarBadge
@@ -104,19 +110,18 @@ export default function ShopPage() {
           </div>
           <div className="ml-auto flex flex-wrap gap-2 text-xs">
             <span className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-1.5 text-rose-200">
-              Boss DMG: <strong>{Math.round(player.pveBonuses.bossDmgMultiplier * 100)}%</strong>
+              Sát thương Boss: <strong>{Math.round(player.pveBonuses.bossDmgMultiplier * 100)}%</strong>
             </span>
             <span className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-amber-200">
-              PvE Rewards: <strong>{Math.round(player.pveBonuses.rewardMultiplier * 100)}%</strong>
+              Thưởng PvE: <strong>{Math.round(player.pveBonuses.rewardMultiplier * 100)}%</strong>
             </span>
             <span className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-emerald-200">
-              Solo Shield: <strong>+{player.pveBonuses.extraHp} HP</strong>
+              Khiên Solo: <strong>+{player.pveBonuses.extraHp} HP</strong>
             </span>
           </div>
         </div>
       )}
 
-      {/* Category Tabs */}
       <div className="flex flex-wrap gap-2">
         {CATEGORIES.map((c) => (
           <button
@@ -146,7 +151,6 @@ export default function ShopPage() {
         </div>
       )}
 
-      {/* Item Grid */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map((item) => {
           const isOwned = Boolean(item.isDefault) || ownedMap.has(item.id);
@@ -167,16 +171,15 @@ export default function ShopPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${RARITY_STYLES[item.rarity]}`}>
-                    {item.rarity}
+                    {RARITY_LABELS[item.rarity]}
                   </span>
                   {item.category === "pve" && (
                     <span className="font-mono-code text-xs font-bold text-cyan-300">
-                      Lv.{curLv} / {item.maxLevel || 5}
+                      Cấp {curLv} / {item.maxLevel || 5}
                     </span>
                   )}
                 </div>
 
-                {/* Preview */}
                 <div className="flex h-20 items-center justify-center rounded-2xl border border-white/5 bg-slate-950/70">
                   {item.category === "frame" && (
                     <AvatarBadge
@@ -187,7 +190,7 @@ export default function ShopPage() {
                     />
                   )}
                   {item.category === "title" && (
-                    <span className="font-display text-lg font-bold tracking-wider text-amber-300 uppercase">
+                    <span className="font-display text-lg font-bold uppercase tracking-wider text-amber-300">
                       {item.previewValue}
                     </span>
                   )}
@@ -197,7 +200,7 @@ export default function ShopPage() {
                       onClick={() => soundEngine.playKey(item.id)}
                       className="flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25"
                     >
-                      <Volume2 className="h-4 w-4" /> Preview Sound
+                      <Volume2 className="h-4 w-4" /> Nghe thử âm phím
                     </button>
                   )}
                   {item.category === "avatar" && item.previewValue && (
@@ -232,11 +235,11 @@ export default function ShopPage() {
                         : "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 hover:brightness-110 disabled:opacity-50"
                     }`}
                   >
-                    {maxed ? "Maxed Out" : `Upgrade (${nextCost} Coins)`}
+                    {maxed ? "Đã tối đa" : `Nâng cấp (${nextCost} Xu)`}
                   </button>
                 ) : equipped ? (
                   <div className="flex w-full items-center justify-center gap-1 rounded-xl border border-emerald-400/40 bg-emerald-500/15 py-2.5 text-xs font-bold text-emerald-300">
-                    <Check className="h-4 w-4" /> Equipped
+                    <Check className="h-4 w-4" /> Đang trang bị
                   </div>
                 ) : isOwned ? (
                   <button
@@ -245,7 +248,7 @@ export default function ShopPage() {
                     onClick={() => act("equip", item.id)}
                     className="w-full rounded-xl border border-cyan-400/40 bg-cyan-500/15 py-2.5 text-xs font-bold uppercase tracking-wider text-cyan-200 hover:bg-cyan-500 hover:text-slate-950"
                   >
-                    Equip
+                    Trang bị
                   </button>
                 ) : (
                   <button
@@ -254,7 +257,7 @@ export default function ShopPage() {
                     onClick={() => act("buy", item.id)}
                     className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-950 hover:brightness-110 disabled:opacity-50"
                   >
-                    Buy • {item.cost} Coins
+                    Mua • {item.cost} Xu
                   </button>
                 )}
               </div>

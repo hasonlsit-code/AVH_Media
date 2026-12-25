@@ -22,6 +22,8 @@ import {
   getDefaultMode,
 } from "@/games/registry";
 import { soundEngine } from "@/games/audio";
+import { FlashVocabArena } from "@/games/flash-vocab/FlashVocabArena";
+import { WordMatchArena } from "@/games/word-match/WordMatchArena";
 import { TypeForgeArena } from "@/games/typeforge/TypeForgeArena";
 import { WordBombArena } from "@/games/word-bomb/WordBombArena";
 import { CipherRaceArena } from "@/games/cipher-race/CipherRaceArena";
@@ -31,7 +33,7 @@ import { AvatarBadge, RankPill, TitleTag } from "@/components/AvatarBadge";
 import { AuthModal } from "@/components/AuthModal";
 import type { DifficultyLevel, GameType, RoomDetail } from "@/types/game";
 
-const QUICK_EMOTES = ["🔥 GG!", "🚀 Ready!", "💀 Too fast!", "😎 Rematch!"];
+const QUICK_EMOTES = ["🔥 Hay quá!", "🚀 Sẵn sàng!", "😅 Khó ghê!", "😎 Chơi lại!"];
 
 export default function PartyRoomPage() {
   const params = useParams<{ code: string }>();
@@ -54,7 +56,7 @@ export default function PartyRoomPage() {
     const res = await fetch(`/api/rooms/${code}/join`, { method: "POST" });
     const data = (await res.json()) as { room?: RoomDetail; error?: string };
     if (!res.ok || !data.room) {
-      setError(data.error || "Room not found.");
+      setError(data.error || "Không tìm thấy phòng.");
       return;
     }
     setRoom(data.room);
@@ -68,7 +70,6 @@ export default function PartyRoomPage() {
     }
   }, [playerLoading, player, joined, joinAndSync]);
 
-  // Adaptive serverless polling: 400ms during active match, 1300ms otherwise
   useEffect(() => {
     if (!code) return;
     let active = true;
@@ -89,7 +90,6 @@ export default function PartyRoomPage() {
     };
   }, [code, room?.status]);
 
-  // Countdown sound & visual
   useEffect(() => {
     if (!room || room.status !== "countdown" || !room.countdownEndsAt) {
       setCountdownNum(null);
@@ -110,7 +110,6 @@ export default function PartyRoomPage() {
     return () => clearInterval(iv);
   }, [room?.status, room?.countdownEndsAt]);
 
-  // Victory confetti & refresh player stats
   useEffect(() => {
     if (!room) return;
     if (prevStatusRef.current !== "finished" && room.status === "finished") {
@@ -203,15 +202,14 @@ export default function PartyRoomPage() {
     setTimeout(() => setCopiedType(null), 1600);
   };
 
-  // Prompt guest onboarding seamlessly if visiting an invite link directly
   if (!playerLoading && !player) {
     return (
       <div className="py-12 text-center">
         <h2 className="font-display text-2xl font-bold text-white">
-          You&apos;re invited to Party Room{" "}
+          Bạn được mời vào phòng{" "}
           <span className="font-mono-code text-cyan-400">{code}</span>
         </h2>
-        <p className="mt-1 text-sm text-slate-400">Pick a character name to jump straight inside!</p>
+        <p className="mt-1 text-sm text-slate-400">Đặt tên nhân vật để vào thẳng phòng chờ cùng bạn bè!</p>
         <AuthModal forced onSuccess={() => void joinAndSync()} />
       </div>
     );
@@ -220,14 +218,14 @@ export default function PartyRoomPage() {
   if (error && !room) {
     return (
       <div className="avh-card mx-auto max-w-md rounded-3xl p-8 text-center">
-        <div className="font-display text-2xl font-bold text-rose-300">Room Unavailable</div>
+        <div className="font-display text-2xl font-bold text-rose-300">Không thể vào phòng</div>
         <p className="mt-2 text-sm text-slate-400">{error}</p>
         <button
           type="button"
           onClick={() => router.push("/rooms")}
           className="mt-5 rounded-xl bg-cyan-400 px-5 py-2.5 font-display text-xs font-bold uppercase text-slate-950"
         >
-          Back to Rooms
+          Về Danh Sách Phòng
         </button>
       </div>
     );
@@ -236,7 +234,7 @@ export default function PartyRoomPage() {
   if (!room || !player) {
     return (
       <div className="avh-card rounded-3xl p-12 text-center text-sm text-slate-400">
-        Connecting to Party Room {code}...
+        Đang kết nối phòng chơi {code}...
       </div>
     );
   }
@@ -248,20 +246,18 @@ export default function PartyRoomPage() {
 
   return (
     <div className="space-y-5 animate-fade-up">
-      {/* Room Header Bar */}
+      {/* Header phòng */}
       <div className="avh-card flex flex-wrap items-center justify-between gap-4 rounded-3xl px-5 py-4">
-        <div className="flex items-center gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${gameMeta.badgeClass}`}>
-                {gameMeta.name}
-              </span>
-              <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] font-bold uppercase text-slate-300">
-                {room.mode} • Lv.{room.difficulty}
-              </span>
-            </div>
-            <h1 className="font-display mt-1 text-xl font-bold text-white">{room.name}</h1>
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${gameMeta.badgeClass}`}>
+              {gameMeta.name}
+            </span>
+            <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] font-bold uppercase text-slate-300">
+              Cấp {room.difficulty} • {gameMeta.tagline}
+            </span>
           </div>
+          <h1 className="font-display mt-1 text-xl font-bold text-white">{room.name}</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -279,47 +275,45 @@ export default function PartyRoomPage() {
             className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/40"
           >
             <Share2 className="h-3.5 w-3.5" />
-            {copiedType === "link" ? "Copied Link!" : "Invite Link"}
+            {copiedType === "link" ? "Đã chép link!" : "Chép link mời"}
           </button>
           <button
             type="button"
             onClick={handleLeave}
             className="flex items-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20"
           >
-            <LogOut className="h-3.5 w-3.5" /> Leave
+            <LogOut className="h-3.5 w-3.5" /> Rời phòng
           </button>
         </div>
       </div>
 
-      {/* COUNTDOWN OVERLAY */}
+      {/* Đếm ngược */}
       {room.status === "countdown" && (
         <div className="avh-card flex flex-col items-center justify-center rounded-3xl py-24 text-center">
-          <div className="text-xs font-bold uppercase tracking-[0.3em] text-cyan-300">
-            {gameMeta.name} — {room.mode}
+          <div className="text-xs font-bold uppercase tracking-[0.25em] text-cyan-300">
+            {gameMeta.name} — {gameMeta.tagline}
           </div>
           <div className="font-display animate-pop mt-3 text-8xl font-extrabold text-white drop-shadow-[0_0_32px_rgba(34,211,238,0.65)]">
-            {countdownNum && countdownNum > 0 ? countdownNum : "GO!"}
+            {countdownNum && countdownNum > 0 ? countdownNum : "BẮT ĐẦU!"}
           </div>
         </div>
       )}
 
-      {/* LOBBY VIEW */}
+      {/* Sảnh chờ */}
       {room.status === "waiting" && (
         <div className="grid gap-5 lg:grid-cols-[1.3fr_0.9fr]">
-          {/* Left: Players & Host Switch Game */}
           <div className="space-y-5">
-            {/* Switch Game Panel (Host can switch freely!) */}
-            <div className="avh-card rounded-3xl p-5 space-y-4">
-              <div className="flex items-center justify-between">
+            <div className="avh-card space-y-4 rounded-3xl p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">
-                  {isHost ? "Switch Game & Settings (Host)" : "Match Configuration"}
+                  {isHost ? "Đổi Game & Cài Đặt (Chủ phòng)" : "Cấu hình trận đấu"}
                 </span>
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-cyan-300">
                   {gameMeta.difficultyNotes[room.difficulty]}
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {GAME_LIST.map((g) => (
                   <button
                     key={g.id}
@@ -337,8 +331,15 @@ export default function PartyRoomPage() {
                         : "border-white/10 bg-slate-950/60 text-slate-400"
                     } ${isHost ? "hover:border-white/30" : "cursor-default opacity-80"}`}
                   >
-                    <div className="font-display text-xs font-bold">{g.name}</div>
-                    <div className="mt-0.5 text-[10px] opacity-75">{g.tagline}</div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-display text-xs font-bold">{g.name}</span>
+                      {g.easyRecommended && (
+                        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
+                          DỄ
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-[10px] opacity-80">{g.tagline}</div>
                   </button>
                 ))}
               </div>
@@ -374,20 +375,22 @@ export default function PartyRoomPage() {
                           : "border-white/10 bg-slate-950/60 text-slate-400"
                       }`}
                     >
-                      Lv.{d.level}
+                      C{d.level}
                     </button>
                   ))}
                 </div>
               </div>
+
+              <div className="rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2.5 text-xs text-slate-300">
+                <strong className="text-emerald-300">Cách chơi: </strong>
+                {gameMeta.howToPlay}
+              </div>
             </div>
 
-            {/* Player Roster */}
             <div className="avh-card rounded-3xl p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wider text-slate-200">
-                  <Users className="h-4 w-4 text-cyan-400" />
-                  Squad ({room.players.length}/{room.maxPlayers})
-                </span>
+              <div className="mb-3 flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wider text-slate-200">
+                <Users className="h-4 w-4 text-cyan-400" />
+                Thành viên ({room.players.length}/{room.maxPlayers})
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {room.players.map((p) => (
@@ -422,7 +425,7 @@ export default function PartyRoomPage() {
                           : "bg-slate-800 text-slate-400"
                       }`}
                     >
-                      {p.playerId === room.hostPlayerId ? "HOST" : p.isReady ? "READY" : "WAIT"}
+                      {p.playerId === room.hostPlayerId ? "CHỦ PHÒNG" : p.isReady ? "SẴN SÀNG" : "ĐANG CHỜ"}
                     </span>
                   </div>
                 ))}
@@ -435,7 +438,7 @@ export default function PartyRoomPage() {
                     onClick={handleStart}
                     className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 py-3.5 font-display text-sm font-bold uppercase tracking-wider text-slate-950 shadow-[0_0_24px_-6px_rgba(34,211,238,0.65)] hover:brightness-110"
                   >
-                    <Play className="h-4 w-4" /> Start Match ({room.players.length}P)
+                    <Play className="h-4 w-4" /> Bắt Đầu Trận ({room.players.length} người)
                   </button>
                 ) : (
                   <button
@@ -448,22 +451,22 @@ export default function PartyRoomPage() {
                     }`}
                   >
                     <Check className="h-4 w-4" />
-                    {selfPlayer?.isReady ? "Ready! (Click to Cancel)" : "Ready Up"}
+                    {selfPlayer?.isReady ? "Đã Sẵn Sàng (Bấm để hủy)" : "Sẵn Sàng"}
                   </button>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Right: Lobby Chat */}
-          <div className="avh-card flex h-[430px] flex-col rounded-3xl p-5">
+          {/* Chat phòng chờ */}
+          <div className="avh-card flex h-[470px] flex-col rounded-3xl p-5">
             <div className="mb-3 font-display text-sm font-bold uppercase tracking-wider text-slate-200">
-              Lobby Chat
+              Trò Chuyện Phòng Chờ
             </div>
             <div className="flex-1 space-y-2 overflow-y-auto pr-1">
               {room.chat.length === 0 && (
                 <div className="py-10 text-center text-xs text-slate-500">
-                  Say hi or drop a quick emote!
+                  Nhắn lời chào hoặc thả nhanh cảm xúc!
                 </div>
               )}
               {room.chat.map((m) => (
@@ -498,7 +501,7 @@ export default function PartyRoomPage() {
                 maxLength={160}
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
-                placeholder="Type message..."
+                placeholder="Nhập tin nhắn..."
                 className="flex-1 rounded-xl border border-white/15 bg-slate-900 px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
               />
               <button
@@ -512,9 +515,34 @@ export default function PartyRoomPage() {
         </div>
       )}
 
-      {/* ACTIVE GAME ARENA */}
+      {/* ĐANG CHƠI */}
       {room.status === "playing" && (
         <div>
+          {room.gameType === "flash_vocab" && (
+            <FlashVocabArena
+              mode="sprint"
+              difficulty={room.difficulty}
+              seed={room.roundSeed}
+              isMultiplayer
+              selfPlayerId={player.id}
+              totalQuestions={Number(room.state.totalQuestions || 15)}
+              players={room.players}
+              onProgress={(p) => void sendAction({ type: "quiz_progress", ...p })}
+            />
+          )}
+
+          {room.gameType === "word_match" && (
+            <WordMatchArena
+              difficulty={room.difficulty}
+              seed={room.roundSeed}
+              isMultiplayer
+              selfPlayerId={player.id}
+              totalBoards={Number(room.state.totalBoards || 3)}
+              players={room.players}
+              onProgress={(p) => void sendAction({ type: "match_progress", ...p })}
+            />
+          )}
+
           {room.gameType === "typeforge" && (
             <TypeForgeArena
               mode={room.mode}
@@ -595,16 +623,16 @@ export default function PartyRoomPage() {
         </div>
       )}
 
-      {/* FINISHED / RESULTS VIEW */}
+      {/* KẾT THÚC */}
       {room.status === "finished" && (
         <div className="avh-card space-y-6 rounded-3xl p-6 sm:p-8">
           <div className="text-center">
             <Trophy className="mx-auto h-12 w-12 text-amber-400" />
             <h2 className="font-display mt-2 text-3xl font-extrabold text-white">
-              Match Complete!
+              Kết Thúc Trận Đấu!
             </h2>
             <p className="text-xs text-slate-400">
-              {gameMeta.name} • {room.mode} • Difficulty Lv.{room.difficulty}
+              {gameMeta.name} • Cấp độ {room.difficulty}
             </p>
             {Array.isArray(room.state.revealedSecrets) && (
               <div className="mt-3 flex flex-wrap justify-center gap-2">
@@ -613,7 +641,7 @@ export default function PartyRoomPage() {
                     key={idx}
                     className="rounded-lg border border-amber-400/35 bg-amber-500/15 px-3 py-1 font-mono-code text-xs font-bold text-amber-200"
                   >
-                    R{idx + 1}: {w}
+                    Vòng {idx + 1}: {w}
                   </span>
                 ))}
               </div>
@@ -647,8 +675,8 @@ export default function PartyRoomPage() {
                       <div className="font-bold text-white">{p.displayName}</div>
                       <div className="font-mono-code text-xs text-slate-400">
                         {room.gameType === "typeforge"
-                          ? `${Math.round(p.wpm)} WPM • ${p.accuracy.toFixed(1)}% Acc`
-                          : `Score: ${Math.round(p.score)}`}
+                          ? `${Math.round(p.wpm)} WPM • Chính xác ${p.accuracy.toFixed(1)}%`
+                          : `Điểm: ${Math.round(p.score)}`}
                       </div>
                     </div>
                     {rw && (
@@ -657,7 +685,7 @@ export default function PartyRoomPage() {
                           +{rw.xpGained} XP
                         </span>
                         <span className="rounded-lg bg-amber-500/15 px-2.5 py-1 text-amber-300">
-                          +{rw.coinsGained} 🪙
+                          +{rw.coinsGained} Xu
                         </span>
                         <span
                           className={`rounded-lg px-2.5 py-1 ${
@@ -683,18 +711,18 @@ export default function PartyRoomPage() {
                   onClick={handleStart}
                   className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 px-6 py-3 font-display text-sm font-bold uppercase tracking-wider text-slate-950"
                 >
-                  <RotateCcw className="h-4 w-4" /> Rematch Now
+                  <RotateCcw className="h-4 w-4" /> Đấu Lại Ngay
                 </button>
                 <button
                   type="button"
                   onClick={handleRematch}
                   className="rounded-2xl border border-white/15 bg-white/5 px-6 py-3 font-display text-sm font-bold uppercase tracking-wider text-white hover:border-cyan-400/40"
                 >
-                  Back to Lobby (Switch Game)
+                  Về Phòng Chờ (Đổi Game)
                 </button>
               </>
             ) : (
-              <div className="text-xs text-slate-400">Waiting for host to rematch or switch game...</div>
+              <div className="text-xs text-slate-400">Đang chờ chủ phòng bấm đấu lại hoặc đổi game...</div>
             )}
           </div>
         </div>

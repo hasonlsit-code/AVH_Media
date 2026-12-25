@@ -30,10 +30,10 @@ export default function LeaderboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-bold tracking-wide text-white">
-            Ranked Leaderboards
+            Bảng Xếp Hạng Rank
           </h1>
           <p className="text-sm text-slate-400">
-            Global composite rating and per-arena ladders. Bronze → Challenger.
+            Xếp hạng tổng hợp và bảng xếp hạng riêng cho từng game. Đồng → Thách Đấu.
           </p>
         </div>
         {player?.isGuest && (
@@ -42,7 +42,7 @@ export default function LeaderboardPage() {
             onClick={() => openAuthModal("claim")}
             className="flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/25"
           >
-            <ShieldCheck className="h-4 w-4" /> Register to Appear on Ladder
+            <ShieldCheck className="h-4 w-4" /> Đăng Ký Để Lên Bảng Xếp Hạng
           </button>
         )}
       </div>
@@ -58,7 +58,7 @@ export default function LeaderboardPage() {
               : "border-white/10 bg-slate-900/60 text-slate-400 hover:text-white"
           }`}
         >
-          Global AVH Rating
+          Tổng Hợp AVH
         </button>
         {GAME_LIST.map((g) => (
           <button
@@ -78,19 +78,18 @@ export default function LeaderboardPage() {
 
       {loading ? (
         <div className="avh-card rounded-3xl p-10 text-center text-sm text-slate-400">
-          Loading rankings...
+          Đang tải bảng xếp hạng...
         </div>
       ) : entries.length === 0 ? (
         <div className="avh-card rounded-3xl p-12 text-center">
           <Trophy className="mx-auto mb-3 h-10 w-10 text-amber-400/60" />
-          <div className="font-display text-lg font-bold text-white">No ranked players yet</div>
+          <div className="font-display text-lg font-bold text-white">Chưa có ai trên bảng xếp hạng này</div>
           <p className="mt-1 text-xs text-slate-400">
-            Save your guest progress to a registered account to claim the #1 spot!
+            Hãy lưu tiến trình khách sang tài khoản đăng ký để chiếm giữ vị trí Top #1!
           </p>
         </div>
       ) : (
         <>
-          {/* Top 3 Podium */}
           <div className="grid gap-4 md:grid-cols-3">
             {top3.map((e, i) => (
               <div
@@ -100,7 +99,7 @@ export default function LeaderboardPage() {
                 }`}
               >
                 <div className="mb-2 flex items-center gap-1 text-xs font-bold uppercase tracking-widest text-amber-300">
-                  {i === 0 && <Crown className="h-4 w-4" />} Rank #{e.rankPosition}
+                  {i === 0 && <Crown className="h-4 w-4" />} Hạng #{e.rankPosition}
                 </div>
                 <AvatarBadge
                   avatarId={e.avatarId}
@@ -114,23 +113,22 @@ export default function LeaderboardPage() {
                   <RankPill rank={e.rank} />
                 </div>
                 <div className="mt-3 text-xs text-slate-400">
-                  Lv.{e.level} • {e.gamesWon} Wins • {e.gamesPlayed} Played
+                  Cấp {e.level} • {e.gamesWon} thắng • {e.gamesPlayed} trận
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Full Table */}
           <div className="avh-card overflow-hidden rounded-3xl">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-white/10 bg-slate-950/60 text-[11px] uppercase tracking-wider text-slate-400">
                   <tr>
                     <th className="px-4 py-3">#</th>
-                    <th className="px-4 py-3">Player</th>
-                    <th className="px-4 py-3">Rank</th>
-                    <th className="px-4 py-3">{tab === "overall" ? "Level" : "Best"}</th>
-                    <th className="px-4 py-3">W / P</th>
+                    <th className="px-4 py-3">Người chơi</th>
+                    <th className="px-4 py-3">Bậc Rank</th>
+                    <th className="px-4 py-3">{tab === "overall" ? "Cấp độ" : "Kỷ lục"}</th>
+                    <th className="px-4 py-3">Thắng / Trận</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
@@ -162,7 +160,7 @@ export default function LeaderboardPage() {
                         <RankPill rank={e.rank} />
                       </td>
                       <td className="font-mono-code px-4 py-3 text-cyan-300">
-                        {tab === "overall" ? `Lv.${e.level}` : Math.round(e.bestScore)}
+                        {tab === "overall" ? `Cấp ${e.level}` : Math.round(e.bestScore)}
                       </td>
                       <td className="font-mono-code px-4 py-3 text-xs text-slate-400">
                         {e.gamesWon} / {e.gamesPlayed}

@@ -32,9 +32,9 @@ export default function ProfilePage() {
     return (
       <div className="avh-card mx-auto max-w-md rounded-3xl p-10 text-center">
         <Trophy className="mx-auto mb-3 h-10 w-10 text-cyan-400" />
-        <h1 className="font-display text-2xl font-bold text-white">No Character Yet</h1>
+        <h1 className="font-display text-2xl font-bold text-white">Chưa Có Nhân Vật</h1>
         <p className="mt-2 text-sm text-slate-400">
-          Pick a character name to start playing, or sign in to an existing account.
+          Đặt tên nhân vật để bắt đầu chơi ngay, hoặc đăng nhập tài khoản đã lưu.
         </p>
         <div className="mt-5 flex justify-center gap-3">
           <button
@@ -42,14 +42,14 @@ export default function ProfilePage() {
             onClick={() => openAuthModal("guest")}
             className="rounded-xl bg-cyan-400 px-5 py-2.5 font-display text-xs font-bold uppercase text-slate-950"
           >
-            Quick Play
+            Chơi Ngay
           </button>
           <button
             type="button"
             onClick={() => openAuthModal("login")}
             className="rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 font-display text-xs font-bold uppercase text-white"
           >
-            Sign In
+            Đăng Nhập
           </button>
         </div>
       </div>
@@ -57,9 +57,13 @@ export default function ProfilePage() {
   }
 
   const ownedAvatars = new Set(
-    player.inventory.filter((i) => i.itemId.startsWith("avatar-")).map((i) => i.itemId.replace("avatar-", ""))
+    player.inventory
+      .filter((i) => i.itemId.startsWith("avatar-"))
+      .map((i) => i.itemId.replace("avatar-", ""))
   );
-  const selectableAvatars = AVATAR_CATALOG.filter((a) => !a.isPremium || ownedAvatars.has(a.id));
+  const selectableAvatars = AVATAR_CATALOG.filter(
+    (a) => !a.isPremium || ownedAvatars.has(a.id)
+  );
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,9 +78,9 @@ export default function ProfilePage() {
     setSaving(false);
     if (res.ok && data.player) {
       setPlayer(data.player);
-      setMsg("Profile saved!");
+      setMsg("Đã lưu thay đổi!");
     } else {
-      setMsg(data.error || "Update failed.");
+      setMsg(data.error || "Cập nhật thất bại.");
     }
   };
 
@@ -84,17 +88,16 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-6 animate-fade-up">
-      {/* Guest Upgrade Banner */}
       {player.isGuest && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-amber-400/40 bg-amber-500/10 p-5">
           <div className="flex items-center gap-3">
             <ShieldCheck className="h-8 w-8 text-amber-300" />
             <div>
               <div className="font-display text-base font-bold text-amber-200">
-                Playing as Guest — Progress lives on this browser
+                Đang chơi tài khoản Khách — Tiến trình chỉ lưu trên trình duyệt này
               </div>
               <div className="text-xs text-amber-100/80">
-                Save your Lv.{player.level}, {player.coins} Coins &amp; unlock Ranked Leaderboards with a username + password.
+                Đăng ký tài khoản để giữ nguyên Cấp {player.level}, {player.coins} Xu &amp; xuất hiện trên Bảng Xếp Hạng toàn server.
               </div>
             </div>
           </div>
@@ -103,12 +106,11 @@ export default function ProfilePage() {
             onClick={() => openAuthModal("claim")}
             className="rounded-xl bg-amber-400 px-5 py-2.5 font-display text-xs font-bold uppercase text-slate-950 hover:brightness-110"
           >
-            Claim Ranked Account
+            Lưu Tài Khoản Ngay
           </button>
         </div>
       )}
 
-      {/* Profile Header & Editor */}
       <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
         <div className="avh-card space-y-5 rounded-3xl p-6">
           <div className="flex items-center gap-4">
@@ -124,7 +126,7 @@ export default function ProfilePage() {
               <div className="mt-2 flex flex-wrap gap-2">
                 <RankPill rank={player.globalRank} />
                 <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-bold text-slate-300">
-                  {player.username ? `@${player.username}` : "Guest"}
+                  {player.username ? `@${player.username}` : "Khách"}
                 </span>
               </div>
             </div>
@@ -132,7 +134,7 @@ export default function ProfilePage() {
 
           <div>
             <div className="mb-1 flex justify-between text-xs text-slate-400">
-              <span>Account Level {player.level}</span>
+              <span>Cấp tài khoản {player.level}</span>
               <span className="font-mono-code text-cyan-300">
                 {player.xp} / {player.xpNeeded} XP
               </span>
@@ -148,15 +150,15 @@ export default function ProfilePage() {
           <div className="grid grid-cols-3 gap-3 text-center">
             <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3">
               <div className="font-display text-xl font-bold text-white">{player.gamesPlayed}</div>
-              <div className="text-[10px] uppercase text-slate-400">Matches</div>
+              <div className="text-[10px] uppercase text-slate-400">Số trận</div>
             </div>
             <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3">
               <div className="font-display text-xl font-bold text-emerald-300">{player.gamesWon}</div>
-              <div className="text-[10px] uppercase text-slate-400">Wins</div>
+              <div className="text-[10px] uppercase text-slate-400">Chiến thắng</div>
             </div>
             <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3">
               <div className="font-display text-xl font-bold text-amber-300">{player.bestWinStreak}</div>
-              <div className="text-[10px] uppercase text-slate-400">Best Streak</div>
+              <div className="text-[10px] uppercase text-slate-400">Chuỗi tốt nhất</div>
             </div>
           </div>
 
@@ -165,16 +167,15 @@ export default function ProfilePage() {
             onClick={() => void logout()}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 py-2.5 text-xs font-bold text-rose-300 hover:bg-rose-500/20"
           >
-            <LogOut className="h-4 w-4" /> Sign Out / Switch Character
+            <LogOut className="h-4 w-4" /> Đăng Xuất / Đổi Nhân Vật
           </button>
         </div>
 
-        {/* Customize Character */}
         <form onSubmit={saveProfile} className="avh-card space-y-4 rounded-3xl p-6">
-          <h2 className="font-display text-lg font-bold text-white">Customize Character</h2>
+          <h2 className="font-display text-lg font-bold text-white">Tùy Chỉnh Nhân Vật</h2>
           <div>
             <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Display Name
+              Tên hiển thị
             </label>
             <input
               type="text"
@@ -186,7 +187,7 @@ export default function ProfilePage() {
           </div>
           <div>
             <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Unlocked Avatars
+              Avatar đã mở khóa
             </label>
             <div className="grid grid-cols-8 gap-1.5">
               {selectableAvatars.map((av) => (
@@ -207,7 +208,7 @@ export default function ProfilePage() {
           </div>
           <div>
             <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Accent Glow
+              Màu phát sáng
             </label>
             <div className="flex gap-2">
               {ACCENT_COLORS.map((hex) => (
@@ -216,7 +217,7 @@ export default function ProfilePage() {
                   type="button"
                   onClick={() => setAccentColor(hex)}
                   className={`h-7 w-7 rounded-full border-2 ${
-                    accentColor === hex ? "border-white scale-110" : "border-transparent"
+                    accentColor === hex ? "scale-110 border-white" : "border-transparent"
                   }`}
                   style={{ backgroundColor: hex }}
                 />
@@ -229,13 +230,13 @@ export default function ProfilePage() {
             disabled={saving}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-400 py-2.5 font-display text-xs font-bold uppercase tracking-wider text-slate-950 hover:brightness-110 disabled:opacity-50"
           >
-            <Save className="h-4 w-4" /> {saving ? "Saving..." : "Save Changes"}
+            <Save className="h-4 w-4" /> {saving ? "Đang lưu..." : "Lưu Thay Đổi"}
           </button>
         </form>
       </div>
 
-      {/* Per-Game Mastery */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Thông thạo từng game */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {GAME_LIST.map((g) => {
           const s = player.stats[g.id];
           return (
@@ -245,33 +246,33 @@ export default function ProfilePage() {
               </div>
               <RankPill rank={s.rank} />
               <div className="pt-1 text-xs text-slate-400">
-                Mastery <strong className="text-white">Lv.{s.masteryLevel}</strong> • Best{" "}
+                Thông thạo <strong className="text-white">Cấp {s.masteryLevel}</strong> • Kỷ lục{" "}
                 <strong className="text-cyan-300">{Math.round(s.bestScore)}</strong>
               </div>
               <div className="text-[11px] text-slate-500">
-                {s.gamesWon} wins / {s.gamesPlayed} played
+                {s.gamesWon} thắng / {s.gamesPlayed} trận
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Recent Match History */}
+      {/* Lịch sử trận đấu */}
       <div className="avh-card overflow-hidden rounded-3xl p-6">
-        <h2 className="font-display mb-4 text-lg font-bold text-white">Recent Matches</h2>
+        <h2 className="font-display mb-4 text-lg font-bold text-white">Lịch Sử Trận Đấu Gần Đây</h2>
         {history.length === 0 ? (
-          <div className="text-sm text-slate-500">No matches played yet. Jump into an arena!</div>
+          <div className="text-sm text-slate-500">Chưa có trận đấu nào. Hãy thử sức ngay!</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400">
                 <tr>
-                  <th className="py-2 pr-3">Arena</th>
-                  <th className="py-2 pr-3">Mode</th>
-                  <th className="py-2 pr-3">Place</th>
-                  <th className="py-2 pr-3">Score / WPM</th>
-                  <th className="py-2 pr-3">Rewards</th>
-                  <th className="py-2">Date</th>
+                  <th className="py-2 pr-3">Đấu trường</th>
+                  <th className="py-2 pr-3">Cấp độ</th>
+                  <th className="py-2 pr-3">Hạng</th>
+                  <th className="py-2 pr-3">Điểm / WPM</th>
+                  <th className="py-2 pr-3">Phần thưởng</th>
+                  <th className="py-2">Ngày</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
@@ -281,7 +282,7 @@ export default function ProfilePage() {
                       {GAME_REGISTRY[m.gameType].name}
                     </td>
                     <td className="py-2.5 pr-3 uppercase text-slate-400">
-                      {m.mode} Lv.{m.difficulty}
+                      Cấp {m.difficulty}
                     </td>
                     <td className="py-2.5 pr-3 font-mono-code text-amber-300">
                       #{m.placement}/{m.totalPlayers}
@@ -290,10 +291,10 @@ export default function ProfilePage() {
                       {m.gameType === "typeforge" ? `${Math.round(m.wpm)} WPM` : Math.round(m.score)}
                     </td>
                     <td className="py-2.5 pr-3 font-mono-code text-emerald-300">
-                      +{m.xpGained}XP · +{m.coinsGained}🪙 · {m.rpDelta >= 0 ? `+${m.rpDelta}` : m.rpDelta}RP
+                      +{m.xpGained}XP · +{m.coinsGained} Xu · {m.rpDelta >= 0 ? `+${m.rpDelta}` : m.rpDelta}RP
                     </td>
                     <td className="py-2.5 text-slate-500">
-                      {new Date(m.createdAt).toLocaleDateString()}
+                      {new Date(m.createdAt).toLocaleDateString("vi-VN")}
                     </td>
                   </tr>
                 ))}

@@ -1,6 +1,8 @@
 import type { DifficultyLevel, GameStat, GameType, RankInfo, RankTier } from "@/types/game";
 
 export const ALL_GAMES: GameType[] = [
+  "flash_vocab",
+  "word_match",
   "typeforge",
   "word_bomb",
   "cipher_race",
@@ -24,6 +26,16 @@ const TIER_BANDS: {
   { tier: "Challenger", min: 2150, max: 99999, color: "#fb7185", bgClass: "bg-rose-500/20 text-rose-300 border-rose-400/50", hasDivisions: false },
 ];
 
+const TIER_VI: Record<RankTier, string> = {
+  Bronze: "Đồng",
+  Silver: "Bạc",
+  Gold: "Vàng",
+  Platinum: "Bạch Kim",
+  Diamond: "Kim Cương",
+  Master: "Cao Thủ",
+  Challenger: "Thách Đấu",
+};
+
 export function getRankInfo(rawRp: number): RankInfo {
   const rp = Math.max(0, Math.round(rawRp));
   let band = TIER_BANDS[0];
@@ -33,11 +45,12 @@ export function getRankInfo(rawRp: number): RankInfo {
       break;
     }
   }
+  const viTier = TIER_VI[band.tier];
   if (!band.hasDivisions) {
     return {
       tier: band.tier,
       division: "",
-      label: band.tier,
+      label: viTier,
       color: band.color,
       bgClass: band.bgClass,
       rp,
@@ -60,7 +73,7 @@ export function getRankInfo(rawRp: number): RankInfo {
   return {
     tier: band.tier,
     division,
-    label: `${band.tier} ${division}`,
+    label: `${viTier} ${division}`,
     color: band.color,
     bgClass: band.bgClass,
     rp,
@@ -94,11 +107,11 @@ export function applyXpGain(
 export function computeGlobalRp(stats: GameStat[]): number {
   if (!stats.length) return 1000;
   const sorted = [...stats].sort((a, b) => b.rankPoints - a.rankPoints);
-  const weights = [0.4, 0.25, 0.2, 0.15];
+  const weights = [0.35, 0.25, 0.2, 0.12, 0.05, 0.03];
   let total = 0;
   let wSum = 0;
   for (let i = 0; i < sorted.length; i++) {
-    const w = weights[i] ?? 0.1;
+    const w = weights[i] ?? 0.03;
     total += sorted[i].rankPoints * w;
     wSum += w;
   }
@@ -152,6 +165,9 @@ export function calculateRewards(input: RewardCalcInput) {
   if (input.gameType === "typeforge") {
     baseXp = 25 + Math.round(input.wpm * 0.9 + Math.min(120, input.score / 12));
     baseCoins = 14 + Math.round(input.wpm * 0.45 + Math.min(60, input.score / 25));
+  } else if (input.gameType === "flash_vocab" || input.gameType === "word_match") {
+    baseXp = 28 + Math.round(Math.min(165, input.score * 0.14));
+    baseCoins = 16 + Math.round(Math.min(85, input.score * 0.08));
   } else if (input.gameType === "word_bomb") {
     baseXp = 30 + Math.round(Math.min(180, input.score * 0.25));
     baseCoins = 16 + Math.round(Math.min(90, input.score * 0.14));
@@ -159,7 +175,6 @@ export function calculateRewards(input: RewardCalcInput) {
     baseXp = 32 + Math.round(Math.min(190, input.score * 0.22));
     baseCoins = 16 + Math.round(Math.min(95, input.score * 0.13));
   } else {
-    // neural_rush
     baseXp = 30 + Math.round(Math.min(180, input.score * 0.18));
     baseCoins = 15 + Math.round(Math.min(85, input.score * 0.11));
   }
@@ -182,14 +197,12 @@ export function calculateRewards(input: RewardCalcInput) {
     Math.round(baseCoins * diffMult * accFactor * placementBonus * pveBoost)
   );
 
-  // RP Delta Calculation
   let rpDelta = 0;
   if (input.isMultiplayer && input.totalPlayers >= 2 && input.mode !== "boss") {
     const mid = (input.totalPlayers + 1) / 2;
-    const norm = (mid - input.placement) / Math.max(1, mid - 1); // +1 for 1st, -1 for last
+    const norm = (mid - input.placement) / Math.max(1, mid - 1);
     rpDelta = Math.round(norm * (22 + input.difficulty * 4));
     if (input.placement === 1 && rpDelta < 18) rpDelta = 18;
-    // Discourage wild inaccurate spam in TypeForge ranked
     if (input.gameType === "typeforge" && input.accuracy < 80 && rpDelta > 0) {
       rpDelta = Math.round(rpDelta * 0.35);
     }
@@ -197,8 +210,7 @@ export function calculateRewards(input: RewardCalcInput) {
       rpDelta = 500 - input.currentRp;
     }
   } else {
-    // Solo / Co-op small positive ranked climb capped so multiplayer remains premier
-    if (input.score >= 120 || input.wpm >= 35) {
+    if (input.score >= 100 || input.wpm >= 35) {
       rpDelta = Math.min(12, Math.max(2, Math.round(3 + input.difficulty * 1.4)));
     }
   }
@@ -222,14 +234,14 @@ export function validateRunAntiCheat(input: AntiCheatInput): {
   reason?: string;
 } {
   if (input.elapsedMs > 0 && input.elapsedMs < 1500) {
-    return { valid: false, reason: "Run duration impossibly short." };
+    return { valid: false, reason: "Thời gian hoàn thành quá ngắn bất thường." };
   }
   if (input.accuracy < 0 || input.accuracy > 100) {
-    return { valid: false, reason: "Invalid accuracy value." };
+    return { valid: false, reason: "Giá trị độ chính xác không hợp lệ." };
   }
   if (input.gameType === "typeforge") {
     if (input.wpm > 225) {
-      return { valid: false, reason: "WPM exceeds human threshold (225 WPM)." };
+      return { valid: false, reason: "Tốc độ WPM vượt ngưỡng người dùng thực tế (225 WPM)." };
     }
     if (
       typeof input.keystrokeStdDev === "number" &&
@@ -237,11 +249,11 @@ export function validateRunAntiCheat(input: AntiCheatInput): {
       input.keystrokeStdDev < 3 &&
       input.wpm > 90
     ) {
-      return { valid: false, reason: "Mechanical keystroke cadence detected." };
+      return { valid: false, reason: "Phát hiện nhịp gõ máy móc/tự động." };
     }
   }
   if (input.score < 0 || input.score > 250_000) {
-    return { valid: false, reason: "Score out of bounds." };
+    return { valid: false, reason: "Điểm số vượt giới hạn cho phép." };
   }
   return { valid: true };
 }

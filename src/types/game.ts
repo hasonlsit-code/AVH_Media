@@ -1,6 +1,22 @@
-export type GameType = "typeforge" | "word_bomb" | "cipher_race" | "neural_rush";
+export type GameType =
+  | "flash_vocab"
+  | "word_match"
+  | "typeforge"
+  | "word_bomb"
+  | "cipher_race"
+  | "neural_rush";
 
 export type DifficultyLevel = 1 | 2 | 3 | 4 | 5;
+
+export interface VocabItem {
+  en: string;
+  ipa: string;
+  pos: string;
+  vi: string;
+  exampleEn: string;
+  exampleVi: string;
+  level: DifficultyLevel;
+}
 
 export type RankTier =
   | "Bronze"

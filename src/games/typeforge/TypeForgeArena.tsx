@@ -360,7 +360,7 @@ export function TypeForgeArena({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="avh-card rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>SPEED</span>
+            <span>TỐC ĐỘ</span>
             <Zap className="h-3.5 w-3.5 text-cyan-400" />
           </div>
           <div className="font-display mt-1 text-3xl font-bold text-cyan-300">
@@ -369,7 +369,7 @@ export function TypeForgeArena({
         </div>
         <div className="avh-card rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>ACCURACY</span>
+            <span>CHÍNH XÁC</span>
             <Shield className="h-3.5 w-3.5 text-emerald-400" />
           </div>
           <div className="font-display mt-1 text-3xl font-bold text-emerald-300">
@@ -378,8 +378,8 @@ export function TypeForgeArena({
         </div>
         <div className="avh-card rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>COMBO</span>
-            <Flame className={`h-3.5 w-3.5 ${combo >= 15 ? "text-amber-400 animate-pulse" : "text-slate-500"}`} />
+            <span>CHUỖI ĐÚNG</span>
+            <Flame className={`h-3.5 w-3.5 ${combo >= 15 ? "animate-pulse text-amber-400" : "text-slate-500"}`} />
           </div>
           <div className={`font-display mt-1 text-3xl font-bold ${combo >= 15 ? "text-amber-300" : "text-slate-100"}`}>
             {combo}x
@@ -387,7 +387,7 @@ export function TypeForgeArena({
         </div>
         <div className="avh-card rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>{mode === "battle" ? "HP / TIME" : "TIME LEFT"}</span>
+            <span>{mode === "battle" ? "MÁU (HP)" : "THỜI GIAN"}</span>
             <Timer className="h-3.5 w-3.5 text-violet-400" />
           </div>
           <div className="font-display mt-1 text-3xl font-bold text-violet-300">
@@ -408,11 +408,11 @@ export function TypeForgeArena({
                 <div className="font-display text-lg font-bold tracking-wide text-rose-200">
                   {bossName}
                 </div>
-                <div className="text-xs text-slate-400">
-                  Total DMG: <span className="font-semibold text-amber-300">{damageDealt}</span>
+              <div className="text-xs text-slate-400">
+                  Tổng sát thương: <span className="font-semibold text-amber-300">{damageDealt}</span>
                   {pveBossDmgMult > 1 && (
                     <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
-                      +{Math.round((pveBossDmgMult - 1) * 100)}% Gear Boost
+                      +{Math.round((pveBossDmgMult - 1) * 100)}% Trang bị
                     </span>
                   )}
                 </div>
@@ -450,9 +450,9 @@ export function TypeForgeArena({
           <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
             <span className="flex items-center gap-1.5">
               {mode === "battle" ? <Swords className="h-3.5 w-3.5 text-rose-400" /> : <Trophy className="h-3.5 w-3.5 text-cyan-400" />}
-              Live Arena Standings
+              Đường đua trực tiếp
             </span>
-            <span>{players.length} racers</span>
+            <span>{players.length} người chơi</span>
           </div>
           {players.map((p) => {
             const isSelf = p.playerId === selfPlayerId;
@@ -496,7 +496,7 @@ export function TypeForgeArena({
         <div className="animate-bomb-pulse rounded-2xl border-2 border-rose-500 bg-rose-950/70 p-4 text-center">
           <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-rose-300">
             <Bomb className="h-4 w-4" />
-            Incoming Word Bomb! Type to Disarm
+            Có Bom Chữ bay tới! Gõ nhanh để phá bom
           </div>
           <div className="font-mono-code mt-2 text-2xl font-bold tracking-widest">
             {activeBomb.word.split("").map((ch, idx) => {
@@ -525,13 +525,13 @@ export function TypeForgeArena({
       >
         <div className="mb-4 flex items-center justify-between text-xs text-slate-400">
           <span>
-            Progress:{" "}
+            Tiến độ:{" "}
             <strong className="text-cyan-300">{liveMetrics.progressPct}%</strong>
           </span>
           <span className="flex items-center gap-2">
             {mode === "battle" && (
               <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-0.5 text-[11px] text-amber-300">
-                Combo 15x sends Word Bomb!
+                Chuỗi 15x bắn Bom Chữ!
               </span>
             )}
             {!isMultiplayer && onRestartSolo && (
@@ -544,7 +544,7 @@ export function TypeForgeArena({
                 className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300 hover:border-cyan-400/40 hover:text-cyan-200"
               >
                 <RotateCcw className="h-3 w-3" />
-                Restart (Tab)
+                Làm lại (Tab)
               </button>
             )}
           </span>
@@ -590,7 +590,7 @@ export function TypeForgeArena({
 
         {typed.length === 0 && !activeBomb && (
           <div className="mt-6 flex items-center justify-center gap-2 text-xs font-medium tracking-wider text-cyan-400/80 uppercase">
-            Start typing anywhere to begin timer
+            Bắt đầu gõ chữ Tiếng Anh ở trên để tính giờ
           </div>
         )}
       </div>

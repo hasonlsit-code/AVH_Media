@@ -4,9 +4,9 @@ import { PlayerProvider } from "@/components/PlayerContext";
 import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
-  title: "AVH-GAME — Competitive Multiplayer Arcade & Ranked Hub",
+  title: "AVH-GAME — Đấu Trường Game Tiếng Anh & Đua Rank",
   description:
-    "Play fast English-focused multiplayer games with 6-character room codes: TypeForge, Word Bomb, Cipher Race, and Neural Rush. Grind XP, earn coins, and climb Ranked.",
+    "Chơi game Tiếng Anh siêu dễ giải thích bằng Tiếng Việt: Flash Vocab, Word Match, TypeForge, Word Bomb, Cipher Race và Neural Rush. Mời bạn bằng mã phòng 6 ký tự!",
   icons: {
     icon: "/logo-mark.png",
     apple: "/logo-mark.png",
@@ -19,7 +19,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="vi" className="dark">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
@@ -28,7 +28,7 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
       </head>

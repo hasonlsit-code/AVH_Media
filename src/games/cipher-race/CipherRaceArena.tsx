@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Delete, CornerDownLeft, Flame, Lock, Timer } from "lucide-react";
 import { soundEngine } from "../audio";
+import { lookupVietnameseMeaning } from "../data/bilingualVocab";
 import { AvatarBadge } from "@/components/AvatarBadge";
 import type { DifficultyLevel, RoomPlayerView } from "@/types/game";
 
@@ -88,7 +89,7 @@ export function CipherRaceArena({
       soundEngine.playError();
       setShake(true);
       setTimeout(() => setShake(false), 300);
-      setMessage({ text: `Need ${wordLength} letters.`, tone: "err" });
+      setMessage({ text: `Cần nhập đủ ${wordLength} chữ cái Tiếng Anh.`, tone: "err" });
       return;
     }
 
@@ -100,7 +101,7 @@ export function CipherRaceArena({
       soundEngine.playError();
       setShake(true);
       setTimeout(() => setShake(false), 320);
-      setMessage({ text: res.error || "Invalid word", tone: "err" });
+      setMessage({ text: res.error || "Từ không hợp lệ", tone: "err" });
       return;
     }
 
@@ -117,7 +118,11 @@ export function CipherRaceArena({
       setScore(nextScore);
       setStreak(nextStreak);
       setMaxStreak((m) => Math.max(m, nextStreak));
-      setMessage({ text: `CRACKED "${res.revealed}"! +${gained} pts`, tone: "ok" });
+      const vi = res.revealed ? lookupVietnameseMeaning(res.revealed) : undefined;
+      setMessage({
+        text: `ĐOÁN TRÚNG "${res.revealed}"${vi ? ` — ${vi.vi}` : ""}! +${gained} đ`,
+        tone: "ok",
+      });
 
       if (mode === "sprint" && roundIdx + 1 >= totalRounds) {
         setDone(true);
@@ -140,8 +145,9 @@ export function CipherRaceArena({
     } else if (res.failed) {
       soundEngine.playError();
       setStreak(0);
+      const vi = res.revealed ? lookupVietnameseMeaning(res.revealed) : undefined;
       setMessage({
-        text: `Out of tries! Word was "${res.revealed || "???"}".`,
+        text: `Hết lượt! Đáp án là "${res.revealed || "???"}"${vi ? ` (${vi.vi})` : ""}.`,
         tone: "err",
       });
       if (mode === "streak" || roundIdx + 1 >= totalRounds) {
@@ -249,14 +255,14 @@ export function CipherRaceArena({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="avh-card rounded-xl px-3 py-1.5 text-xs font-bold text-amber-300">
-              {mode === "streak" ? `Word #${roundIdx + 1}` : `Round ${Math.min(roundIdx + 1, totalRounds)}/${totalRounds}`}
+              {mode === "streak" ? `Từ #${roundIdx + 1}` : `Vòng ${Math.min(roundIdx + 1, totalRounds)}/${totalRounds}`}
             </span>
             <span className="avh-card rounded-xl px-3 py-1.5 text-xs font-bold text-slate-200">
-              {wordLength} Letters
+              {wordLength} chữ cái
             </span>
             {hardMode && (
               <span className="flex items-center gap-1 rounded-xl border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-xs font-bold text-rose-300">
-                <Lock className="h-3 w-3" /> HARD MODE
+                <Lock className="h-3 w-3" /> CHẾ ĐỘ KHÓ
               </span>
             )}
             {roundTimeLimitSec && (
@@ -267,9 +273,9 @@ export function CipherRaceArena({
           </div>
           <div className="flex items-center gap-3 text-xs font-semibold">
             <span className="flex items-center gap-1 text-amber-300">
-              <Flame className="h-3.5 w-3.5" /> Streak {streak}
+              <Flame className="h-3.5 w-3.5" /> Chuỗi {streak}
             </span>
-            <span className="font-display text-lg font-bold text-cyan-300">{score} PTS</span>
+            <span className="font-display text-lg font-bold text-cyan-300">{score} Đ</span>
           </div>
         </div>
 
@@ -335,7 +341,7 @@ export function CipherRaceArena({
               }}
               className="mt-4 rounded-xl border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-semibold text-slate-300 hover:border-amber-400/40 hover:text-amber-200"
             >
-              End Run &amp; Claim Rewards ({score} pts)
+              Dừng &amp; Nhận Thưởng ({score} đ)
             </button>
           )}
         </div>
@@ -383,7 +389,7 @@ export function CipherRaceArena({
       {isMultiplayer && rivals.length > 0 && (
         <div className="avh-card space-y-4 rounded-3xl p-4">
           <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Live Rival Grids
+            Bảng màu trực tiếp đối thủ
           </div>
           {rivals.map((p) => {
             const pRounds = Array.isArray(p.meta?.rounds)

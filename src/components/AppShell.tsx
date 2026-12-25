@@ -13,7 +13,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       <footer className="border-t border-white/5 py-5 text-center text-[11px] text-slate-500">
-        AVH-GAME • Competitive English Arcade &amp; Ranked Hub • TypeForge · Word Bomb · Cipher Race · Neural Rush
+        AVH-GAME • Đấu trường học từ Tiếng Anh giải thích bằng Tiếng Việt • Flash Vocab · Word Match · TypeForge · Word Bomb · Cipher Race · Neural Rush
       </footer>
       <AuthModal />
       <CreateRoomModal />
