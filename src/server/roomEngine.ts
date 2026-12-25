@@ -9,8 +9,14 @@ import {
 import {
   evaluateCipherGuess,
   getCipherTargetsByLength,
-  isValidEnglishWord,
 } from "@/games/data/englishDictionary";
+import { isValidEnglishWordServer } from "./fullDictionary";
+import {
+  BINGO_LINES,
+  generateTerritoryBoard,
+  type TerritoryTile,
+} from "@/games/data/bilingualVocab";
+import { getAvatarMeta } from "./shopCatalog";
 import {
   getBaseFuseMs,
   getMinWordLength,
@@ -429,6 +435,33 @@ export async function startRoomMatch(
       totalBoards: 3,
       timeLimitSec: 110,
     };
+  } else if (gameType === "territory_clash") {
+    const tiles = generateTerritoryBoard(seed, difficulty);
+    stateObj = {
+      seed,
+      tiles,
+      stealEnabled: difficulty >= 3,
+      completedLines: [],
+      timeLimitSec: 75,
+      lastEvent: "Bàn cờ 5×5 đã mở! Bấm ô bất kỳ để chiếm đất!",
+    };
+  } else if (gameType === "word_tug") {
+    const teamBlueIds: string[] = [];
+    const teamRedIds: string[] = [];
+    players.forEach((p, idx) => {
+      if (idx % 2 === 0) teamBlueIds.push(p.player_id);
+      else teamRedIds.push(p.player_id);
+    });
+    stateObj = {
+      seed,
+      ropePos: 0,
+      teamBlueIds,
+      teamRedIds,
+      timeLimitSec: 60,
+      pullLog: [],
+      winnerTeam: null,
+      lastEvent: "Kéo Co bắt đầu! Đội Xanh 🔵 vs Đội Đỏ 🔴",
+    };
   }
 
   // Reset all room players
@@ -519,9 +552,35 @@ export async function addRoomChat(
 function rankRoomPlayers(
   gameType: GameType,
   mode: string,
-  players: Record<string, unknown>[]
+  players: Record<string, unknown>[],
+  stateObj?: Record<string, unknown>
 ): Record<string, unknown>[] {
   const copy = [...players];
+  if (gameType === "word_tug") {
+    const ropePos = Number(stateObj?.ropePos || 0);
+    const blueIds = new Set(
+      Array.isArray(stateObj?.teamBlueIds) ? (stateObj!.teamBlueIds as string[]) : []
+    );
+    const winnerTeam =
+      stateObj?.winnerTeam === "blue"
+        ? "blue"
+        : stateObj?.winnerTeam === "red"
+        ? "red"
+        : ropePos < 0
+        ? "blue"
+        : ropePos > 0
+        ? "red"
+        : "draw";
+    copy.sort((a, b) => {
+      if (winnerTeam !== "draw") {
+        const aWin = (blueIds.has(String(a.player_id)) ? "blue" : "red") === winnerTeam ? 1 : 0;
+        const bWin = (blueIds.has(String(b.player_id)) ? "blue" : "red") === winnerTeam ? 1 : 0;
+        if (aWin !== bWin) return bWin - aWin;
+      }
+      return Number(b.score || 0) - Number(a.score || 0);
+    });
+    return copy;
+  }
   if (gameType === "typeforge") {
     if (mode === "boss") {
       copy.sort((a, b) => Number(b.damage_dealt || 0) - Number(a.damage_dealt || 0));
@@ -554,7 +613,8 @@ function rankRoomPlayers(
   } else if (
     gameType === "cipher_race" ||
     gameType === "flash_vocab" ||
-    gameType === "word_match"
+    gameType === "word_match" ||
+    gameType === "territory_clash"
   ) {
     copy.sort((a, b) => {
       const scoreDiff = Number(b.score || 0) - Number(a.score || 0);
@@ -595,7 +655,7 @@ async function finalizeRoomMatch(
     [roomId]
   );
 
-  const ranked = rankRoomPlayers(gameType, mode, rawPlayers);
+  const ranked = rankRoomPlayers(gameType, mode, rawPlayers, stateObj);
   const rewardsByPlayer: Record<string, RewardBreakdown> =
     (stateObj.rewardsByPlayer as Record<string, RewardBreakdown>) || {};
 
@@ -766,8 +826,16 @@ async function advanceAuthoritativeRoomState(
       const battleEnded =
         (gameType === "typeforge" && mode === "battle" || gameType === "neural_rush" && players.length >= 2) &&
         players.filter((p) => Boolean(p.is_alive)).length <= (players.length >= 2 ? 1 : 0);
+      const tugEnded =
+        gameType === "word_tug" &&
+        (Number(stateObj.ropePos || 0) <= -100 || Number(stateObj.ropePos || 0) >= 100);
+      const territoryFull =
+        gameType === "territory_clash" &&
+        !Boolean(stateObj.stealEnabled) &&
+        Array.isArray(stateObj.tiles) &&
+        (stateObj.tiles as TerritoryTile[]).every((t) => Boolean(t.ownerId));
 
-      if (timedOut || allFinished || bossDead || battleEnded) {
+      if (timedOut || allFinished || bossDead || battleEnded || tugEnded || territoryFull) {
         stateObj = await finalizeRoomMatch(room, stateObj);
         room = { ...room, status: "finished" };
       }
@@ -1022,9 +1090,9 @@ export async function handleRoomAction(
       const view = await getSanitizedRoomState(code, playerId);
       return { ok: false, error: `"${word.toUpperCase()}" was already used!`, room: view! };
     }
-    if (!isValidEnglishWord(word)) {
+    if (!isValidEnglishWordServer(word)) {
       const view = await getSanitizedRoomState(code, playerId);
-      return { ok: false, error: `"${word.toUpperCase()}" is not in dictionary.`, room: view! };
+      return { ok: false, error: `"${word.toUpperCase()}" chưa có trong từ điển.`, room: view! };
     }
 
     const isCurseWord = word.length >= 9;
@@ -1110,9 +1178,9 @@ export async function handleRoomAction(
       const view = await getSanitizedRoomState(code, playerId);
       return { ok: false, error: `Enter a ${wordLen}-letter English word.`, room: view! };
     }
-    if (!isValidEnglishWord(guess)) {
+    if (!isValidEnglishWordServer(guess)) {
       const view = await getSanitizedRoomState(code, playerId);
-      return { ok: false, error: `"${guess}" is not in the dictionary.`, room: view! };
+      return { ok: false, error: `"${guess}" chưa có trong từ điển.`, room: view! };
     }
 
     const meta = safeParseJson<Record<string, unknown>>(rpRow.meta_json, {});
@@ -1225,6 +1293,185 @@ export async function handleRoomAction(
        WHERE room_id = ? AND player_id = ?`,
       [score, progressPct, accuracy, combo, finishedAt, nowIso, roomId, playerId]
     );
+  }
+
+  // === TERRITORY CLASH (5x5 SHARED BOARD) ===
+  if (gameType === "territory_clash" && type === "claim_tile") {
+    const tileIndex = Number(action.tileIndex);
+    const answerIdx = Number(action.answerIdx);
+    const tiles = Array.isArray(stateObj.tiles)
+      ? ([...(stateObj.tiles as TerritoryTile[])])
+      : [];
+    const tile = tiles[tileIndex];
+    if (!tile) {
+      const view = await getSanitizedRoomState(code, playerId);
+      return { ok: false, error: "Ô không hợp lệ.", room: view! };
+    }
+    const stealEnabled = Boolean(stateObj.stealEnabled);
+    if (tile.ownerId && tile.ownerId === playerId) {
+      const view = await getSanitizedRoomState(code, playerId);
+      return { ok: false, error: "Bạn đã sở hữu ô này rồi.", room: view! };
+    }
+    if (tile.ownerId && !stealEnabled) {
+      const view = await getSanitizedRoomState(code, playerId);
+      return { ok: false, error: "Ô này đã bị đối thủ chiếm!", room: view! };
+    }
+    if (answerIdx !== tile.correctIdx) {
+      const view = await getSanitizedRoomState(code, playerId);
+      return {
+        ok: false,
+        error: `Sai rồi! "${tile.en}" = "${tile.vi}". Ô tạm khóa 2 giây.`,
+        result: { correctVi: tile.vi },
+        room: view!,
+      };
+    }
+
+    const pInfo = await dbGet<{
+      display_name: string;
+      avatar_id: string;
+      accent_color: string;
+    }>(
+      `SELECT display_name, avatar_id, accent_color FROM avh_players WHERE id = ?`,
+      [playerId]
+    );
+    const wasStolen = Boolean(tile.ownerId);
+    const emoji = getAvatarMeta(pInfo?.avatar_id || "cyber-fox").emoji;
+    const ownerName = pInfo?.display_name || "Player";
+    const ownerColor = pInfo?.accent_color || "#22d3ee";
+
+    tiles[tileIndex] = {
+      ...tile,
+      ownerId: playerId,
+      ownerColor,
+      ownerEmoji: emoji,
+      ownerName,
+    };
+
+    let gained = tile.isCrown ? 160 : 80;
+    if (wasStolen) gained += 40;
+
+    // Check 12 Bingo lines
+    const completedLines = Array.isArray(stateObj.completedLines)
+      ? [...(stateObj.completedLines as { key: string; ownerId: string; ownerName: string }[])]
+      : [];
+    let bingoCount = 0;
+    for (let li = 0; li < BINGO_LINES.length; li++) {
+      const lineKey = `${playerId}-${li}`;
+      if (completedLines.some((l) => l.key === lineKey)) continue;
+      if (BINGO_LINES[li].every((idx) => tiles[idx]?.ownerId === playerId)) {
+        completedLines.push({ key: lineKey, ownerId: playerId, ownerName });
+        bingoCount++;
+        gained += 250;
+      }
+    }
+
+    const ownedCount = tiles.filter((t) => t.ownerId === playerId).length;
+    const nextScore = Number(rpRow.score || 0) + gained;
+    const nextCombo = Number(rpRow.combo || 0) + 1;
+
+    await dbRun(
+      `UPDATE avh_room_players
+       SET score = ?, progress_pct = ?, combo = ?, last_heartbeat_at = ?
+       WHERE room_id = ? AND player_id = ?`,
+      [nextScore, Math.round((ownedCount / 25) * 100), nextCombo, nowIso, roomId, playerId]
+    );
+
+    const lastEvent = bingoCount > 0
+      ? `🎉 BINGO! ${ownerName} nối 5 ô (+250 đ)!`
+      : wasStolen
+      ? `⚔️ ${ownerName} cướp ô "${tile.en}" (${tile.vi})!`
+      : `${emoji} ${ownerName} chiếm "${tile.en}" = ${tile.vi}`;
+
+    const nextState = {
+      ...stateObj,
+      tiles,
+      completedLines,
+      lastEvent,
+    };
+    await dbRun(
+      `UPDATE avh_rooms SET state_json = ?, updated_at = ? WHERE id = ?`,
+      [JSON.stringify(nextState), nowIso, roomId]
+    );
+
+    const view = await getSanitizedRoomState(code, playerId);
+    return { ok: true, result: { gained, bingoCount, tileVi: tile.vi }, room: view! };
+  }
+
+  // === WORD TUG (SHARED TUG-OF-WAR ROPE) ===
+  if (gameType === "word_tug" && type === "tug_pull") {
+    const correct = Boolean(action.correct);
+    const wordEn = String(action.wordEn || "").slice(0, 24);
+    const blueIds = Array.isArray(stateObj.teamBlueIds)
+      ? (stateObj.teamBlueIds as string[])
+      : [];
+    const isBlue = blueIds.includes(playerId);
+    const dir = isBlue ? -1 : 1; // Blue pulls left (-100), Red pulls right (+100)
+    const prevRope = Number(stateObj.ropePos || 0);
+
+    const pInfo = await dbGet<{ display_name: string }>(
+      `SELECT display_name FROM avh_players WHERE id = ?`,
+      [playerId]
+    );
+    const pName = pInfo?.display_name || "Player";
+
+    let nextCombo = Number(rpRow.combo || 0);
+    let nextScore = Number(rpRow.score || 0);
+    let delta = 0;
+    let pullMsg = "";
+
+    if (correct) {
+      nextCombo += 1;
+      const overdrive = nextCombo >= 3;
+      const strength = Math.min(18, (8 + Math.min(6, nextCombo)) * (overdrive ? 1.5 : 1));
+      delta = dir * Math.round(strength);
+      nextScore += Math.round(strength * 14);
+      pullMsg = `${isBlue ? "🔵" : "🔴"} ${pName} kéo ${overdrive ? "BẠO KÍCH " : ""}${Math.round(strength)}% (${wordEn})`;
+    } else {
+      nextCombo = 0;
+      delta = -dir * 5;
+      pullMsg = `💦 ${pName} trượt chân! Tụt 5%`;
+    }
+
+    const nextRope = Math.max(-100, Math.min(100, prevRope + delta));
+    const winnerTeam = nextRope <= -100 ? "blue" : nextRope >= 100 ? "red" : null;
+    const pullLog = [
+      pullMsg,
+      ...(Array.isArray(stateObj.pullLog) ? (stateObj.pullLog as string[]) : []),
+    ].slice(0, 6);
+
+    await dbRun(
+      `UPDATE avh_room_players
+       SET score = ?, combo = ?, progress_pct = ?, last_heartbeat_at = ?
+       WHERE room_id = ? AND player_id = ?`,
+      [
+        nextScore,
+        nextCombo,
+        Math.min(100, Math.round(isBlue ? Math.max(0, -nextRope) : Math.max(0, nextRope))),
+        nowIso,
+        roomId,
+        playerId,
+      ]
+    );
+
+    let nextState: Record<string, unknown> = {
+      ...stateObj,
+      ropePos: nextRope,
+      pullLog,
+      winnerTeam,
+      lastEvent: pullMsg,
+    };
+
+    if (winnerTeam) {
+      nextState = await finalizeRoomMatch(room, nextState);
+    } else {
+      await dbRun(
+        `UPDATE avh_rooms SET state_json = ?, updated_at = ? WHERE id = ?`,
+        [JSON.stringify(nextState), nowIso, roomId]
+      );
+    }
+
+    const view = await getSanitizedRoomState(code, playerId);
+    return { ok: true, result: { ropePos: nextRope, delta, winnerTeam }, room: view! };
   }
 
   // === NEURAL RUSH ===

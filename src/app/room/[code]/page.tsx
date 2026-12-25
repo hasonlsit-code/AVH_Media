@@ -22,8 +22,11 @@ import {
   getDefaultMode,
 } from "@/games/registry";
 import { soundEngine } from "@/games/audio";
+import { TerritoryClashArena } from "@/games/territory-clash/TerritoryClashArena";
+import { WordTugArena } from "@/games/word-tug/WordTugArena";
 import { FlashVocabArena } from "@/games/flash-vocab/FlashVocabArena";
 import { WordMatchArena } from "@/games/word-match/WordMatchArena";
+import { getAvatarMeta } from "@/server/shopCatalog";
 import { TypeForgeArena } from "@/games/typeforge/TypeForgeArena";
 import { WordBombArena } from "@/games/word-bomb/WordBombArena";
 import { CipherRaceArena } from "@/games/cipher-race/CipherRaceArena";
@@ -74,7 +77,7 @@ export default function PartyRoomPage() {
     if (!code) return;
     let active = true;
     const pollMs =
-      room?.status === "playing" || room?.status === "countdown" ? 420 : 1300;
+      room?.status === "playing" || room?.status === "countdown" ? 300 : 1200;
     const iv = setInterval(async () => {
       if (!active) return;
       const res = await fetch(`/api/rooms/${code}/state`, { cache: "no-store" });
@@ -333,11 +336,15 @@ export default function PartyRoomPage() {
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="font-display text-xs font-bold">{g.name}</span>
-                      {g.easyRecommended && (
+                      {g.coopHighlight ? (
+                        <span className="rounded bg-fuchsia-500/25 px-1.5 py-0.5 text-[9px] font-bold text-fuchsia-200">
+                          CHUNG
+                        </span>
+                      ) : g.easyRecommended ? (
                         <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
                           DỄ
                         </span>
-                      )}
+                      ) : null}
                     </div>
                     <div className="mt-0.5 text-[10px] opacity-80">{g.tagline}</div>
                   </button>
@@ -518,6 +525,40 @@ export default function PartyRoomPage() {
       {/* ĐANG CHƠI */}
       {room.status === "playing" && (
         <div>
+          {room.gameType === "territory_clash" && (
+            <TerritoryClashArena
+              difficulty={room.difficulty}
+              seed={room.roundSeed}
+              isMultiplayer
+              selfPlayerId={player.id}
+              selfName={player.displayName}
+              selfEmoji={getAvatarMeta(player.avatarId).emoji}
+              selfColor={player.accentColor}
+              timeLimitSec={Number(room.state.timeLimitSec || 75)}
+              players={room.players}
+              serverState={room.state}
+              onClaimTile={async (tileIndex, answerIdx) => {
+                const res = await sendAction({ type: "claim_tile", tileIndex, answerIdx });
+                return { ok: res.ok, error: res.error, result: res.result };
+              }}
+            />
+          )}
+
+          {room.gameType === "word_tug" && (
+            <WordTugArena
+              difficulty={room.difficulty}
+              seed={room.roundSeed}
+              isMultiplayer
+              selfPlayerId={player.id}
+              timeLimitSec={Number(room.state.timeLimitSec || 60)}
+              players={room.players}
+              serverState={room.state}
+              onPull={async (payload) => {
+                await sendAction({ type: "tug_pull", ...payload });
+              }}
+            />
+          )}
+
           {room.gameType === "flash_vocab" && (
             <FlashVocabArena
               mode="sprint"
@@ -634,6 +675,15 @@ export default function PartyRoomPage() {
             <p className="text-xs text-slate-400">
               {gameMeta.name} • Cấp độ {room.difficulty}
             </p>
+            {room.gameType === "word_tug" && (
+              <div className="mt-3 inline-block rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-1.5 font-display text-sm font-bold text-amber-200">
+                {Number(room.state.ropePos || 0) < 0
+                  ? "🔵 ĐỘI XANH CHIẾN THẮNG!"
+                  : Number(room.state.ropePos || 0) > 0
+                  ? "🔴 ĐỘI ĐỎ CHIẾN THẮNG!"
+                  : "🤝 HÒA NHAU!"}
+              </div>
+            )}
             {Array.isArray(room.state.revealedSecrets) && (
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 {(room.state.revealedSecrets as string[]).map((w, idx) => (

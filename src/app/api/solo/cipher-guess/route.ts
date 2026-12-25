@@ -4,8 +4,8 @@ import { dbGet, dbRun } from "@/server/db";
 import {
   evaluateCipherGuess,
   getCipherTargetsByLength,
-  isValidEnglishWord,
 } from "@/games/data/englishDictionary";
+import { isValidEnglishWordServer } from "@/server/fullDictionary";
 import { mulberry32 } from "@/games/registry";
 
 export async function POST(req: Request) {
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    if (!isValidEnglishWord(guess)) {
+    if (!isValidEnglishWordServer(guess)) {
       return NextResponse.json(
         { error: `"${guess}" is not in the dictionary.` },
         { status: 400 }

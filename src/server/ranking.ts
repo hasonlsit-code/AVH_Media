@@ -1,6 +1,8 @@
 import type { DifficultyLevel, GameStat, GameType, RankInfo, RankTier } from "@/types/game";
 
 export const ALL_GAMES: GameType[] = [
+  "territory_clash",
+  "word_tug",
   "flash_vocab",
   "word_match",
   "typeforge",
@@ -107,11 +109,11 @@ export function applyXpGain(
 export function computeGlobalRp(stats: GameStat[]): number {
   if (!stats.length) return 1000;
   const sorted = [...stats].sort((a, b) => b.rankPoints - a.rankPoints);
-  const weights = [0.35, 0.25, 0.2, 0.12, 0.05, 0.03];
+  const weights = [0.3, 0.22, 0.16, 0.12, 0.08, 0.06, 0.04, 0.02];
   let total = 0;
   let wSum = 0;
   for (let i = 0; i < sorted.length; i++) {
-    const w = weights[i] ?? 0.03;
+    const w = weights[i] ?? 0.02;
     total += sorted[i].rankPoints * w;
     wSum += w;
   }
@@ -165,7 +167,12 @@ export function calculateRewards(input: RewardCalcInput) {
   if (input.gameType === "typeforge") {
     baseXp = 25 + Math.round(input.wpm * 0.9 + Math.min(120, input.score / 12));
     baseCoins = 14 + Math.round(input.wpm * 0.45 + Math.min(60, input.score / 25));
-  } else if (input.gameType === "flash_vocab" || input.gameType === "word_match") {
+  } else if (
+    input.gameType === "flash_vocab" ||
+    input.gameType === "word_match" ||
+    input.gameType === "territory_clash" ||
+    input.gameType === "word_tug"
+  ) {
     baseXp = 28 + Math.round(Math.min(165, input.score * 0.14));
     baseCoins = 16 + Math.round(Math.min(85, input.score * 0.08));
   } else if (input.gameType === "word_bomb") {

@@ -13,9 +13,11 @@ import {
   Grid3x3,
   Keyboard,
   Layers,
+  Map as MapIcon,
   Play,
   Plus,
   Sparkles,
+  Swords,
   Trophy,
   Users,
 } from "lucide-react";
@@ -25,6 +27,8 @@ import { AvatarBadge, RankPill } from "@/components/AvatarBadge";
 import type { GameType, LeaderboardEntry } from "@/types/game";
 
 const GAME_ICONS: Record<GameType, React.ComponentType<{ className?: string }>> = {
+  territory_clash: MapIcon,
+  word_tug: Swords,
   flash_vocab: BookOpenCheck,
   word_match: Layers,
   typeforge: Keyboard,
@@ -84,7 +88,7 @@ export default function HubHomePage() {
         <div className="relative grid gap-8 lg:grid-cols-[1.25fr_0.95fr] lg:items-center">
           <div className="space-y-4">
             <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-emerald-300">
-              <Sparkles className="h-3.5 w-3.5" /> 6 Game Tiếng Anh • Giải Thích 100% Tiếng Việt
+              <Sparkles className="h-3.5 w-3.5" /> 8 Game Tiếng Anh • Từ Điển 275.000+ Từ • Giải Thích Tiếng Việt
             </div>
             <h1 className="font-display text-4xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl">
               CHƠI VUI DỄ HIỂU.{" "}
@@ -213,11 +217,15 @@ export default function HubHomePage() {
                           <h3 className="font-display text-xl font-bold tracking-wider text-white">
                             {game.name}
                           </h3>
-                          {game.easyRecommended && (
+                          {game.coopHighlight ? (
+                            <span className="rounded-full border border-fuchsia-400/50 bg-fuchsia-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-fuchsia-200">
+                              Cùng thao tác • Hot
+                            </span>
+                          ) : game.easyRecommended ? (
                             <span className="rounded-full border border-emerald-400/45 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-200">
                               Siêu dễ • Đề xuất
                             </span>
-                          )}
+                          ) : null}
                         </div>
                         <div className="text-xs font-medium" style={{ color: game.accent }}>
                           {game.tagline}

@@ -1,4 +1,6 @@
 export type GameType =
+  | "territory_clash"
+  | "word_tug"
   | "flash_vocab"
   | "word_match"
   | "typeforge"

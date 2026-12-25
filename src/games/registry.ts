@@ -25,6 +25,7 @@ export interface GameRegistryEntry {
   description: string;
   howToPlay: string;
   easyRecommended?: boolean;
+  coopHighlight?: boolean;
   accent: string;
   glowClass: string;
   badgeClass: string;
@@ -43,6 +44,74 @@ export const DIFFICULTY_SPECS: DifficultySpec[] = [
 ];
 
 export const GAME_REGISTRY: Record<GameType, GameRegistryEntry> = {
+  territory_clash: {
+    id: "territory_clash",
+    name: "TERRITORY CLASH",
+    tagline: "Tranh Lãnh Thổ 5×5 (Cùng Thao Tác)",
+    description:
+      "Cả phòng cùng bấm trực tiếp lên 1 bàn cờ 5×5 chung! Chọn đúng nghĩa Tiếng Việt để chiếm ô, giành ô Vương Miện x2 điểm, nối 5 ô BINGO +250 điểm và chặn đường đối thủ!",
+    howToPlay:
+      "Không cần chờ lượt! Bấm ô Tiếng Anh bất kỳ → chọn đúng nghĩa Tiếng Việt (phím 1–4) để cắm cờ chiếm đất. Từ Cấp 3 trở lên được cướp ô đối thủ!",
+    easyRecommended: true,
+    coopHighlight: true,
+    accent: "#c084fc",
+    glowClass: "avh-glow-violet",
+    badgeClass: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-400/40",
+    gradientClass: "from-fuchsia-500/20 via-purple-500/5 to-transparent",
+    skillFocus: "Cùng Thao Tác • Chiến Thuật • Siêu Dễ",
+    modes: [
+      {
+        id: "clash",
+        label: "Chiếm Đất 5×5",
+        description: "Cả phòng cùng tranh 25 ô đất trên 1 bàn cờ trực tiếp (Solo đấu Bot AI).",
+        minPlayers: 1,
+        maxPlayers: 8,
+        supportsSolo: true,
+        supportsMultiplayer: true,
+      },
+    ],
+    difficultyNotes: {
+      1: "Từ vựng dễ • Không cướp ô • Bot chậm",
+      2: "Giao tiếp & công việc • Không cướp ô",
+      3: "Thành ngữ • BẬT CƯỚP Ô ĐỐI THỦ!",
+      4: "IELTS & Tech • Cướp ô liên hoàn",
+      5: "Từ học thuật • Bot siêu nhanh & cướp ô",
+    },
+  },
+  word_tug: {
+    id: "word_tug",
+    name: "WORD TUG",
+    tagline: "Kéo Co Tiếng Anh (Đội Xanh vs Đội Đỏ)",
+    description:
+      "Cả 2 bên cùng giật 1 sợi dây kéo co ngay giữa màn hình! Trả lời đúng nghĩa Tiếng Việt nhanh hơn để kéo cờ về phía mình, chuỗi 3x kích hoạt Kéo Bạo Kích x2!",
+    howToPlay:
+      "Đọc từ Tiếng Anh rồi bấm nhanh nghĩa Tiếng Việt (phím 1–4). Đúng thì kéo dây mạnh về phe mình; sai bị trượt chân tụt dây! Solo đấu trực tiếp Bot Titan.",
+    easyRecommended: true,
+    coopHighlight: true,
+    accent: "#fb923c",
+    glowClass: "avh-glow-amber",
+    badgeClass: "bg-orange-500/15 text-orange-300 border-orange-400/40",
+    gradientClass: "from-orange-500/20 via-cyan-500/5 to-transparent",
+    skillFocus: "Cùng Kéo Dây • Đối Kháng 1v1 / 2v2",
+    modes: [
+      {
+        id: "tug",
+        label: "Kéo Co Đối Kháng",
+        description: "Chia 2 đội Xanh – Đỏ cùng kéo 1 lá cờ (Solo vs Bot Titan).",
+        minPlayers: 1,
+        maxPlayers: 8,
+        supportsSolo: true,
+        supportsMultiplayer: true,
+      },
+    ],
+    difficultyNotes: {
+      1: "Từ vựng cơ bản • Bot kéo chậm dễ thắng",
+      2: "Từ giao tiếp • Bot tốc độ vừa",
+      3: "Cụm động từ • Bot phản xạ nhanh",
+      4: "IELTS & Tech • Cuộc chiến giằng co",
+      5: "Từ học thuật • Bot Titan kéo cực mạnh",
+    },
+  },
   flash_vocab: {
     id: "flash_vocab",
     name: "FLASH VOCAB",
@@ -294,6 +363,8 @@ export const GAME_REGISTRY: Record<GameType, GameRegistryEntry> = {
 };
 
 export const GAME_LIST: GameRegistryEntry[] = [
+  GAME_REGISTRY.territory_clash,
+  GAME_REGISTRY.word_tug,
   GAME_REGISTRY.flash_vocab,
   GAME_REGISTRY.word_match,
   GAME_REGISTRY.typeforge,
@@ -304,6 +375,8 @@ export const GAME_LIST: GameRegistryEntry[] = [
 
 export function isValidGameType(v: string): v is GameType {
   return (
+    v === "territory_clash" ||
+    v === "word_tug" ||
     v === "flash_vocab" ||
     v === "word_match" ||
     v === "typeforge" ||

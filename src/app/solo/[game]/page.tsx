@@ -17,8 +17,11 @@ import {
 } from "lucide-react";
 import { DIFFICULTY_SPECS, GAME_REGISTRY, getDefaultMode, isValidGameType } from "@/games/registry";
 import { speakEnglish } from "@/games/speech";
+import { TerritoryClashArena } from "@/games/territory-clash/TerritoryClashArena";
+import { WordTugArena } from "@/games/word-tug/WordTugArena";
 import { FlashVocabArena } from "@/games/flash-vocab/FlashVocabArena";
 import { WordMatchArena } from "@/games/word-match/WordMatchArena";
+import { getAvatarMeta } from "@/server/shopCatalog";
 import { TypeForgeArena } from "@/games/typeforge/TypeForgeArena";
 import { WordBombArena } from "@/games/word-bomb/WordBombArena";
 import { CipherRaceArena } from "@/games/cipher-race/CipherRaceArena";
@@ -243,6 +246,34 @@ export default function SoloGamePage() {
       {/* Đấu trường đang chạy */}
       {run && !reward && player && (
         <div>
+          {gameType === "territory_clash" && (
+            <TerritoryClashArena
+              key={run.runId}
+              difficulty={run.difficulty}
+              seed={run.seed}
+              isMultiplayer={false}
+              selfPlayerId={player.id}
+              selfName={player.displayName}
+              selfEmoji={getAvatarMeta(player.avatarId).emoji}
+              selfColor={player.accentColor}
+              stealEnabled={Boolean(run.setup.stealEnabled)}
+              timeLimitSec={Number(run.setup.timeLimitSec || 75)}
+              onSoloFinish={(p) => void submitSolo(p)}
+            />
+          )}
+
+          {gameType === "word_tug" && (
+            <WordTugArena
+              key={run.runId}
+              difficulty={run.difficulty}
+              seed={run.seed}
+              isMultiplayer={false}
+              selfPlayerId={player.id}
+              timeLimitSec={Number(run.setup.timeLimitSec || 60)}
+              onSoloFinish={(p) => void submitSolo(p)}
+            />
+          )}
+
           {gameType === "flash_vocab" && (
             <FlashVocabArena
               key={run.runId}

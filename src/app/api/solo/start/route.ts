@@ -85,6 +85,17 @@ export async function POST(req: Request) {
         ...clientSetup,
         totalBoards: 3,
       };
+    } else if (gameType === "territory_clash") {
+      clientSetup = {
+        ...clientSetup,
+        stealEnabled: difficulty >= 3,
+        timeLimitSec: 75,
+      };
+    } else if (gameType === "word_tug") {
+      clientSetup = {
+        ...clientSetup,
+        timeLimitSec: 60,
+      };
     }
 
     await dbRun(

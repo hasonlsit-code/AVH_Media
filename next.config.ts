@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["pg"],
+  serverExternalPackages: ["pg", "an-array-of-english-words"],
   webpack: (config, { isServer }) => {
     if (isServer) {
       const existing = config.externals || [];

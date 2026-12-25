@@ -307,3 +307,121 @@ export function generateWordMatchBoards(
   }
   return boards;
 }
+
+export interface TerritoryTile {
+  index: number;
+  en: string;
+  ipa: string;
+  pos: string;
+  vi: string;
+  exampleEn: string;
+  exampleVi: string;
+  options: string[];
+  correctIdx: number;
+  isCrown: boolean;
+  ownerId: string | null;
+  ownerColor: string | null;
+  ownerEmoji: string | null;
+  ownerName: string | null;
+}
+
+export const BINGO_LINES: number[][] = [
+  // 5 horizontal rows
+  [0, 1, 2, 3, 4],
+  [5, 6, 7, 8, 9],
+  [10, 11, 12, 13, 14],
+  [15, 16, 17, 18, 19],
+  [20, 21, 22, 23, 24],
+  // 5 vertical cols
+  [0, 5, 10, 15, 20],
+  [1, 6, 11, 16, 21],
+  [2, 7, 12, 17, 22],
+  [3, 8, 13, 18, 23],
+  [4, 9, 14, 19, 24],
+  // 2 diagonals
+  [0, 6, 12, 18, 24],
+  [4, 8, 12, 16, 20],
+];
+
+export function generateTerritoryBoard(
+  seed: number,
+  difficulty: DifficultyLevel
+): TerritoryTile[] {
+  const rng = mulberry32(seed + difficulty * 631 + 77);
+  const primary = [...BILINGUAL_VOCAB.filter((v) => v.level === difficulty)];
+  const secondary = [
+    ...BILINGUAL_VOCAB.filter((v) => v.level !== difficulty),
+  ].sort((a, b) => Math.abs(a.level - difficulty) - Math.abs(b.level - difficulty));
+
+  const shuffle = <T,>(arr: T[]) => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+  };
+
+  shuffle(primary);
+  const picked: VocabItem[] = [];
+  const used = new Set<string>();
+  for (const v of [...primary, ...secondary]) {
+    if (picked.length >= 25) break;
+    if (!used.has(v.en)) {
+      used.add(v.en);
+      picked.push(v);
+    }
+  }
+  shuffle(picked);
+
+  return picked.map((vocab, index) => {
+    const others = BILINGUAL_VOCAB.filter(
+      (o) => o.en !== vocab.en && o.vi !== vocab.vi
+    );
+    const distractors: string[] = [];
+    const usedVi = new Set<string>([vocab.vi]);
+    let guard = 0;
+    while (distractors.length < 3 && guard < 80) {
+      guard++;
+      const c = others[Math.floor(rng() * others.length)];
+      if (!usedVi.has(c.vi)) {
+        usedVi.add(c.vi);
+        distractors.push(c.vi);
+      }
+    }
+    const opts = [vocab.vi, ...distractors];
+    shuffle(opts);
+    const correctIdx = opts.indexOf(vocab.vi);
+    return {
+      index,
+      en: vocab.en,
+      ipa: vocab.ipa,
+      pos: vocab.pos,
+      vi: vocab.vi,
+      exampleEn: vocab.exampleEn,
+      exampleVi: vocab.exampleVi,
+      options: opts,
+      correctIdx,
+      isCrown: index === 12,
+      ownerId: null,
+      ownerColor: null,
+      ownerEmoji: null,
+      ownerName: null,
+    };
+  });
+}
+
+export function generateTugQuestions(
+  seed: number,
+  difficulty: DifficultyLevel,
+  count = 50
+): FlashVocabQuestion[] {
+  const out: FlashVocabQuestion[] = [];
+  let batch = 0;
+  while (out.length < count) {
+    const d = ((((difficulty - 1 + (batch === 0 ? 0 : batch)) % 5) + 1) as DifficultyLevel);
+    const chunk = generateFlashVocabQuestions(seed + batch * 1009, d, 25);
+    out.push(...chunk);
+    batch++;
+  }
+  return out.slice(0, count).map((q, idx) => ({ ...q, index: idx }));
+}
+

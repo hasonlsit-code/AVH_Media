@@ -85,12 +85,12 @@ export function CreateRoomModal() {
           Tạo Phòng Chơi Mới
         </h2>
         <p className="text-xs text-slate-400">
-          Chỉ 1 mã phòng 6 ký tự — cả nhóm có thể đổi qua lại cả 6 game ngay trong sảnh chờ.
+          Chỉ 1 mã phòng 6 ký tự — cả nhóm có thể đổi qua lại cả 8 game ngay trong sảnh chờ.
         </p>
 
         <form onSubmit={handleCreate} className="mt-5 space-y-4">
           {/* Chọn game */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {GAME_LIST.map((g) => (
               <button
                 key={g.id}
@@ -104,13 +104,17 @@ export function CreateRoomModal() {
               >
                 <div className="flex items-center justify-between gap-1">
                   <div className="font-display text-xs font-bold text-white">{g.name}</div>
-                  {g.easyRecommended && (
+                  {g.coopHighlight ? (
+                    <span className="rounded bg-fuchsia-500/25 px-1.5 py-0.5 text-[9px] font-bold text-fuchsia-200">
+                      CHUNG
+                    </span>
+                  ) : g.easyRecommended ? (
                     <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
                       DỄ
                     </span>
-                  )}
+                  ) : null}
                 </div>
-                <div className="mt-0.5 text-[11px] text-slate-400">{g.tagline}</div>
+                <div className="mt-0.5 text-[10px] text-slate-400">{g.tagline}</div>
               </button>
             ))}
           </div>

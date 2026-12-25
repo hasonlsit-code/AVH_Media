@@ -208,11 +208,26 @@ export function WordBombArena({
       return;
     }
     if (!isValidEnglishWord(word)) {
-      soundEngine.playError();
-      setShake(true);
-      setTimeout(() => setShake(false), 280);
-      setFeedback({ text: `"${word.toUpperCase()}" chưa có trong từ điển.`, tone: "err" });
-      return;
+      // Fallback to full 275k English dictionary on server
+      setSubmitting(true);
+      let serverValid = false;
+      try {
+        const chk = await fetch(`/api/dictionary/check?word=${encodeURIComponent(word)}`);
+        if (chk.ok) {
+          const d = (await chk.json()) as { valid?: boolean };
+          serverValid = Boolean(d.valid);
+        }
+      } catch {
+        serverValid = false;
+      }
+      setSubmitting(false);
+      if (!serverValid) {
+        soundEngine.playError();
+        setShake(true);
+        setTimeout(() => setShake(false), 280);
+        setFeedback({ text: `"${word.toUpperCase()}" chưa có trong từ điển.`, tone: "err" });
+        return;
+      }
     }
 
     // Accepted!
