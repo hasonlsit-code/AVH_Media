@@ -1,155 +1,111 @@
-import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import {
-  dbGet,
-  dbRun,
-  getSetting,
-  hashPassword,
-  makeInitialsAvatar,
-} from "@/server/db";
-import { generateOtpCode } from "@/server/auth";
-import { sendActivationEmail } from "@/server/mailer";
+  buildSessionCookieOptions,
+  createSession,
+  ensurePlayerDefaults,
+  getSessionPlayerId,
+  hydratePlayerProfile,
+  SESSION_COOKIE_NAME,
+} from "@/server/auth";
+import { dbGet, dbRun, generateId, hashPassword } from "@/server/db";
+import { ACCENT_COLORS, AVATAR_CATALOG } from "@/server/shopCatalog";
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const email = String(body.email || "").trim().toLowerCase();
-    const password = String(body.password || "");
-    const fullName = String(body.fullName || "").trim();
-    const jobTitle = String(body.jobTitle || "Thành viên").trim();
-    const birthday = String(body.birthday || "").trim();
-    const inviteCode = String(body.inviteCode || "").trim();
+    const body = (await req.json().catch(() => ({}))) as {
+      username?: string;
+      password?: string;
+      displayName?: string;
+      avatarId?: string;
+      accentColor?: string;
+      claimGuest?: boolean;
+    };
 
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const username = (body.username || "").trim().toLowerCase();
+    const password = body.password || "";
+
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
       return NextResponse.json(
-        { error: "Địa chỉ email không hợp lệ." },
+        { error: "Username must be 3–20 letters, numbers, or underscores." },
         { status: 400 }
       );
     }
-    if (!fullName || fullName.length < 2) {
+    if (password.length < 6 || password.length > 64) {
       return NextResponse.json(
-        { error: "Vui lòng nhập đầy đủ họ và tên." },
-        { status: 400 }
-      );
-    }
-    if (password.length < 6) {
-      return NextResponse.json(
-        { error: "Mật khẩu phải có ít nhất 6 ký tự." },
-        { status: 400 }
-      );
-    }
-    if (!birthday || !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) {
-      return NextResponse.json(
-        { error: "Vui lòng chọn ngày sinh hợp lệ." },
+        { error: "Password must be at least 6 characters." },
         { status: 400 }
       );
     }
 
-    const requireInvite =
-      (await getSetting("require_invite_code", "false")) === "true";
-    const expectedInvite = (await getSetting("invite_code", "")).trim();
-    if (
-      requireInvite &&
-      expectedInvite &&
-      inviteCode.toUpperCase() !== expectedInvite.toUpperCase()
-    ) {
-      return NextResponse.json(
-        { error: "Mã mời nội bộ không chính xác." },
-        { status: 403 }
-      );
-    }
-
-    const existing = await dbGet<{ id: string; is_verified: number }>(
-      "SELECT id, is_verified FROM users WHERE LOWER(email) = LOWER(?)",
-      [email]
+    const existing = await dbGet<{ id: string }>(
+      `SELECT id FROM avh_players WHERE username = ?`,
+      [username]
     );
-
-    if (existing && Number(existing.is_verified) === 1) {
+    if (existing) {
       return NextResponse.json(
-        { error: "Email này đã được đăng ký và kích hoạt. Vui lòng đăng nhập." },
+        { error: "Username is already taken." },
         { status: 409 }
       );
     }
 
-    const now = new Date();
-    const nowIso = now.toISOString();
     const passwordHash = hashPassword(password);
-    let userId: string;
+    const currentId = await getSessionPlayerId(req);
 
-    if (existing) {
-      userId = existing.id;
-      await dbRun(
-        `UPDATE users
-         SET password_hash = ?, full_name = ?, avatar_url = ?, department = '', job_title = ?, birthday = ?, updated_at = ?
-         WHERE id = ?`,
-        [
-          passwordHash,
-          fullName,
-          makeInitialsAvatar(fullName),
-          jobTitle || "Thành viên",
-          birthday,
-          nowIso,
-          userId,
-        ]
+    // Seamless Guest-to-Account Claim: preserves 100% of Level, XP, Coins, Mastery, Inventory & History!
+    if (currentId && body.claimGuest !== false) {
+      const curRow = await dbGet<{ id: string; is_guest: number; display_name: string }>(
+        `SELECT id, is_guest, display_name FROM avh_players WHERE id = ?`,
+        [currentId]
       );
-    } else {
-      userId = `u-${crypto.randomUUID()}`;
-      await dbRun(
-        `INSERT INTO users
-          (id, email, password_hash, full_name, avatar_url, role, department, job_title, birthday, hide_birth_year, bio, is_verified, last_seen_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 'member', '', ?, ?, 0, '', 0, '', ?, ?)`,
-        [
-          userId,
-          email,
-          passwordHash,
-          fullName,
-          makeInitialsAvatar(fullName),
-          jobTitle || "Thành viên",
-          birthday,
-          nowIso,
-          nowIso,
-        ]
-      );
+      if (curRow && Boolean(curRow.is_guest)) {
+        const cleanDisplay =
+          (body.displayName || curRow.display_name || username).trim().slice(0, 20) ||
+          username;
+        await dbRun(
+          `UPDATE avh_players
+           SET username = ?, password_hash = ?, is_guest = 0, display_name = ?, last_seen_at = ?
+           WHERE id = ?`,
+          [username, passwordHash, cleanDisplay, new Date().toISOString(), currentId]
+        );
+        const player = await hydratePlayerProfile(currentId);
+        return NextResponse.json({ player, claimed: true });
+      }
     }
 
-    await dbRun(
-      "UPDATE email_verifications SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
-      [nowIso, userId]
+    // Create fresh registered account
+    const displayName =
+      (body.displayName || username).trim().slice(0, 20) || username;
+    const avatar = AVATAR_CATALOG.find(
+      (a) => a.id === body.avatarId && !a.isPremium
     );
+    const avatarId = avatar ? avatar.id : "cyber-fox";
+    const accentColor = ACCENT_COLORS.includes(body.accentColor || "")
+      ? (body.accentColor as string)
+      : avatar?.defaultColor || "#22d3ee";
 
-    const code = generateOtpCode();
-    const expiresAt = new Date(now.getTime() + 15 * 60 * 1000).toISOString();
+    const id = generateId("ply");
+    const now = new Date().toISOString();
+
     await dbRun(
-      `INSERT INTO email_verifications (id, user_id, email, code, expires_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [`otp-${crypto.randomUUID()}`, userId, email, code, expiresAt, nowIso]
+      `INSERT INTO avh_players (
+         id, username, password_hash, is_guest, display_name, avatar_id, accent_color,
+         frame_id, title_id, sound_pack, level, xp, coins, global_rp,
+         games_played, games_won, win_streak, best_win_streak, created_at, last_seen_at
+       ) VALUES (?, ?, ?, 0, ?, ?, ?, 'frame-default', 'title-rookie', 'sfx-thock', 1, 0, 350, 1000, 0, 0, 0, 0, ?, ?)`,
+      [id, username, passwordHash, displayName, avatarId, accentColor, now, now]
     );
+    await ensurePlayerDefaults(id);
 
-    const mailResult = await sendActivationEmail({
-      to: email,
-      fullName,
-      code,
-    });
+    const token = await createSession(id);
+    const player = await hydratePlayerProfile(id);
 
-    return NextResponse.json({
-      ok: true,
-      requiresVerification: true,
-      email,
-      sentVia: mailResult.provider,
-      sentToRealEmail: mailResult.sentToRealEmail,
-      outboxPreviewUrl: mailResult.outboxId
-        ? `/api/dev-mail?id=${encodeURIComponent(mailResult.outboxId)}`
-        : null,
-    });
+    const res = NextResponse.json({ player, claimed: false }, { status: 201 });
+    res.cookies.set(SESSION_COOKIE_NAME, token, buildSessionCookieOptions());
+    return res;
   } catch (err) {
     console.error("[POST /api/auth/register]", err);
     return NextResponse.json(
-      {
-        error:
-          err instanceof Error
-            ? `Không thể đăng ký hoặc gửi email: ${err.message}`
-            : "Đã xảy ra lỗi khi đăng ký.",
-      },
+      { error: "Failed to register account." },
       { status: 500 }
     );
   }

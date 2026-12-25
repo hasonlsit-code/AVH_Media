@@ -1,26 +1,31 @@
 @import "tailwindcss";
 
 :root {
-  --avm-primary: #4dc0c4;
-  --avm-primary-hover: #36a6aa;
-  --avm-primary-soft: #e6f7f8;
-  --avm-navy: #102848;
-  --avm-navy-soft: #1e3f66;
-  --avm-canvas: #f4fafa;
-  --avm-surface: #ffffff;
-  --avm-border: #dff0f1;
-  --avm-gold: #f4d03f;
+  --avh-bg: #070b14;
+  --avh-bg-elevated: #0d1424;
+  --avh-surface: rgba(13, 20, 36, 0.82);
+  --avh-surface-strong: #111a2e;
+  --avh-border: rgba(148, 163, 184, 0.14);
+  --avh-border-bright: rgba(34, 211, 238, 0.38);
+  --avh-cyan: #22d3ee;
+  --avh-violet: #a78bfa;
+  --avh-emerald: #34d399;
+  --avh-amber: #fbbf24;
+  --avh-rose: #fb7185;
+  --avh-text: #f1f5f9;
+  --avh-muted: #94a3b8;
 }
 
 @theme inline {
-  --color-brand-primary: var(--avm-primary);
-  --color-brand-primary-hover: var(--avm-primary-hover);
-  --color-brand-soft: var(--avm-primary-soft);
-  --color-brand-navy: var(--avm-navy);
-  --color-brand-canvas: var(--avm-canvas);
-  --color-brand-border: var(--avm-border);
-  --color-brand-gold: var(--avm-gold);
-  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --color-avh-bg: var(--avh-bg);
+  --color-avh-cyan: var(--avh-cyan);
+  --color-avh-violet: var(--avh-violet);
+  --color-avh-emerald: var(--avh-emerald);
+  --color-avh-amber: var(--avh-amber);
+  --color-avh-rose: var(--avh-rose);
+  --font-sans: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --font-display: "Chakra Petch", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
 * {
@@ -31,417 +36,91 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: #eaf4f8;
+  min-height: 100%;
+  background-color: var(--avh-bg);
   background-image:
-    radial-gradient(at 8% 6%, rgba(77, 192, 196, 0.2) 0px, transparent 46%),
-    radial-gradient(at 92% 8%, rgba(220, 38, 38, 0.08) 0px, transparent 40%),
-    radial-gradient(at 80% 88%, rgba(244, 208, 63, 0.12) 0px, transparent 44%),
-    radial-gradient(at 20% 92%, rgba(21, 128, 61, 0.08) 0px, transparent 48%);
+    radial-gradient(ellipse 80% 50% at 15% -10%, rgba(34, 211, 238, 0.14), transparent 55%),
+    radial-gradient(ellipse 65% 45% at 88% 5%, rgba(167, 139, 250, 0.12), transparent 55%),
+    radial-gradient(ellipse 60% 45% at 50% 105%, rgba(16, 185, 129, 0.08), transparent 55%),
+    linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+  background-size: auto, auto, auto, 42px 42px, 42px 42px;
   background-attachment: fixed;
-  color: var(--avm-navy);
-  font-family: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--avh-text);
   -webkit-font-smoothing: antialiased;
 }
 
-/* Custom subtle blue-white scrollbar */
+.font-display {
+  font-family: "Chakra Petch", system-ui, sans-serif;
+}
+
+.font-mono-code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* Glass surfaces */
+.avh-card {
+  background: linear-gradient(180deg, rgba(17, 26, 46, 0.86) 0%, rgba(11, 17, 30, 0.92) 100%);
+  border: 1px solid var(--avh-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 18px 48px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.avh-card-interactive {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, box-shadow 220ms ease;
+}
+
+.avh-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(34, 211, 238, 0.42);
+  box-shadow: 0 22px 54px -20px rgba(34, 211, 238, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.avh-glow-cyan {
+  box-shadow: 0 0 28px -6px rgba(34, 211, 238, 0.45);
+}
+
+.avh-glow-amber {
+  box-shadow: 0 0 28px -6px rgba(251, 191, 36, 0.45);
+}
+
+.avh-glow-rose {
+  box-shadow: 0 0 28px -6px rgba(251, 113, 133, 0.45);
+}
+
+.avh-glow-violet {
+  box-shadow: 0 0 28px -6px rgba(167, 139, 250, 0.45);
+}
+
+.avh-glow-emerald {
+  box-shadow: 0 0 28px -6px rgba(52, 211, 153, 0.45);
+}
+
+/* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: rgba(7, 11, 20, 0.4);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cde6e8;
+  background: rgba(148, 163, 184, 0.26);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #4dc0c4;
+  background: rgba(34, 211, 238, 0.55);
 }
 
-/* Ẩn hoàn toàn thanh cuộn thô nhưng vẫn cuộn chuột/chạm mượt mà */
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
-@keyframes floatSlow {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
-.animate-float-slow {
-  animation: floatSlow 3.5s ease-in-out infinite;
-}
-
-@keyframes fadeIn {
+/* Keyframes */
+@keyframes avhFadeUp {
   from {
     opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes popIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.animate-fade-in {
-  animation: fadeIn 160ms ease-out;
-}
-
-/* Chuyển động bước chân & nhún nhẹ của Gà Đồng Hành */
-@keyframes chickenBob {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-2.6px) rotate(-2deg);
-  }
-}
-
-@keyframes chickenLegA {
-  0%, 100% {
-    transform: rotate(-14deg);
-  }
-  50% {
-    transform: rotate(16deg);
-  }
-}
-
-@keyframes chickenLegB {
-  0%, 100% {
-    transform: rotate(16deg);
-  }
-  50% {
-    transform: rotate(-14deg);
-  }
-}
-
-@keyframes chickenWing {
-  0%, 100% {
-    transform: rotate(0deg);
-  }
-  50% {
-    transform: rotate(-12deg);
-  }
-}
-
-@keyframes chickenDangle {
-  0%, 100% {
-    transform: rotate(-10deg);
-  }
-  50% {
-    transform: rotate(10deg);
-  }
-}
-
-.chicken-body-bob {
-  transform-box: fill-box;
-  transform-origin: center bottom;
-  animation: chickenBob 0.44s ease-in-out infinite;
-}
-
-.chicken-leg-a {
-  transform-box: fill-box;
-  transform-origin: 50% 0%;
-  animation: chickenLegA 0.44s ease-in-out infinite;
-}
-
-.chicken-leg-b {
-  transform-box: fill-box;
-  transform-origin: 50% 0%;
-  animation: chickenLegB 0.44s ease-in-out infinite;
-}
-
-.chicken-wing-flap {
-  transform-box: fill-box;
-  transform-origin: 35% 35%;
-  animation: chickenWing 0.44s ease-in-out infinite;
-}
-
-.chicken-dangle {
-  transform-box: fill-box;
-  transform-origin: 50% 0%;
-  animation: chickenDangle 0.35s ease-in-out infinite;
-}
-
-@keyframes chickenFlapPanic {
-  0%, 100% {
-    transform: rotate(-8deg);
-  }
-  50% {
-    transform: rotate(-34deg);
-  }
-}
-
-.chicken-wing-panic {
-  transform-box: fill-box;
-  transform-origin: 35% 35%;
-  animation: chickenFlapPanic 0.14s ease-in-out infinite;
-}
-
-@keyframes chickenSquash {
-  0% {
-    transform: scale(1, 1);
-  }
-  30% {
-    transform: scale(1.26, 0.74);
-  }
-  65% {
-    transform: scale(0.92, 1.08);
-  }
-  100% {
-    transform: scale(1, 1);
-  }
-}
-
-.chicken-land-squash {
-  transform-origin: center bottom;
-  animation: chickenSquash 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes dirtArc {
-  0% {
-    opacity: 1;
-    transform: translate(0px, 0px) scale(0.7) rotate(0deg);
-  }
-  42% {
-    opacity: 1;
-    transform: translate(calc(var(--dx) * 0.55), var(--dy-peak)) scale(1.08)
-      rotate(calc(var(--rot) * 0.5));
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--dx), var(--dy-end)) scale(0.45) rotate(var(--rot));
-  }
-}
-
-.dirt-particle {
-  animation: dirtArc 580ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
-}
-
-@keyframes dustPuffLeft {
-  0% {
-    opacity: 0.85;
-    transform: translate(0px, 0px) scale(0.5);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-38px, -16px) scale(1.65);
-  }
-}
-
-@keyframes dustPuffRight {
-  0% {
-    opacity: 0.85;
-    transform: translate(0px, 0px) scale(0.5);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(38px, -16px) scale(1.65);
-  }
-}
-
-.dust-puff-left {
-  animation: dustPuffLeft 520ms ease-out forwards;
-}
-
-.dust-puff-right {
-  animation: dustPuffRight 520ms ease-out forwards;
-}
-
-/* Hiệu ứng ánh sáng lướt & dòng nước trên màn Login 3D */
-@keyframes shimmerSlide {
-  0% {
-    transform: translateX(-120%) skewX(-18deg);
-  }
-  100% {
-    transform: translateX(220%) skewX(-18deg);
-  }
-}
-
-.btn-water-shimmer {
-  position: relative;
-  overflow: hidden;
-}
-
-.btn-water-shimmer::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: 45%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.38),
-    transparent
-  );
-  transform: translateX(-120%) skewX(-18deg);
-  pointer-events: none;
-}
-
-.btn-water-shimmer:hover::after {
-  animation: shimmerSlide 0.85s ease-in-out;
-}
-
-@keyframes oracleShake {
-  0%, 100% {
-    transform: rotate(0deg) translateY(0px);
-  }
-  15% {
-    transform: rotate(-11deg) translateY(-6px);
-  }
-  30% {
-    transform: rotate(10deg) translateY(-2px);
-  }
-  45% {
-    transform: rotate(-9deg) translateY(-7px);
-  }
-  60% {
-    transform: rotate(8deg) translateY(-3px);
-  }
-  75% {
-    transform: rotate(-5deg) translateY(-4px);
-  }
-}
-
-.animate-oracle-shake {
-  animation: oracleShake 0.65s ease-in-out infinite;
-}
-
-@keyframes sunSpinSlow {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-sun-spin {
-  animation: sunSpinSlow 28s linear infinite;
-}
-
-/* Hoạt cảnh nghiêng ống & đổ đũa tre âm dương gieo quẻ */
-@keyframes tubePourTilt {
-  0% {
-    transform: rotate(0deg) translateY(0px);
-  }
-  20% {
-    transform: rotate(-14deg) translateY(-6px);
-  }
-  40% {
-    transform: rotate(12deg) translateY(-4px);
-  }
-  60% {
-    transform: rotate(-16deg) translateY(-8px);
-  }
-  80% {
-    transform: rotate(28deg) translateY(2px);
-  }
-  100% {
-    transform: rotate(34deg) translateY(4px);
-  }
-}
-
-.animate-tube-pour {
-  animation: tubePourTilt 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-@keyframes chopstickTumble {
-  0% {
-    opacity: 0;
-    transform: translateY(-48px) scale(0.75) rotate(0deg);
-  }
-  62% {
-    opacity: 1;
-    transform: translateY(5px) scale(1.03) rotate(var(--stick-rot, 6deg));
-  }
-  82% {
-    transform: translateY(-2px) scale(0.99)
-      rotate(calc(var(--stick-rot, 6deg) * -0.4));
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0px) scale(1) rotate(var(--stick-rot, 0deg));
-  }
-}
-
-.animate-chopstick-drop {
-  animation: chopstickTumble 520ms cubic-bezier(0.2, 0.85, 0.32, 1.15) both;
-}
-
-/* ==================== BIG UI UPDATE: MODERN GLASS, BENTO & MOTION ==================== */
-.glass-header {
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(18px) saturate(165%);
-  -webkit-backdrop-filter: blur(18px) saturate(165%);
-  border-bottom: 1px solid rgba(210, 236, 239, 0.85);
-  box-shadow: 0 4px 24px -10px rgba(16, 40, 72, 0.08);
-}
-
-.bento-card {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(217, 239, 241, 0.95);
-  box-shadow:
-    0 10px 30px -14px rgba(16, 40, 72, 0.1),
-    0 1px 2px rgba(16, 40, 72, 0.03);
-  transition:
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease;
-}
-
-.bento-card-hover:hover {
-  transform: translateY(-2px);
-  border-color: rgba(77, 192, 196, 0.55);
-  box-shadow:
-    0 18px 38px -14px rgba(16, 40, 72, 0.14),
-    0 2px 6px rgba(77, 192, 196, 0.08);
-}
-
-@keyframes cardEnterUp {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.992);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.animate-card-enter {
-  animation: cardEnterUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes tabGlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -449,156 +128,127 @@ body {
   }
 }
 
-.animate-tab-glide {
-  animation: tabGlideIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+@keyframes avhShake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-8px); }
+  30% { transform: translateX(8px); }
+  45% { transform: translateX(-6px); }
+  60% { transform: translateX(6px); }
+  75% { transform: translateX(-3px); }
+  90% { transform: translateX(3px); }
 }
 
-@keyframes cloudDrift {
-  0%, 100% {
-    transform: translateX(0px) translateY(0px);
-  }
-  50% {
-    transform: translateX(-10px) translateY(4px);
-  }
+@keyframes avhPop {
+  0% { transform: scale(0.88); opacity: 0; }
+  60% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
 }
 
-.animate-cloud-drift {
-  animation: cloudDrift 7s ease-in-out infinite;
+@keyframes avhTileFlip {
+  0% { transform: rotateX(0deg); }
+  48% { transform: rotateX(90deg); }
+  100% { transform: rotateX(0deg); }
 }
 
-/* ==================== TAROT SHUFFLE, FAN DEAL & ASTROLABE ANIMATIONS ==================== */
-@keyframes tarotRiffleLeft {
-  0%, 100% {
-    transform: translate3d(0px, 0px, 0px) rotate(0deg);
-  }
-  22% {
-    transform: translate3d(-64px, -6px, 0px) rotate(-14deg);
-  }
-  48% {
-    transform: translate3d(14px, -12px, 0px) rotate(5deg);
-  }
-  74% {
-    transform: translate3d(-28px, 4px, 0px) rotate(-7deg);
-  }
+@keyframes avhBombPulse {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 12px rgba(251, 113, 133, 0.45)); }
+  50% { transform: scale(1.07); filter: drop-shadow(0 0 26px rgba(244, 63, 94, 0.85)); }
 }
 
-@keyframes tarotRiffleRight {
-  0%, 100% {
-    transform: translate3d(0px, 0px, 0px) rotate(0deg);
-  }
-  24% {
-    transform: translate3d(64px, -8px, 0px) rotate(14deg);
-  }
-  50% {
-    transform: translate3d(-14px, -4px, 0px) rotate(-5deg);
-  }
-  76% {
-    transform: translate3d(28px, 5px, 0px) rotate(7deg);
-  }
+@keyframes avhFramePulse {
+  0%, 100% { box-shadow: 0 0 0 2px #22d3ee, 0 0 16px rgba(34, 211, 238, 0.55); }
+  50% { box-shadow: 0 0 0 2px #67e8f9, 0 0 26px rgba(34, 211, 238, 0.85); }
 }
 
-.animate-tarot-riffle-left {
-  animation: tarotRiffleLeft 0.92s cubic-bezier(0.36, 0, 0.24, 1) infinite;
+@keyframes avhFrameFlame {
+  0%, 100% { box-shadow: 0 0 0 2px #f97316, 0 0 18px rgba(249, 115, 22, 0.65); }
+  50% { box-shadow: 0 0 0 2px #facc15, 0 0 28px rgba(251, 146, 60, 0.9); }
 }
 
-.animate-tarot-riffle-right {
-  animation: tarotRiffleRight 0.92s cubic-bezier(0.36, 0, 0.24, 1) infinite;
+@keyframes avhFrameGlitch {
+  0%, 100% { box-shadow: -2px 0 0 #22d3ee, 2px 0 0 #fb7185, 0 0 16px rgba(167, 139, 250, 0.55); }
+  50% { box-shadow: 2px 0 0 #22d3ee, -2px 0 0 #fb7185, 0 0 22px rgba(34, 211, 238, 0.65); }
 }
 
-@keyframes tarotDealIn {
-  from {
-    opacity: 0;
-    transform: translateY(36px) scale(0.75) rotate(0deg);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(var(--fan-y, 0px)) scale(1) rotate(var(--fan-rot, 0deg));
-  }
+@keyframes avhFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
 }
 
-.animate-tarot-deal {
-  animation: tarotDealIn 460ms cubic-bezier(0.2, 0.88, 0.3, 1.08) both;
+@keyframes avhCaretBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.25; }
 }
 
-@keyframes astrolabeRotate {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+@keyframes avhDmgFloat {
+  0% { opacity: 1; transform: translateY(0) scale(0.9); }
+  100% { opacity: 0; transform: translateY(-44px) scale(1.15); }
 }
 
-.animate-astrolabe-slow {
-  animation: astrolabeRotate 46s linear infinite;
+.animate-fade-up {
+  animation: avhFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* ==================== NOEL / CHRISTMAS WINTER ATMOSPHERE ==================== */
-@keyframes noelTwinkle {
-  0%, 100% {
-    opacity: 0.96;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.42;
-    transform: scale(0.86);
-  }
+.animate-shake {
+  animation: avhShake 360ms ease-in-out;
 }
 
-.animate-noel-twinkle {
-  animation: noelTwinkle 2.1s ease-in-out infinite;
+.animate-pop {
+  animation: avhPop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes scarfFlutter {
-  0%, 100% {
-    transform: rotate(0deg);
-  }
-  50% {
-    transform: rotate(11deg);
-  }
+.animate-tile-flip {
+  animation: avhTileFlip 420ms ease-in-out both;
 }
 
-.chicken-scarf-flutter {
-  transform-box: fill-box;
-  transform-origin: 50% 10%;
-  animation: scarfFlutter 0.48s ease-in-out infinite;
+.animate-bomb-pulse {
+  animation: avhBombPulse 580ms ease-in-out infinite;
 }
 
-@keyframes popupSnowDrift {
-  0% {
-    opacity: 0;
-    transform: translate3d(0px, -14px, 0) rotate(0deg);
-  }
-  15% {
-    opacity: 0.92;
-  }
-  85% {
-    opacity: 0.85;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--snow-dx, 14px), 175px, 0) rotate(180deg);
-  }
+.animate-caret {
+  animation: avhCaretBlink 950ms steps(1, end) infinite;
 }
 
-.animate-popup-snow {
-  animation: popupSnowDrift var(--snow-dur, 4.8s) linear infinite;
+.animate-dmg-float {
+  animation: avhDmgFloat 750ms ease-out forwards;
 }
 
-@keyframes musicNoteFloat {
-  0% {
-    opacity: 0;
-    transform: translateY(6px) scale(0.75) rotate(-8deg);
-  }
-  25% {
-    opacity: 0.95;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-28px) translateX(var(--note-dx, 8px)) scale(1.12) rotate(12deg);
-  }
+/* Avatar Frame Classes */
+.avh-frame-default {
+  box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.35);
 }
 
-.animate-music-note {
-  animation: musicNoteFloat 2.4s ease-out infinite;
+.avh-frame-cyan-pulse {
+  animation: avhFramePulse 2.2s ease-in-out infinite;
+}
+
+.avh-frame-solar-gold {
+  box-shadow: 0 0 0 2px #fbbf24, 0 0 20px rgba(251, 191, 36, 0.55);
+}
+
+.avh-frame-cyber-glitch {
+  animation: avhFrameGlitch 1.6s ease-in-out infinite;
+}
+
+.avh-frame-void-amethyst {
+  box-shadow: 0 0 0 2px #a78bfa, 0 0 22px rgba(167, 139, 250, 0.65);
+}
+
+.avh-frame-challenger-flame {
+  animation: avhFrameFlame 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-shake,
+  .animate-pop,
+  .animate-tile-flip,
+  .animate-bomb-pulse,
+  .animate-caret,
+  .animate-dmg-float,
+  .avh-frame-cyan-pulse,
+  .avh-frame-cyber-glitch,
+  .avh-frame-challenger-flame {
+    animation: none !important;
+  }
 }

@@ -1,14 +1,13 @@
 {
-  "name": "an-viet-media-hub",
+  "name": "avh-game",
   "version": "1.0.0",
   "private": true,
-  "description": "Mạng xã hội nội bộ cho team An Viet Media — Bảng tin, Thư viện ảnh, Chat Realtime và Tự động tạo Video Chúc Mừng Sinh Nhật",
+  "description": "AVH-GAME — Competitive Multiplayer & Ranked Gaming Hub (TypeForge, Word Bomb, Cipher Race, Neural Rush)",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
-    "birthday:check": "node scripts/daily-birthday-check.mjs"
+    "lint": "next lint"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

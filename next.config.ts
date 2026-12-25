@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["nodemailer", "pg"],
+  serverExternalPackages: ["pg"],
   webpack: (config, { isServer }) => {
     if (isServer) {
       const existing = config.externals || [];
@@ -14,10 +14,6 @@ const nextConfig: NextConfig = {
   },
   images: {
     unoptimized: true,
-    remotePatterns: [
-      { protocol: "https", hostname: "res.cloudinary.com" },
-      { protocol: "https", hostname: "**.supabase.co" },
-    ],
   },
 };
 

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { PlayerProvider } from "@/components/PlayerContext";
+import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
-  title: "An Viet Media — Mạng Xã Hội Nội Bộ",
+  title: "AVH-GAME — Competitive Multiplayer Arcade & Ranked Hub",
   description:
-    "Không gian nội bộ của An Viet Media: Bảng tin chung, Thư viện ảnh, Chat trực tiếp thời gian thực và Tự động tạo Video Chúc Mừng Sinh Nhật.",
+    "Play fast English-focused multiplayer games with 6-character room codes: TypeForge, Word Bomb, Cipher Race, and Neural Rush. Grind XP, earn coins, and climb Ranked.",
   icons: {
     icon: "/logo-mark.png",
     apple: "/logo-mark.png",
@@ -17,7 +19,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi">
+    <html lang="en" className="dark">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
@@ -26,12 +28,14 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Dancing+Script:wght@700&family=Montserrat:wght@800;900&family=Playfair+Display:ital,wght@0,700;1,600;1,700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-[#F4FAFA] text-[#102848] antialiased selection:bg-[#4DC0C4]/25 selection:text-[#102848]">
-        {children}
+      <body className="min-h-screen bg-[#070B14] font-sans text-slate-100 antialiased selection:bg-cyan-400/30 selection:text-cyan-100">
+        <PlayerProvider>
+          <AppShell>{children}</AppShell>
+        </PlayerProvider>
       </body>
     </html>
   );

@@ -1,63 +1,53 @@
 import { NextResponse } from "next/server";
-import { dbGet, mapUserRow, verifyPassword } from "@/server/db";
 import {
-  createSessionToken,
-  setSessionCookie,
-  touchUserPresence,
+  buildSessionCookieOptions,
+  createSession,
+  hydratePlayerProfile,
+  SESSION_COOKIE_NAME,
 } from "@/server/auth";
-import { getOnlineUserIds } from "@/server/realtime";
+import { dbGet, dbRun, verifyPassword } from "@/server/db";
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const email = String(body.email || "").trim().toLowerCase();
-    const password = String(body.password || "");
+    const body = (await req.json().catch(() => ({}))) as {
+      username?: string;
+      password?: string;
+    };
 
-    if (!email || !password) {
+    const username = (body.username || "").trim().toLowerCase();
+    const password = body.password || "";
+    if (!username || !password) {
       return NextResponse.json(
-        { error: "Vui lòng nhập đầy đủ email và mật khẩu." },
+        { error: "Username and password are required." },
         { status: 400 }
       );
     }
 
-    const userRow = await dbGet<Record<string, unknown>>(
-      "SELECT * FROM users WHERE LOWER(email) = LOWER(?)",
-      [email]
+    const row = await dbGet<{ id: string; password_hash: string | null }>(
+      `SELECT id, password_hash FROM avh_players WHERE username = ?`,
+      [username]
     );
 
-    if (!userRow || !verifyPassword(password, String(userRow.password_hash))) {
+    if (!row || !row.password_hash || !verifyPassword(password, row.password_hash)) {
       return NextResponse.json(
-        { error: "Email hoặc mật khẩu không chính xác." },
+        { error: "Invalid username or password." },
         { status: 401 }
       );
     }
 
-    if (!Number(userRow.is_verified)) {
-      return NextResponse.json(
-        {
-          error:
-            "Tài khoản chưa kích hoạt. Vui lòng nhập mã 6 chữ số đã gửi về email.",
-          code: "ACCOUNT_NOT_VERIFIED",
-          email,
-        },
-        { status: 403 }
-      );
-    }
+    await dbRun(`UPDATE avh_players SET last_seen_at = ? WHERE id = ?`, [
+      new Date().toISOString(),
+      row.id,
+    ]);
 
-    const userId = String(userRow.id);
-    const token = await createSessionToken(userId);
-    await setSessionCookie(token);
-    await touchUserPresence(userId);
+    const token = await createSession(row.id);
+    const player = await hydratePlayerProfile(row.id);
 
-    return NextResponse.json({
-      ok: true,
-      user: mapUserRow(userRow, getOnlineUserIds()),
-    });
+    const res = NextResponse.json({ player });
+    res.cookies.set(SESSION_COOKIE_NAME, token, buildSessionCookieOptions());
+    return res;
   } catch (err) {
     console.error("[POST /api/auth/login]", err);
-    return NextResponse.json(
-      { error: "Lỗi máy chủ khi đăng nhập." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Login failed." }, { status: 500 });
   }
 }
